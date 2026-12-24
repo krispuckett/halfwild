@@ -40,7 +40,7 @@ struct TalkBar: View {
         Color.clear
             .overlay(alignment: .topLeading) {
                 if let showing {
-                    TalkScene(animal: showing, trace: bands?.trace, leaving: !talking)
+                    TalkScene(animal: showing, trace: bands?.trace, leaving: !talking, left: { if !talking { left() } })
                         .id(showing.id)
                         // It goes where the glass goes, and moves by itself.
                         .transaction { $0.animation = nil }
@@ -72,13 +72,17 @@ struct TalkBar: View {
                     if !reduceMotion { try? await Task.sleep(for: Self.lightens) }
                     guard !Task.isCancelled else { return }
                     night.dark = false
-                    if !reduceMotion { try? await Task.sleep(for: .seconds(TalkCrossing.gone) - Self.lightens) }
-                    guard !Task.isCancelled else { return }
-                    showing = nil
-                    night.up = false
+                    // The scene says when it has left. This is for one that never got to.
+                    if !reduceMotion { try? await Task.sleep(for: .seconds(2)) }
+                    if !Task.isCancelled { left() }
                 }
             }
             .onDisappear { night = Night() }
+    }
+
+    private func left() {
+        showing = nil
+        night = Night()
     }
 }
 
@@ -92,6 +96,8 @@ private struct TalkScene: View {
     let animal: IslandAnimal
     let trace: VoiceTrace?
     let leaving: Bool
+    /// It's all the way off the bar, however long a busy phone took over it.
+    let left: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -114,6 +120,7 @@ private struct TalkScene: View {
                 TalkPicture(gone: leaving ? 1 : 0) { gone in
                     TalkSurface(animal: animal, sky: WorldSky.at(minute.date), trace: trace, columns: columns,
                                 leaving: leaving, gone: gone, still: reduceMotion, lowPower: lowPower, away: scenePhase == .background)
+                        .onChange(of: gone >= 1) { _, isGone in if isGone { left() } }
                 }
                 .animation(leaving && !reduceMotion ? TalkCrossing.leaves : nil, value: leaving)
             }

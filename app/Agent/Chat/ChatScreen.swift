@@ -1020,6 +1020,7 @@ struct Composer: View {
                                 Text(text).font(.body).foregroundStyle(Theme.ink)
                             }
                             .accessibilityLabel(text)
+                            .clearOfTheFoot()
                             .environment(\.colorScheme, onNight)
                             .transition(goes(inset: 20))
                         } else {
@@ -1122,11 +1123,13 @@ struct Composer: View {
                         // running); a held take sends on release instead.
                         .disabled((!isResponding && !canSend) || (listener.isActive && !dictating))
                         .accessibilityLabel(stops ? "Stop" : "Send")
+                        .environment(\.colorScheme, onNight)
+                        .animation(reduceMotion ? nil : Theme.content.speed(2).delay(TalkBar.toTheRight), value: night.dark)
                     }
                     .padding(.horizontal, 10)
                     .padding(.bottom, 10)
-                    // The glass takes its new size at once as a take starts and ends. These go with it:
-                    // moving there after it, they hung under the bar.
+                    // The rows put these on the bar's foot on every frame as a take starts and ends.
+                    // Moving there by themselves as well, they hung under the bar.
                     .transaction(value: talking) { $0.animation = nil }
                     .transition(arrives())
                 }
@@ -1364,6 +1367,7 @@ struct MemoCard: View {
                         .foregroundStyle(Theme.quiet)
                         .lineLimit(1)
                         .truncationMode(.head)
+                        .clearOfTheFoot()
                 }
             }
             .accessibilityElement(children: .combine)

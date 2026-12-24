@@ -84,6 +84,8 @@ struct TalkRows: Layout {
 /// How tall the room under the words is meant to be. The row that has this takes what the others leave.
 struct TalkRoom: LayoutValueKey {
     static let defaultValue: CGFloat? = nil
+    /// How far above the bar's foot the voice starts to show through words, and has them covered.
+    static let voice: ClosedRange<CGFloat> = 14...44
 }
 
 /// The bar's edge between night and day as the animal takes the night with it: where the scene's own
@@ -115,6 +117,18 @@ struct NightEdge: Shape {
 private struct NightCut: ViewModifier {
     let edge: NightEdge
     func body(content: Content) -> some View { content.clipShape(edge) }
+}
+
+extension View {
+    /// Words from a take fade as the bar closes and its foot comes up to them, where the voice is.
+    /// While you talk the room holds them well clear of it.
+    func clearOfTheFoot() -> some View {
+        visualEffect { words, place in
+            let own = place.size.height, foot = place.bounds(of: TalkBar.bar)?.maxY ?? .infinity
+            return words.opacity(min(max((foot - own - TalkRoom.voice.lowerBound)
+                                         / (TalkRoom.voice.upperBound - TalkRoom.voice.lowerBound), 0), 1))
+        }
+    }
 }
 
 extension AnyTransition {
