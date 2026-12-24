@@ -468,8 +468,8 @@ final class Conversation {
 
     /// Merges the newest page into what's on screen without disturbing older
     /// pages or the scroll position: updates known messages (edits), adds new
-    /// ones in time order, and drops mirrored bubbles that were unsent. Returns
-    /// whether anything changed, so the Messages poll can ease off. `readable`: as in reload.
+    /// ones in time order. Returns whether anything changed, so the home thread's regular check
+    /// can ease off. `readable`: as in reload.
     @discardableResult
     func refreshLatest(readable: () -> Bool = { true }) async -> Bool {
         guard loaded, !isLoading, !isResponding else { return false }
@@ -488,7 +488,7 @@ final class Conversation {
         // Moved or put back while it was on its way: the page is from before; the next
         // refresh brings it as it is now.
         guard edited == edits else { return false }
-        // More than a page arrived since (a night of texts): merging would leave a gap
+        // More than a page arrived since (a long time away): merging would leave a gap
         // paging can't fill, so start over from the newest page.
         let known = Set(entries.map(\.message.id))
         if page.before != nil, !page.messages.contains(where: { known.contains($0.id) }) {
@@ -497,12 +497,6 @@ final class Conversation {
         }
         let ids = Set(page.messages.map(\.id))
         let before = entries.count
-        // Only when one is there to go: removing nothing still told every view reading the
-        // rows that they changed, and the list and each message showing drew again on every refresh.
-        if let oldest = page.messages.first?.at {
-            let gone = { (entry: ChatEntry) in entry.message.id.hasPrefix("bb_") && entry.message.at >= oldest && !ids.contains(entry.message.id) }
-            if entries.contains(where: gone) { entries.removeAll(where: gone) }
-        }
         // A message the server kept though the stream dropped before `accepted`: its failed bubble and
         // Try again go, as a reload lets them go, since the server's copy and its reply come in below.
         // Kept, the message showed twice.

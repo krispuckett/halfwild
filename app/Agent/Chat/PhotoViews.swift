@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// A mirrored photo in a bubble. Loads through the server with the app token;
+/// A photo in a bubble, stored on the server. Loads through it with the app token;
 /// tap to see it full screen.
 struct MessagePhoto: View {
     @Environment(AppModel.self) private var model

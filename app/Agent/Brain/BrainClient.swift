@@ -44,7 +44,7 @@ protocol BrainClient: Sendable {
     /// Every conversation, the home thread included.
     func searchMessages(_ query: String, limit: Int) async throws -> [MessageHit]
 
-    /// A mirrored photo, by the `/app/v1/attachments/…` path a message carries.
+    /// A photo stored on the server, by the `/app/v1/attachments/…` path a message carries.
     func attachment(path: String) async throws -> Data
     /// A voice memo's audio, uploaded as the file itself before the message that carries
     /// it; returns its `/app/v1/uploads/…` ref.

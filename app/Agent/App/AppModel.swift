@@ -1058,7 +1058,7 @@ final class AppModel {
 
     // MARK: Photos
 
-    /// A mirrored photo, downscaled for the thread and cached for the session.
+    /// A photo stored on the server, downscaled for the thread and cached for the session.
     func image(_ path: String) async -> UIImage? {
         if let local = LocalImageStore.get(path) { return local }
         // A photo sent from here whose preview was let go: the server's stored copy.

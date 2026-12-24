@@ -6,7 +6,7 @@ import SwiftUI
 /// under a finger, and the time left. It plays through the silent switch, like a voice memo.
 struct AudioBubble: View {
     enum Source: Hashable {
-        /// A mirrored voice memo, by its /app/v1/attachments path.
+        /// A voice memo stored on the server, by its /app/v1/attachments path.
         case path(String)
         /// A reply voiced for talk mode, by its message id (SpokenAudio).
         case spoken(String)
