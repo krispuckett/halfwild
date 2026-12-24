@@ -18,8 +18,14 @@ const DOWNLOADS = ["ios", "metal", "claude-parts"];
 
 export type State = { state: "none" | "running" | "done" | "failed"; log: string; code?: number };
 
-/** Still this job's own process. After a restart its number may be anyone's, so its command line has to name the job. */
-const alive = (pid: number, name: string) => spawnSync("ps", ["-ww", "-o", "command=", "-p", String(pid)], { encoding: "utf8" }).stdout.includes(path(name, "exit"));
+/**
+ * Still this job's own process. After a restart its number may be anyone's, so its command line has to name the job.
+ * Control-C and a closed window end the ps that's asking too. That's no answer, so the job counts as going.
+ */
+const alive = (pid: number, name: string) => {
+  const { status, stdout } = spawnSync("ps", ["-ww", "-o", "command=", "-p", String(pid)], { encoding: "utf8" });
+  return status === null || stdout.includes(path(name, "exit"));
+};
 const text = (file: string) => { try { return readFileSync(file, "utf8"); } catch { return ""; } };
 
 /** The end of a job's output, with the lines a progress bar wrote over kept apart. */

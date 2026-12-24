@@ -243,6 +243,28 @@ test("a job is never lost between ending and being looked at, and another progra
   } finally { mac.end(); }
 });
 
+test("Control-C in the middle of a look at a job isn't taken for the job's end", async () => {
+  const mac = await fakeMac();
+  const path = process.env.PATH;
+  try {
+    const jobs = await import(join(mac.kit, "server/guide/jobs.ts"));
+    jobs.start("long", ["/bin/sleep", "30"]);
+    // A terminal's Control-C and its closing reach every program in the window, so ps goes with the guide.
+    const bin = join(mac.root, "interrupted");
+    mkdirSync(bin);
+    for (const signal of ["INT", "HUP"]) {
+      writeFileSync(join(bin, "ps"), `#!/bin/sh\nkill -${signal} $$\n`, { mode: 0o755 });
+      process.env.PATH = `${bin}:${path}`;
+      assert.equal(jobs.look("long").state, "running", signal);
+      process.env.PATH = path;
+    }
+    assert.equal(jobs.look("long").state, "running");
+    jobs.endMine();
+    while (jobs.look("long").state === "running") await new Promise((r) => setTimeout(r, 5));
+    assert.equal(jobs.look("long").state, "none", "ended with no answer");
+  } finally { process.env.PATH = path; mac.end(); }
+});
+
 // MARK: The old commands
 
 const setup = (home: string, ...flags: string[]) => execFileSync(process.execPath, ["--no-warnings", "setup.ts", ...flags], {
