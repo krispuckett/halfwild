@@ -114,10 +114,13 @@ enum IslandMemo {
     /// the phone until the server has it, its audio up first, then the send, marked as from away so
     /// the server pushes the answer.
     static func deliver(_ recording: MemoRecording, to threadID: String? = nil) {
-        IslandMemoQueue.add(PendingIslandMemo(clientID: recording.clientID, transcript: recording.transcript,
-                                              seconds: recording.seconds, recorded: .now, threadID: threadID))
+        let memo = PendingIslandMemo(clientID: recording.clientID, transcript: recording.transcript,
+                                     seconds: recording.seconds, recorded: .now, threadID: threadID)
+        IslandMemoQueue.add(memo)
         log.notice("memo \(recording.clientID, privacy: .public) kept for \(threadID ?? AppModel.messagesThreadID, privacy: .public), \(Int(recording.seconds), privacy: .public)s")
-        flush()
+        let client = BrainSource.makeClient()
+        // One made in practice data goes to practice data, and nowhere else.
+        if client is FixtureBrainClient { go([memo], to: client, defaults: .standard) } else { flush(client: client) }
     }
 
     /// A memo from the composer, kept on the phone until the server has it, as an island memo is:
@@ -134,16 +137,21 @@ enum IslandMemo {
         IslandMemoQueue.all(in: defaults).filter { !inFlight.contains($0.clientID) && !inThreads.contains($0.clientID) }
     }
 
-    /// Memos the server hasn't taken yet, sent now: after each memo, and each time the app opens.
-    static func flush(client: (any BrainClient)? = nil) {
-        let waiting = unsent()
+    /// Memos the server hasn't taken yet, sent now: after each memo, each time the app opens, and when
+    /// the server is back within reach.
+    /// Never to practice data, which takes anything: a memo that waits is for the person's own agent.
+    static func flush(client: any BrainClient, defaults: UserDefaults = .standard) {
+        guard !(client is FixtureBrainClient) else { return }
+        go(unsent(in: defaults), to: client, defaults: defaults)
+    }
+
+    private static func go(_ waiting: [PendingIslandMemo], to client: any BrainClient, defaults: UserDefaults) {
         guard !waiting.isEmpty else { return }
-        let client = client ?? BrainSource.makeClient()
         for memo in waiting { inFlight.insert(memo.clientID) }
         // The mic is off now, so nothing else keeps the app awake while it uploads.
         let hold = BackgroundHold("Island memo")
         Task {
-            for memo in waiting { await send(memo, client: client) }
+            for memo in waiting { await send(memo, client: client, defaults: defaults) }
             hold.end()
         }
     }
@@ -152,13 +160,13 @@ enum IslandMemo {
     /// Composer memos this launch's threads are sending themselves.
     private static var inThreads: Set<String> = []
 
-    private static func send(_ memo: PendingIslandMemo, client: any BrainClient) async {
+    private static func send(_ memo: PendingIslandMemo, client: any BrainClient, defaults: UserDefaults) async {
         defer { inFlight.remove(memo.clientID) }
         let thread = memo.threadID ?? AppModel.messagesThreadID
         guard let file = MemoRecorder.localFile(clientID: memo.clientID) else {
             // Its audio is gone from the phone: nothing left to send.
             log.error("memo \(memo.clientID, privacy: .public) has no audio left, dropped")
-            IslandMemoQueue.remove(memo.clientID)
+            IslandMemoQueue.remove(memo.clientID, in: defaults)
             return
         }
         var delivered = false
@@ -179,7 +187,7 @@ enum IslandMemo {
                         try await Task.sleep(for: .seconds(Double(tries * 2)))
                     }
                 }
-                IslandMemoQueue.update(memo.clientID) { $0.ref = ref }
+                IslandMemoQueue.update(memo.clientID, in: defaults) { $0.ref = ref }
                 log.notice("memo \(memo.clientID, privacy: .public) audio is up")
             }
             let request = SendRequest(text: "", clientId: memo.clientID,
@@ -190,7 +198,7 @@ enum IslandMemo {
                 case .accepted:
                     if !delivered {
                         delivered = true
-                        IslandMemoQueue.remove(memo.clientID)
+                        IslandMemoQueue.remove(memo.clientID, in: defaults)
                         log.notice("memo \(memo.clientID, privacy: .public) is with the server, \(thread, privacy: .public)")
                     }
                 case .error(let message, _) where !delivered:
@@ -249,6 +257,14 @@ enum IslandMemoQueue {
 
     static func remove(_ clientID: String, in defaults: UserDefaults = .standard) {
         save(all(in: defaults).filter { $0.clientID != clientID }, in: defaults)
+    }
+
+    /// Unpaired: what waits for this server goes with it, recordings and all. A memo still recording isn't here yet.
+    static func forget(in defaults: UserDefaults = .standard) {
+        for memo in all(in: defaults) {
+            if let file = MemoRecorder.localFile(clientID: memo.clientID) { try? FileManager.default.removeItem(at: file) }
+        }
+        defaults.removeObject(forKey: key)
     }
 
     private static func save(_ memos: [PendingIslandMemo], in defaults: UserDefaults) {

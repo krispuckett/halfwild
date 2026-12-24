@@ -301,6 +301,7 @@ final class AppModel {
             offline?.erase()
             drafts.forget()
             ReminderHandover.forget()
+            IslandMemoQueue.forget(in: defaults)
             Task { try? await leaving.disconnect() }
         }
         UserDefaults.standard.set(link.host, forKey: LiveBrainClient.hostKey)
@@ -422,14 +423,15 @@ final class AppModel {
 
     /// What hasn't reached your agent and would go with the pairing, in plain words ("3 messages
     /// and 1 to-do change haven't reached" and the agent's name): the outbox, what the server turned
-    /// down and is kept for a Try again, and the to-dos' outbox. Nil with nothing waiting.
+    /// down and is kept for a Try again, the voice memos, and the to-dos' outbox. Nil with nothing waiting.
     var unsentBeforeUnpair: String? {
-        Self.unsent(messages: queuedAsks.values.reduce(offline?.failedCount() ?? 0) { $0 + $1.count }, todos: ReminderHandover.pending.count)
+        Self.unsent(messages: queuedAsks.values.reduce(offline?.failedCount() ?? 0) { $0 + $1.count },
+                    memos: IslandMemoQueue.all(in: defaults).count, todos: ReminderHandover.pending.count)
     }
 
-    /// To-do changes too: they went with the pairing without a word.
-    static func unsent(messages: Int, todos: Int = 0) -> String? {
-        let counts = [(messages, "message"), (todos, "to-do change")].filter { $0.0 > 0 }
+    /// Voice memos and to-do changes too: they went with the pairing without a word.
+    static func unsent(messages: Int, memos: Int = 0, todos: Int = 0) -> String? {
+        let counts = [(messages, "message"), (memos, "voice memo"), (todos, "to-do change")].filter { $0.0 > 0 }
         guard !counts.isEmpty else { return nil }
         let parts = counts.map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }
         let named = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
@@ -440,12 +442,13 @@ final class AppModel {
     func unpair() {
         // The server forgets this phone too, if it can be told; nothing waits for it.
         if let live = client as? LiveBrainClient { Task { try? await live.disconnect() } }
-        // What the phone kept from this server goes with the pairing, its to-do changes too: kept,
-        // they went to whichever server the phone paired with next.
+        // What the phone kept from this server goes with the pairing, its to-do changes and voice memos
+        // too: kept, they went to whichever server the phone paired with next.
         offline?.erase()
         offline = nil
         drafts.forget()
         ReminderHandover.forget()
+        IslandMemoQueue.forget(in: defaults)
         Keychain.delete(account: LiveBrainClient.tokenAccount)
         Keychain.delete(account: Keychain.hostAccount)
         UserDefaults.standard.removeObject(forKey: LiveBrainClient.hostKey)
@@ -816,9 +819,10 @@ final class AppModel {
     }
 
     /// Each thread's first waiting message goes; the rest follow as each reply finishes. And the
-    /// to-dos' outbox.
+    /// to-dos' outbox, and the island's memos, which stayed on the phone until the app was next opened.
     private func drainQueues() {
         Task { await flushTodos() }
+        IslandMemo.flush(client: client, defaults: defaults)
         // With what was kept while the app was away, taken in before the queues are read.
         takeInKeptOutbox()
         for conversation in conversations.values where !conversation.hungUp {

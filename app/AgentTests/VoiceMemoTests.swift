@@ -233,6 +233,70 @@ struct VoiceMemoTests {
         }
     }
 
+    /// Unpairs, and puts back what the phone itself keeps of its pairing: the tests run in the real app.
+    private func unpair(_ model: AppModel) {
+        let phone = UserDefaults.standard, keys = [BrainSource.key, BrainSource.chosenKey, LiveBrainClient.hostKey]
+        let settings = keys.map { phone.object(forKey: $0) }
+        let accounts = [LiveBrainClient.tokenAccount, Keychain.hostAccount], kept = accounts.map { Keychain.load(account: $0) }
+        ReminderHandover.$suite.withValue("memo-tests-unpairing") { model.unpair() }
+        for (key, value) in zip(keys, settings) { phone.set(value, forKey: key) }
+        for (account, value) in zip(accounts, kept) { if let value { Keychain.store(value, account: account) } }
+    }
+
+    /// A memo on the phone, waiting for the server: its audio, and its place in the queue.
+    private func waitingMemo(in defaults: UserDefaults) throws -> (PendingIslandMemo, URL) {
+        let memo = PendingIslandMemo(clientID: UUID().uuidString, transcript: "Rain barrels", seconds: 3, recorded: .now)
+        try FileManager.default.createDirectory(at: MemoRecorder.folder, withIntermediateDirectories: true)
+        let audio = MemoRecorder.folder.appending(path: "\(memo.clientID).m4a")
+        try Data("audio".utf8).write(to: audio)
+        IslandMemoQueue.add(memo, in: defaults)
+        return (memo, audio)
+    }
+
+    /// A memo from the island with the Mac out of reach goes when the Mac is back, once, with the app
+    /// open all along. It waited until the app was next opened.
+    @Test func aKeptMemoGoesWhenTheMacIsBack() async throws {
+        try await alone { folder, defaults in
+            let client = StandInClient()
+            let model = AppModel(client: client, offlineFolder: folder, defaults: defaults)
+            model.heard(URLError(.notConnectedToInternet))
+            let (memo, audio) = try waitingMemo(in: defaults)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            await model.probe()
+            await until { await !client.sent.isEmpty && IslandMemoQueue.all(in: defaults).isEmpty }
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(await client.sent.map(\.clientId) == [memo.clientID])
+            #expect(IslandMemoQueue.all(in: defaults).isEmpty)
+        }
+    }
+
+    /// Unpairing says how many memos would go with it, then takes them, words and audio: kept, they
+    /// went to the next Mac this phone was paired with.
+    @Test func aKeptMemoGoesWithThePairing() async throws {
+        try await alone { folder, defaults in
+            let model = AppModel(client: StandInClient(), offlineFolder: folder, defaults: defaults)
+            let (_, audio) = try waitingMemo(in: defaults)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            #expect(model.unsentBeforeUnpair == "1 voice memo hasn't reached \(Brand.name)")
+            #expect(AppModel.unsent(messages: 2, memos: 1, todos: 0) == "2 messages and 1 voice memo haven't reached \(Brand.name)")
+            unpair(model)
+            #expect(IslandMemoQueue.all(in: defaults).isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: audio.path))
+            #expect(model.unsentBeforeUnpair == nil)
+        }
+    }
+
+    /// Practice data takes anything, so a memo for the person's own Mac isn't given to it.
+    @Test func practiceDataLeavesAKeptMemoAlone() async throws {
+        try await alone { _, defaults in
+            let (memo, audio) = try waitingMemo(in: defaults)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            IslandMemo.flush(client: FixtureBrainClient(), defaults: defaults)
+            try await Task.sleep(for: .seconds(1))
+            #expect(IslandMemoQueue.all(in: defaults) == [memo])
+        }
+    }
+
     /// Ten seconds on or back, and never past an end: VoiceOver had only Play from where it was.
     @Test func aClipSkipsTenSeconds() async throws {
         try await alone { folder, _ in
