@@ -210,18 +210,23 @@ final class MemoRecorder {
         // the session from under it, and a conversation heard and sent the same words.
         TalkLoop.shared.stop()
         AudioPlayback.shared.stop()
-        await Self.sweep(keeping: nil)
         listener.recordsAudio = true
         listener.keepsGoing = true
         listener.startsAway = true
         listener.onSystemStop = { [weak self] in Task { await self?.send() } }
         listener.onMemoPhase = { [weak self] in self?.listenerMoved() }
         ended = nil
+        // This memo's from before the first wait: a second tap during the sweep found no memo on, and
+        // started another over this one, with what had been said.
         self.listener = listener
         // Kept for a rescue from its first word: speech to text can take minutes to be ready.
         keepOnceRecording(listener, in: thread ?? AppModel.messagesThreadID)
         fromIsland = true
         islandThread = thread
+        await Self.sweep(keeping: nil)
+        // Ended while the old islands went, by a second press: that put everything back. Said to have
+        // failed, it opened the app on a memo nobody asked for.
+        guard self.listener === listener, !sending else { return true }
         startActivity(away: true)
         IslandMemo.log.notice("island up: \(self.activity != nil, privacy: .public)")
         if activity != nil {

@@ -297,6 +297,34 @@ struct VoiceMemoTests {
         }
     }
 
+    /// Two presses, one right after the other: one memo. The second started another over the first, and
+    /// what was said into the first was lost. A memo that can't start leaves the next one free to.
+    @Test(.timeLimit(.minutes(1))) func aSecondPressDoesntStartOverTheFirst() async throws {
+        await Self.roomForAnIsland()
+        let recorder = MemoRecorder(), first = Listener(), second = Listener()
+        first.standIn = .init()
+        second.standIn = .init()
+        async let one = recorder.recordInIsland(thread: "t1", with: first)
+        async let two = recorder.recordInIsland(thread: "t2", with: second)
+        #expect(await [one, two] == [true, false])
+        #expect(first.isActive && !second.isActive)
+        await recorder.discard()
+
+        // Ended while the last memo's island was on its way out: nothing of it stays.
+        let third = Listener()
+        third.standIn = .init()
+        let starting = Task { await recorder.recordInIsland(with: third) }
+        await until { recorder.isOn }
+        await recorder.discard()
+        _ = await starting.value
+        #expect(!recorder.isOn && !third.isActive && recorder.activityID == nil)
+
+        let fourth = Listener()
+        fourth.standIn = .init()
+        #expect(await recorder.recordInIsland(with: fourth))
+        await recorder.discard()
+    }
+
     /// Ten seconds on or back, and never past an end: VoiceOver had only Play from where it was.
     @Test func aClipSkipsTenSeconds() async throws {
         try await alone { folder, _ in
