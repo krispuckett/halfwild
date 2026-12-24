@@ -30,6 +30,8 @@ targets:
       - Agent
       # The notification service's steps, which -demoVoiceNote runs in the simulator.
       - AgentNotificationService/VoiceNote.swift
+      # What the share sheet reads and sends, here for AgentTests: a test can't reach an extension.
+      - AgentShare/ShareModel.swift
     dependencies:
       - target: AgentShare
       - target: AgentWidgets
