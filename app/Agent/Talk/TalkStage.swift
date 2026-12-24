@@ -56,7 +56,10 @@ final class TalkStage: NSObject, @unchecked Sendable {
     /// Kept between takes, one for each animal that's been picked.
     private static let renderers = OSAllocatedUnfairLock(initialState: [String: TalkRenderer]())
 
+    /// Set once, on the main thread, before the scene's has started.
+    private var thread: Thread?
     // The scene's thread only.
+    private var link: CADisplayLink?
     private var runner: (any TalkRunning)?
     private var renderer: TalkRenderer?
     private var columns = 0
@@ -71,7 +74,20 @@ final class TalkStage: NSObject, @unchecked Sendable {
         super.init()
     }
 
-    func set(_ change: @Sendable (inout Orders) -> Void) { orders.withLock { change(&$0) } }
+    func set(_ change: @Sendable (inout Orders) -> Void) {
+        let woken = orders.withLock { now in
+            let was = now
+            change(&now)
+            return was.away != now.away || was.ended != now.ended
+        }
+        if woken, let thread { perform(#selector(wake), on: thread, with: nil, waitUntilDone: false) }
+    }
+
+    /// The clock stops while the app is away, and the thread sleeps.
+    @objc private func wake() {
+        link?.isPaused = orders.withLock { $0.away }
+        last = 0
+    }
 
     func start() {
         let thread = Thread { [self] in
@@ -79,17 +95,21 @@ final class TalkStage: NSObject, @unchecked Sendable {
             self.renderer = renderer
             layer.device = renderer.device
             let link = CADisplayLink(target: self, selector: #selector(tick))
+            self.link = link
+            wake()
             link.add(to: .current, forMode: .common)
-            while !orders.withLock({ $0.ended }), RunLoop.current.run(mode: .default, before: .now + 0.5) {}
+            while !orders.withLock({ $0.ended }), RunLoop.current.run(mode: .default, before: .distantFuture) {}
             // The link holds this until its thread is done with it.
             link.invalidate()
+            self.link = nil
         }
         thread.name = "talk scene"
         thread.qualityOfService = .userInteractive
+        self.thread = thread
         thread.start()
     }
 
-    func stop() { orders.withLock { $0.ended = true } }
+    func stop() { set { $0.ended = true } }
 
     private static func renderer(for animal: IslandAnimal) -> TalkRenderer? {
         if let made = renderers.withLock({ $0[animal.id] }) { return made }
