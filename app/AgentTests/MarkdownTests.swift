@@ -159,6 +159,58 @@ struct MarkdownTests {
         #expect(String(InlineMarkdown.attributed(source).characters) == shown)
     }
 
+    // MARK: While it streams
+
+    /// A reply cut anywhere keeps every word that has come. What a code block's first line says after
+    /// its backticks is the language, which is never shown.
+    @Test func halfAReplyKeepsItsWords() {
+        let reply = """
+        ## Rain garden
+        Two **days**, with [[Soil|the soil]] first:
+        ```npm install```
+
+        1. **Dig**
+           - 18 inches
+             down
+        \t- [ ] level it
+              1. twice
+        2. Run:
+           ```sh
+           ./plan --beds 2
+
+             now
+           ```
+           - then wait
+
+        10. ```
+            last
+            ```
+        > Slow down.
+        > -- Ana
+
+        | Bed | Size |
+        |---|---|
+        | One | 4 by 6 |
+
+        - [x] Done
+        """
+        func letters(_ text: String) -> String { String(text.filter { $0.isLetter || $0.isNumber }) }
+        for end in reply.indices.dropFirst() + [reply.endIndex] {
+            let half = String(reply[..<end])
+            let shown = MarkdownParser.parse(half).map { block in
+                switch block {
+                case .heading(_, let text), .paragraph(let text), .code(let text): text
+                case .list(let items): items.map { ($0.number.map(String.init) ?? "") + ($0.checked == true ? "x" : "") + $0.text }.joined()
+                case .quote(let text, let author): text + (author ?? "")
+                case .table(let header, let rows): (header + rows.joined()).joined()
+                case .rule: ""
+                }
+            }
+            let written = half.replacingOccurrences(of: "(?m)^([ \\t]*|10\\. )```[^`\\n]*$", with: "$1", options: .regularExpression)
+            #expect(letters(shown.joined()) == letters(written), "cut after: \(half.suffix(24))")
+        }
+    }
+
     // MARK: On screen
 
     /// The height of a reply's words on a phone.
