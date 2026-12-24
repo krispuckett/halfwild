@@ -18,7 +18,7 @@ import { agentSettings, file, type Config, DEFAULT_REPLIES } from "./config.ts";
 import { HELLO, cut, plainWords, type Quote, type Store, type Row } from "./store.ts";
 import { AgentError, SessionLost, onStop, type Agent, type AgentEvent, type AgentTool, type Code, type Turn, type Variant } from "./agents/agent.ts";
 import { agentKey, makeAgent } from "./agents/index.ts";
-import { failure } from "./agents/words.ts";
+import { failure, OUT_OF_STEPS } from "./agents/words.ts";
 import type { ToolServer } from "./agents/tool-server.ts";
 import { CARD_RULES, cardNotes, cards, visible } from "./cards.ts";
 import { firstWords, nameIn, NAME_NOTE, ONLY_A_NAME } from "./names.ts";
@@ -541,7 +541,13 @@ export class Turns {
     let own = [...answers, raw].flatMap(cards).filter((c, i, all) => all.findIndex((other) => isDeepStrictEqual(other, c)) === i);
     if (preamble && !own.length && !words()) { raw = preamble; own = cards(raw); }
     const found = [...own, ...job.toolCards];
-    const markdown = words() || (named && !found.length ? ONLY_A_NAME : "");
+    let markdown = words() || (named && !found.length ? ONLY_A_NAME : "");
+    // Out of steps: what they watched arrive stays, and so do the cards of to-dos it changed. Its
+    // session stopped halfway, so the next turn starts from the messages.
+    if (problem?.code === "too_many_steps" && job.purpose === "reply" && (words() || found.length)) {
+      markdown = [words(), OUT_OF_STEPS].filter(Boolean).join("\n\n");
+      problem = session = undefined;
+    }
     if (!problem && !markdown && !found.length) problem = { code: "empty" };
     if (problem) return this.fail(job, problem.code, problem);
 

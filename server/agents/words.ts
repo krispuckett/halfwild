@@ -81,6 +81,9 @@ export function failure(code: Code, about: About, variant?: Variant): Failure {
   }
 }
 
+/** Under what a reply had already said when it ran out of steps, in place of the error that would throw it away. */
+export const OUT_OF_STEPS = "That's as far as this reply got before it ran out of steps. Ask for the rest, and it goes on from here.";
+
 // MARK: Status lines
 
 /** A status line: its words, and the name the app shows when the steps are opened. */

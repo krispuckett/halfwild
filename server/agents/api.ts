@@ -21,6 +21,8 @@ type Provider = NonNullable<AgentSettings["provider"]>;
 
 /** How many times one turn may go back to the model with what its tools said. */
 const ROUNDS = 12;
+/** For the last of them, to a model on this Mac: some of the apps that run one pass over `tool_choice`. */
+const ANSWER_NOW = "\n\nYou've used all your steps. Don't use a tool now: answer with what you have, and say what's missing.";
 /** The most one answer may write, its thinking included, so one reply can't run up a large bill. */
 const MOST_TOKENS = 32_000;
 /** With a thread too long for the model, how many of its last messages are tried again. */
@@ -231,11 +233,13 @@ async function* responses({ turn, model, can, call, reply }: Ask, local: boolean
   if (can.web) tools.push({ type: "web_search" });
 
   for (let round = 0; round < ROUNDS; round++) {
+    // The last round has to end in an answer. The tools stay listed, since some services refuse a conversation that used tools and lists none.
+    const last = tools.length > 0 && round === ROUNDS - 1;
     const items: any[] = [];
     let output: any[] | undefined;
     let refused = false;
     for await (const ev of call.stream(`${call.base}/responses`, turn.signal, {
-      model, instructions: turn.instructions, input, ...(tools.length ? { tools } : {}), stream: true, store: false,
+      model, instructions: turn.instructions + (last && local ? ANSWER_NOW : ""), input, ...(tools.length ? { tools } : {}), ...(last ? { tool_choice: "none" } : {}), stream: true, store: false,
       ...(local ? {} : { max_output_tokens: MOST_TOKENS, include: ["reasoning.encrypted_content"] }),
     })) {
       switch (ev.type) {
@@ -296,12 +300,13 @@ async function* interactions({ turn, model, can, call, reply }: Ask): AsyncGener
   const tools = turn.tools.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: schema(t) }));
 
   for (let round = 0; round < ROUNDS; round++) {
+    const last = tools.length > 0 && round === ROUNDS - 1; // it has to answer, as in responses
     const made: any[] = []; // the model's own steps, put back together from their pieces
     const args: string[] = [];
     let status = "";
     for await (const ev of call.stream(`${call.base}/interactions`, turn.signal, {
       model, system_instruction: turn.instructions, input, ...(tools.length ? { tools } : {}), stream: true, store: false,
-      generation_config: { max_output_tokens: MOST_TOKENS },
+      generation_config: { max_output_tokens: MOST_TOKENS, ...(last ? { tool_choice: "none" } : {}) },
     })) {
       switch (ev.event_type) {
         case "step.start":

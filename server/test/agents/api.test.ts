@@ -194,6 +194,27 @@ test("arguments that aren't JSON, and a tool that isn't there, are said back to 
   assert.equal(out.filter((e) => e.type === "text").map((e: any) => e.text).join(""), REPLY);
 });
 
+test("on its last step the model keeps its tools in the request and is told not to use them, so it answers", async () => {
+  const tool = { name: "todo_list", group: "To-dos", status: "Checking the to-dos", description: "The list.", shape: {}, run: () => "Empty." };
+  for (const provider of ["openai", "gemini", "local"] as const) {
+    let asked = 0;
+    const again = () => (provider === "gemini"
+      ? events([{ event_type: "step.start", index: 0, step: { type: "function_call", id: "c", name: "todo_list", arguments: {} } }, { event_type: "interaction.completed", interaction: { status: "requires_action" } }])
+      : events([{ type: "response.completed", response: { output: [{ type: "function_call", call_id: "c", name: "todo_list", arguments: "{}" }] } }]));
+    const { fetch, calls } = stub(({ url }) => (/show$/.test(url) ? json({ capabilities: ["completion", "tools"] }) : /version$/.test(url) ? json({ version: "1" })
+      : /models$/.test(url) ? json({ data: [{ id: "m" }] }) : ++asked < 12 ? again() : played(provider, "append")));
+    const out = await collect(api({ id: "api", provider, model: "m" }, { fetch, key: () => KEY }).run(turn({}, { tools: [tool] })));
+    assert.equal(out.filter((e) => e.type === "text").map((e: any) => e.text).join(""), REPLY, provider);
+    const rounds = calls.filter((c) => /responses$|interactions$/.test(c.url)).map((c) => c.body);
+    const choice = (body: any) => (provider === "gemini" ? body.generation_config.tool_choice : body.tool_choice);
+    assert.deepEqual(rounds.map(choice), [...Array(11).fill(undefined), "none"], provider);
+    assert.ok(rounds.every((body) => body.tools.some((t: any) => t.name === "todo_list")), provider);
+    // Ollama passes over tool_choice, so a model on this Mac is told in words too.
+    assert.equal(/don't use a tool/i.test(rounds.at(-1).instructions ?? rounds.at(-1).system_instruction), provider === "local");
+    assert.equal(rounds[10].instructions ?? rounds[10].system_instruction, "Be brief");
+  }
+});
+
 test("a searched answer links to where it came from, once, and only to web pages", () => {
   const cite = (url: string, title = "Market [hours]") => ({ type: "output_text", annotations: [{ type: "url_citation", url, title }] });
   assert.equal(sources("Opens at 8.", [cite("https://a.example/hours_(new)"), cite("https://a.example/hours_(new)")]), "\n\nSources: [Market hours](https://a.example/hours_%28new%29)");

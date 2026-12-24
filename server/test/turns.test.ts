@@ -9,7 +9,7 @@ import { Turns, type TurnExtras } from "../turn.ts";
 import { saveMedia } from "../media.ts";
 import { Todos } from "../todos.ts";
 import { cards } from "../cards.ts";
-import { steps } from "../agents/words.ts";
+import { OUT_OF_STEPS, steps } from "../agents/words.ts";
 import { fake } from "../agents/fake.ts";
 import { ToolServer } from "../agents/tool-server.ts";
 import { callTool } from "./agents/play.ts";
@@ -120,6 +120,36 @@ test("a kept opening brings its card along, once", async () => {
   await send("buttermilk?");
   assert.equal(stored(store), `${ANSWER}\n\nMilk is on your list.`);
   assert.deepEqual(JSON.parse(store.messages("messages", 1).rows[0].cards).map((c: any) => c.type), ["checklist", "reminder"]);
+});
+
+test("a reply that runs out of steps keeps what was said and the to-dos it changed, and says so", async () => {
+  const { send, sent, store } = bench(async function* (turn, n) {
+    if (n === 1) yield { type: "session", id: "s-1" };
+    if (n !== 3) yield { type: "text", text: "I found three places so far." };
+    if (n < 4) turn.tools.find((t) => t.name === "todo_add")!.run({ title: `Call place ${n}` });
+    if (n === 2) yield { type: "restart" };
+    if (n < 4) throw new AgentError("too_many_steps");
+  });
+  for (const n of [1, 2, 3]) {
+    const heard = await send(`find a place ${n}`);
+    assert.equal(heard.at(-1)!.event, "done");
+    assert.equal(stored(store), n === 3 ? OUT_OF_STEPS : `I found three places so far.\n\n${OUT_OF_STEPS}`);
+    assert.equal(heard.findLast((e) => e.event === "delta")!.data.markdown, stored(store));
+    assert.equal(heard.filter((e) => e.event === "card").length, 1);
+  }
+  await send("go on");
+  assert.equal(sent[1].session, undefined, "a session that stopped halfway isn't picked up");
+  assert.deepEqual(past(sent[3]).slice(0, 2), ["find a place 1", `I found three places so far.\n\n${OUT_OF_STEPS}`]);
+});
+
+test("out of steps with nothing said or changed is still an error, and so is any other ending", async () => {
+  const { send, store } = bench(async function* (_t, n) {
+    if (n === 2) yield { type: "text", text: "I found three places" };
+    throw new AgentError(n === 1 ? "too_many_steps" : "cut_off");
+  });
+  assert.equal((await send("one")).at(-1)!.data.code, "too_many_steps");
+  assert.equal((await send("two")).at(-1)!.data.code, "cut_off");
+  assert.ok(store.messages("messages", 9).rows.every((m) => m.role === "person"));
 });
 
 // MARK: What the agent is told
