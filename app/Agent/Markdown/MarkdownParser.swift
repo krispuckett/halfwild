@@ -5,14 +5,18 @@ import SwiftUI
 /// italic, code, links) is left to Foundation's markdown parser per block.
 enum MarkdownBlock: Hashable, Identifiable {
     struct ListItem: Hashable {
-        let text: String
+        var text: String
         let checked: Bool?
         let number: Int?
+        /// How far in it sits: 0 at the edge, 1 under another item, 2 under that and for any deeper.
+        var level = 0
+        /// A blank line came before it.
+        var spaced = false
     }
 
     case heading(level: Int, text: String)
     case paragraph(String)
-    case list(ordered: Bool, items: [ListItem])
+    case list([ListItem])
     case quote(text: String, attribution: String?)
     case code(String)
     case table(header: [String], rows: [[String]])
@@ -25,8 +29,18 @@ enum MarkdownParser {
     static func parse(_ source: String) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []
-        let lines = source.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        var lines = source.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         var i = 0
+        // The items a line can still sit under, outermost first: how far in each one's marker is. They
+        // outlast a code block or a paragraph set in under a step, so what follows keeps its place.
+        var open: [Int] = []
+
+        /// The level of an item whose marker is this far in: under the last one two or more to its left.
+        func level(at indent: Int) -> Int {
+            while let last = open.last, indent < last + 2 { open.removeLast() }
+            open.append(indent)
+            return min(open.count - 1, 2)
+        }
 
         func flushParagraph() {
             if !paragraph.isEmpty {
@@ -38,9 +52,12 @@ enum MarkdownParser {
         while i < lines.count {
             let line = lines[i]
             let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let indent = Self.indent(of: line)
+            // Back at the edge, no list is open.
+            if !trimmed.isEmpty, indent < 2 { open = [] }
 
             // Fenced code. Card fences are stripped by the server; skip any that slip through.
-            if trimmed.hasPrefix("```") {
+            if opensFence(trimmed) {
                 flushParagraph()
                 let info = trimmed.dropFirst(3).trimmingCharacters(in: .whitespaces)
                 var body: [String] = []
@@ -49,6 +66,12 @@ enum MarkdownParser {
                     body.append(lines[i]); i += 1
                 }
                 i += 1
+                // Under a step, the step's indent comes off, so a copied command is clean. Never more
+                // than the line furthest left has, so the code keeps its own.
+                if indent > 0 {
+                    let inset = body.filter { !$0.allSatisfy(\.isWhitespace) }.map(Self.indent(of:)).min() ?? 0
+                    body = body.map { outdented($0, by: min(indent, inset)) }
+                }
                 if info != "card" { blocks.append(.code(body.joined(separator: "\n"))) }
                 continue
             }
@@ -96,25 +119,47 @@ enum MarkdownParser {
                 continue
             }
 
-            if let first = listItem(trimmed) {
+            if listItem(trimmed) != nil {
                 flushParagraph()
-                let ordered = first.number != nil
-                var items = [first]
-                i += 1
+                var items: [MarkdownBlock.ListItem] = []
+                // Whether the items at the edge are numbered. The other kind there starts a new list.
+                var ordered: Bool?
+                var spaced = false
                 while i < lines.count {
                     let next = lines[i]
                     let nextTrimmed = next.trimmingCharacters(in: .whitespaces)
-                    if let item = listItem(nextTrimmed), (item.number != nil) == ordered {
-                        items.append(item); i += 1
-                    } else if !nextTrimmed.isEmpty, next.hasPrefix("  "), let last = items.popLast() {
+                    let nextIndent = Self.indent(of: next)
+                    if nextTrimmed.isEmpty {
+                        // The list goes on when another item comes after the blank line.
+                        spaced = true
+                        i += 1
+                    } else if var item = listItem(nextTrimmed) {
+                        item.level = level(at: nextIndent)
+                        item.spaced = spaced
+                        spaced = false
+                        if item.level == 0 {
+                            guard ordered == nil || ordered == (item.number != nil) else { break }
+                            ordered = item.number != nil
+                        }
+                        let code = item.text.drop { $0 == " " }
+                        if opensFence(code) {
+                            // Code right after the marker: the marker, then the code as its own block.
+                            item.text = ""
+                            items.append(item)
+                            lines[i] = String(repeating: " ", count: nextIndent + nextTrimmed.count - code.count) + code
+                            break
+                        }
+                        items.append(item)
+                        i += 1
+                    } else if !spaced, nextIndent >= 2, !opensFence(nextTrimmed), !items.isEmpty {
                         // Indented continuation joins the previous item.
-                        items.append(.init(text: last.text + " " + nextTrimmed, checked: last.checked, number: last.number))
+                        items[items.count - 1].text += " " + nextTrimmed
                         i += 1
                     } else {
                         break
                     }
                 }
-                blocks.append(.list(ordered: ordered, items: items))
+                blocks.append(.list(items))
                 continue
             }
 
@@ -131,6 +176,30 @@ enum MarkdownParser {
             return String(line.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
         }
         return nil
+    }
+
+    /// Three backticks open a code block.
+    private static func opensFence(_ line: some StringProtocol) -> Bool { line.hasPrefix("```") }
+
+    /// How far in a line starts. A tab goes on to the next stop of four.
+    private static func indent(of line: String) -> Int {
+        var columns = 0
+        for byte in line.utf8 {
+            if byte == UInt8(ascii: " ") { columns += 1 } else if byte == UInt8(ascii: "\t") { columns += 4 - columns % 4 } else { break }
+        }
+        return columns
+    }
+
+    /// The line without its first `columns` of indent.
+    private static func outdented(_ line: String, by columns: Int) -> String {
+        var passed = 0
+        var rest = Substring(line)
+        while passed < columns, let first = rest.first, first == " " || first == "\t" {
+            passed += first == " " ? 1 : 4 - passed % 4
+            rest.removeFirst()
+        }
+        // What's left of a tab that reached past it.
+        return String(repeating: " ", count: max(passed - columns, 0)) + rest
     }
 
     private static func heading(_ line: String) -> MarkdownBlock? {

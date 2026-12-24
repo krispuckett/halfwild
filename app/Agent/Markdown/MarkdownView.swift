@@ -66,7 +66,8 @@ struct MarkdownView: View {
     static func fading(_ whole: AttributedString, after count: Double) -> AttributedString {
         var text = whole
         let ends = Welcome.wordEnds(in: String(whole.characters))
-        guard count < Double(ends.count) else { return whole }
+        // An item with only code under it has no words of its own.
+        guard !ends.isEmpty, count < Double(ends.count) else { return whole }
         let plain = String(whole.characters), full = max(Int(count), 0)
         func place(_ word: Int) -> AttributedString.Index {
             word == 0 ? text.startIndex : text.index(text.startIndex, offsetByCharacters: plain.distance(from: plain.startIndex, to: ends[word - 1]))
@@ -129,16 +130,14 @@ struct MarkdownView: View {
                     #endif
             }
 
-        case .list(let ordered, let items):
+        case .list(let items):
             let rightToLeft = items.map(\.text).joined(separator: " ").readsRightToLeft
-            VStack(alignment: .leading, spacing: 8) {
-                // One marker column for the whole list, wide enough for its biggest
-                // number, so every item's text starts at the same indent.
-                let column = style.bodySize * scale * (ordered && items.count >= 10 ? 1.45 : 0.95)
+            let columns = Self.columns(for: items, size: style.bodySize * scale)
+            VStack(alignment: .leading, spacing: Self.itemSpacing) {
                 ForEach(Array(items.enumerated()), id: \.offset) { itemIndex, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        marker(for: item, ordered: ordered, index: itemIndex, rightToLeft: rightToLeft)
-                            .frame(width: column, alignment: .trailing)
+                        marker(for: item, rightToLeft: rightToLeft)
+                            .frame(width: columns[item.level], alignment: .trailing)
                             .opacity(shown.map { $0 > Double(words(before: index, item: itemIndex)) ? 1 : 0 } ?? 1)
                         Text(coming(item.text, block: index, item: itemIndex))
                             .font(bodyFont)
@@ -152,6 +151,10 @@ struct MarkdownView: View {
                                                     enabled: item.checked != true))
                             #endif
                     }
+                    // Under another item, the marker starts where that one's words do.
+                    .padding(.leading, columns.prefix(item.level).reduce(0) { $0 + $1 + 8 })
+                    // Written with a blank line between, items stand as far apart as blocks.
+                    .padding(.top, item.spaced ? style.blockSpacing - Self.itemSpacing : 0)
                 }
             }
             .textSelection(.enabled)
@@ -182,13 +185,13 @@ struct MarkdownView: View {
     }
 
     @ViewBuilder
-    private func marker(for item: MarkdownBlock.ListItem, ordered: Bool, index: Int, rightToLeft: Bool) -> some View {
+    private func marker(for item: MarkdownBlock.ListItem, rightToLeft: Bool) -> some View {
         if let checked = item.checked {
             Image(systemName: checked ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: style.bodySize * scale * 0.8))
                 .foregroundStyle(checked ? Theme.accent : Theme.quiet)
-        } else if ordered {
-            Text(Self.marker(item.number ?? index + 1, rightToLeft: rightToLeft))
+        } else if let number = item.number {
+            Text(Self.marker(number, rightToLeft: rightToLeft))
                 .font(bodyFont.monospacedDigit())
                 .foregroundStyle(Theme.quiet)
         } else {
@@ -263,6 +266,17 @@ final class ParsedMarkdown {
 }
 
 extension MarkdownView {
+    private static let itemSpacing: CGFloat = 8
+
+    /// The marker column of each level, wide enough for the biggest number in it, so every item's
+    /// text there starts at the same indent.
+    static func columns(for items: [MarkdownBlock.ListItem], size: CGFloat) -> [CGFloat] {
+        (0...2).map { level in
+            let biggest = items.lazy.filter { $0.level == level }.compactMap(\.number).max() ?? 0
+            return size * (biggest < 10 ? 0.95 : 1.45)
+        }
+    }
+
     /// An item's number and its dot. From the right, the dot goes at the number's left, between it and
     /// the words: with no letter of its own to go by, it was set as English, at the outer edge.
     static func marker(_ number: Int, rightToLeft: Bool) -> String {
@@ -298,7 +312,7 @@ extension MarkdownBlock {
     var styledTexts: [String] {
         switch self {
         case .heading(_, let text), .paragraph(let text): [text]
-        case .list(_, let items): items.map(\.text)
+        case .list(let items): items.map(\.text)
         default: []
         }
     }

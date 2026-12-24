@@ -1,0 +1,152 @@
+import SwiftUI
+import Testing
+@testable import Agent
+
+/// How a reply's markdown becomes the blocks a thread shows.
+struct MarkdownTests {
+    private typealias Item = MarkdownBlock.ListItem
+
+    private func bullet(_ text: String, _ level: Int = 0, spaced: Bool = false) -> Item {
+        .init(text: text, checked: nil, number: nil, level: level, spaced: spaced)
+    }
+
+    private func step(_ number: Int, _ text: String, _ level: Int = 0, spaced: Bool = false) -> Item {
+        .init(text: text, checked: nil, number: number, level: level, spaced: spaced)
+    }
+
+    private func check(_ done: Bool, _ text: String, _ level: Int = 0) -> Item {
+        .init(text: text, checked: done, number: nil, level: level)
+    }
+
+    // MARK: The shapes of a reply
+
+    @Test func eachShapeIsItsOwnBlock() {
+        #expect(MarkdownParser.parse("""
+        # Lisbon
+        Start in Alfama,
+        and walk downhill.
+
+        - Tram 28
+        - The castle
+        1. Coffee
+        2) Pastry
+
+        > Slow down.
+        > \u{2014} A sign in Graca
+
+        | Day | High |
+        |:--|--:|
+        | Fri | 61 |
+        | Sat |
+
+        ---
+        ```sh
+        open map
+          deep
+        ```
+        Done.
+        """) == [
+            .heading(level: 1, text: "Lisbon"),
+            .paragraph("Start in Alfama,\nand walk downhill."),
+            .list([bullet("Tram 28"), bullet("The castle")]),
+            .list([step(1, "Coffee"), step(2, "Pastry")]),
+            .quote(text: "Slow down.", attribution: "A sign in Graca"),
+            .table(header: ["Day", "High"], rows: [["Fri", "61"], ["Sat", ""]]),
+            .rule,
+            .code("open map\n  deep"),
+            .paragraph("Done."),
+        ])
+    }
+
+    @Test func aNumberInASentenceIsNoList() {
+        for words in ["12.5 miles is the long loop.", "2024. A dry year.", "-5 by morning", "1.Preheat"] {
+            #expect(MarkdownParser.parse(words) == [.paragraph(words)])
+        }
+    }
+
+    /// The server takes cards out of the words. One that slips through isn't shown as code.
+    @Test func aCardIsNeverShownAsCode() {
+        #expect(MarkdownParser.parse("Here.\n```card\n{}\n```\nThere.") == [.paragraph("Here."), .paragraph("There.")])
+        #expect(MarkdownParser.parse("1. Here:\n   ```card\n   {}\n   ```\n2. There") == [.list([step(1, "Here:")]), .list([step(2, "There")])])
+    }
+
+    // MARK: Lists in lists
+
+    @Test(arguments: ["  ", "   ", "    ", "\t"])
+    func subPointsSitUnderTheirStep(_ indent: String) {
+        #expect(MarkdownParser.parse("1. **Eggs**\n\(indent)- large\n\(indent)- free range\n2. Milk\n\(indent)- oat")
+                == [.list([step(1, "**Eggs**"), bullet("large", 1), bullet("free range", 1), step(2, "Milk"), bullet("oat", 1)])])
+        #expect(MarkdownParser.parse("- Morning\n\(indent)1. Run\n\(indent)2. Shower\n- Night")
+                == [.list([bullet("Morning"), step(1, "Run", 1), step(2, "Shower", 1), bullet("Night")])])
+        #expect(MarkdownParser.parse("- a\n\(indent)- b\n\(indent)\(indent)- c\n\(indent)\(indent)\(indent)- d\n\(indent)- e\n- f")
+                == [.list([bullet("a"), bullet("b", 1), bullet("c", 2), bullet("d", 2), bullet("e", 1), bullet("f")])])
+    }
+
+    @Test func aListSetInAsAWholeStaysAtTheEdge() {
+        #expect(MarkdownParser.parse("Bring:\n  - rope\n  - tape") == [.paragraph("Bring:"), .list([bullet("rope"), bullet("tape")])])
+        // Numbers lined up on their right edge.
+        #expect(MarkdownParser.parse(" 9. Rinse\n10. Dry") == [.list([step(9, "Rinse"), step(10, "Dry")])])
+        // A list after other words is a new one, whatever came before them.
+        #expect(MarkdownParser.parse("- rope\n\nThen:\n  - tape") == [.list([bullet("rope")]), .paragraph("Then:"), .list([bullet("tape")])])
+    }
+
+    @Test func checksKeepTheirPlace() {
+        #expect(MarkdownParser.parse("- [ ] Pack\n  - [x] Socks\n  - Tent\n- [X] Lock up")
+                == [.list([check(false, "Pack"), check(true, "Socks", 1), bullet("Tent", 1), check(true, "Lock up")])])
+    }
+
+    @Test(arguments: ["  ", "   ", "\t"])
+    func aWrappedLineJoinsItsItem(_ indent: String) {
+        #expect(MarkdownParser.parse("1. Mix the flour\n\(indent)and water.\n2. Rest\n\(indent)- covered,\n\(indent)\(indent)somewhere warm")
+                == [.list([step(1, "Mix the flour and water."), step(2, "Rest"), bullet("covered, somewhere warm", 1)])])
+    }
+
+    /// Blank lines between items keep one list, so its numbers share a column.
+    @Test func blankLinesBetweenItemsKeepOneList() {
+        #expect(MarkdownParser.parse("1. Chop\n\n   - small\n\n   - even\n\n2. Fry\n\nServe.\n\n3. Eat")
+                == [.list([step(1, "Chop"), bullet("small", 1, spaced: true), bullet("even", 1, spaced: true), step(2, "Fry", spaced: true)]),
+                    .paragraph("Serve."), .list([step(3, "Eat")])])
+        // The other kind at the edge is another list, as it is with no blank line.
+        #expect(MarkdownParser.parse("1. Chop\n\n- salt") == [.list([step(1, "Chop")]), .list([bullet("salt")])])
+    }
+
+    // MARK: Code
+
+    @Test(arguments: ["  ", "   ", "\t"], ["", "\n"])
+    func codeUnderAStepIsCode(_ indent: String, blank: String) {
+        let source = "1. Run:\n\(blank)\(indent)```sh\n\(indent)npm install\n\n\(indent)  npm start\n\(indent)```\n\(blank)2. Open it\n\(indent)- in a tab"
+        #expect(MarkdownParser.parse(source) == [
+            .list([step(1, "Run:")]), .code("npm install\n\n  npm start"), .list([step(2, "Open it"), bullet("in a tab", 1)]),
+        ])
+    }
+
+    @Test func aSubPointAfterCodeIsStillUnderItsStep() {
+        #expect(MarkdownParser.parse("1. Run:\n   ```\n   ls\n   ```\n   - as yourself\n2. Read")
+                == [.list([step(1, "Run:")]), .code("ls"), .list([bullet("as yourself", 1), step(2, "Read")])])
+    }
+
+    /// Only the step's own indent comes off.
+    @Test func codeKeepsItsOwnIndent() {
+        #expect(MarkdownParser.parse("1. Save:\n   ```\ndef f():\n    return 1\n   ```") == [.list([step(1, "Save:")]), .code("def f():\n    return 1")])
+        #expect(MarkdownParser.parse("```\n    in\n```") == [.code("    in")])
+        #expect(MarkdownParser.parse("1. Save:\n  ```\n\tin\n  ```") == [.list([step(1, "Save:")]), .code("  in")])
+    }
+
+    @Test func codeRightAfterTheNumberIsCode() {
+        #expect(MarkdownParser.parse("1. ```sh\n   npm install\n   ```\n2. Open it")
+                == [.list([step(1, "")]), .code("npm install"), .list([step(2, "Open it")])])
+    }
+
+    // MARK: On screen
+
+    /// The welcome's words come one at a time, and a step with only code under it has none.
+    @MainActor @Test func anItemWithNoWordsWaitsWithTheRest() {
+        #expect(MarkdownView.fading(AttributedString(""), after: -1) == AttributedString(""))
+    }
+
+    /// VoiceOver reads a reply's points in order, each on its own line.
+    @Test func aListIsSpokenPointByPoint() {
+        let message = Message(id: "m1", role: .agent, via: .app, at: .now, markdown: "1. **Eggs**\n   - large\n   - free range\n2. Milk")
+        #expect(MessageQuote.spoken(message) == "Eggs\nlarge\nfree range\nMilk")
+    }
+}
