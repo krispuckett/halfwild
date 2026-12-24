@@ -1070,6 +1070,8 @@ struct Composer: View {
                             .accessibilityLabel(attachMode == .closed ? "Attach" : "Close")
                         }
                         mic
+                            // It animates its own symbol. Its place is the row's.
+                            .geometryGroup()
                         Spacer(minLength: 0)
                         // Stop only with nothing to send: words or a photo in the field while the agent
                         // answers go to the queue (Return makes a new line, so this button is the only way
@@ -1092,6 +1094,9 @@ struct Composer: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.bottom, 10)
+                    // The glass takes its new size at once as a take starts and ends. These go with it:
+                    // moving there after it, they hung under the bar.
+                    .transaction(value: listener.isActive) { $0.animation = nil }
                     .transition(.opacity)
                 }
             }
