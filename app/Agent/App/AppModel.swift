@@ -766,12 +766,13 @@ final class AppModel {
         else if let refused = Reach.refusal(for: error, threadList: threadList) { refusal = refused }
     }
 
-    /// Asks the server's health route; any answer at all means it's there.
-    func probe() async {
+    /// Asks the server's health route; any answer at all means it's there. `limit`: how long it gets to
+    /// answer, for a caller with little time of its own.
+    func probe(within limit: Duration? = nil) async {
         guard offline != nil else { return }
         let current = generation
         do {
-            let health = try await client.health()
+            let health = if let limit { try await client.health(within: limit) } else { try await client.health() }
             guard current == generation else { return }
             takeFeatures(from: health)
             heard(nil)

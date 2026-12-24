@@ -160,6 +160,51 @@ struct SendingTests {
         #expect(Set(await client.sent.map(\.clientId)).count == 1)
     }
 
+    /// A reply typed on a notification with the Mac out of reach is on disk before anything is asked of
+    /// the Mac: a Mac asleep held the question longer than iOS lets the app run, and the words were lost.
+    @Test func aNotificationsReplyIsKeptBeforeTheMacIsAsked() async throws {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let client = StandInClient()
+        await client.set(silent: true)
+        let model = AppModel(client: client, offlineFolder: folder)
+        model.heard(URLError(.cannotConnectToHost))
+        let answering = Task {
+            await NotificationActions.perform(.reply(threadID: "t_1", text: "Water the beans", quote: nil), model: model)
+        }
+        await until { await client.log.contains("health") }
+        #expect(model.queuedAsks["t_1"]?.map(\.text) == ["Water the beans"])
+        #expect(OfflineStore(folder: folder).outbox()["t_1"]?.map(\.text) == ["Water the beans"])
+        answering.cancel()
+        await answering.value
+    }
+
+    /// The Mac is back by then: the reply goes now, once, though the app isn't open.
+    @Test func aNotificationsReplyGoesOnceTheMacIsBack() async throws {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let client = StandInClient()
+        let model = AppModel(client: client, offlineFolder: folder)
+        model.heard(URLError(.cannotConnectToHost))
+        await NotificationActions.perform(.reply(threadID: "t_1", text: "Water the beans", quote: nil), model: model)
+        #expect(await client.sent.map(\.text) == ["Water the beans"])
+        #expect(model.queuedAsks.isEmpty)
+    }
+
+    /// The Mac gets that long to say how it is, and no longer.
+    @Test(.timeLimit(.minutes(1))) func aMacThatSaysNothingIsOutOfReach() async {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let client = StandInClient()
+        await client.set(silent: true)
+        let model = AppModel(client: client, offlineFolder: folder)
+        await model.probe(within: .milliseconds(50))
+        #expect(model.reach == .unreachable)
+        await client.set(silent: false)
+        await model.probe(within: .seconds(30))
+        #expect(model.reach == .up)
+    }
+
     /// A message the server turned down is still there, with its photo and Try again, after the app
     /// closed. One it can never take isn't kept.
     @Test func aMessageTurnedDownOutlivesTheApp() async throws {

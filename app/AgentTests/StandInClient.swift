@@ -39,6 +39,8 @@ actor StandInClient: BrainClient {
     private var awayAs = URLError.Code.cannotConnectToHost
     /// What it answers for any photo; nil, it can't be reached for one.
     private var photo: Data?
+    /// Asked how it is, it says nothing at all, as a Mac asleep behind its tunnel does.
+    private var silent = false
     private var features = ["todos", "threads.manage"]
     private var mac: MacInfo?
     func set(mac: MacInfo) { self.mac = mac }
@@ -55,12 +57,14 @@ actor StandInClient: BrainClient {
     }
     func nextPage(takes: Duration) { pageTakes.append(takes) }
     func set(away: Bool, as code: URLError.Code = .cannotConnectToHost) { self.away = away; awayAs = code }
+    func set(silent: Bool) { self.silent = silent }
     func set(photo: Data?) { self.photo = photo }
     func set(features: [String]) { self.features = features }
     func forgetLog() { log = [] }
 
     func health() async throws -> Health {
         log.append("health")
+        if silent { try await Task.sleep(for: .seconds(600)) }
         if away { throw URLError(awayAs) }
         var health = Health(ok: true, name: "Halfwild", model: "fake", now: .now, features: features)
         health.mac = mac

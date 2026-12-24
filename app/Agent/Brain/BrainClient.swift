@@ -117,6 +117,21 @@ extension BrainClient {
 }
 
 extension BrainClient {
+    /// Health, or a timeout when nothing has answered within `limit`: a sleeping Mac can hold the
+    /// question for a minute.
+    func health(within limit: Duration) async throws -> Health {
+        try await withThrowingTaskGroup(of: Health.self) { group in
+            defer { group.cancelAll() }
+            group.addTask { try await health() }
+            group.addTask {
+                try await Task.sleep(for: limit)
+                throw URLError(.timedOut)
+            }
+            guard let health = try await group.next() else { throw BrainError.badResponse }
+            return health
+        }
+    }
+
     /// Sends, and waits only until the server has it: it finishes the turn on its own. Throws when it turns
     /// the message down, closes first, or says nothing within `limit`: a sleeping Mac answers nothing at all.
     /// `upload`: counted from the last of it to go, so photos on a weak signal get the time they take.

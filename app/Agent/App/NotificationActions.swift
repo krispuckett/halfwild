@@ -94,8 +94,9 @@ enum NotificationActions {
     /// doesn't reach it waits in the to-dos' outbox for the app to come back.
     @MainActor
     static func perform(_ request: Request, model: AppModel? = IntentInbox.model, client given: (any BrainClient)? = nil) async {
-        let task = UIApplication.shared.beginBackgroundTask(withName: "Agent notification answer")
-        defer { if task != .invalid { UIApplication.shared.endBackgroundTask(task) } }
+        // Given back when iOS asks for it too: held on past its time, iOS ended the app.
+        let hold = BackgroundHold("Agent notification answer")
+        defer { hold.end() }
         let client = given ?? model?.client ?? BrainSource.makeClient()
         switch request {
         case .reminderDone(let id):
@@ -107,13 +108,15 @@ enum NotificationActions {
             let conversation: Conversation
             var earlier: Set<String> = []
             if let model {
-                // The server was out of reach when you last left the app, and the reply's push says it's
-                // back: asked again first, so the reply goes now instead of waiting in the outbox
-                // until you open the app.
-                if !model.reach.sends { await model.probe() }
                 conversation = model.conversation(for: threadID)
                 earlier = Set(conversation.entries.map(\.id))
+                // Sent first: with the server out of reach the words go into the outbox, on disk. Asked
+                // about the server before that, a sleeping Mac took longer to say nothing than iOS gives,
+                // and the words went with the app.
                 model.send(text, in: threadID, fromNotification: true, quote: quote)
+                // The reply's push says the server may be back: when it answers, the outbox goes now
+                // instead of waiting until you open the app.
+                if !model.reach.sends { await model.probe(within: .seconds(10)) }
             } else {
                 conversation = Self.send(text, in: threadID, quote: quote, client: client)
             }
