@@ -104,7 +104,7 @@ export type Turn = {
 export type AgentEvent =
   | { type: "text"; text: string }                 // add this to the reply
   | { type: "say"; text: string }                  // this is the whole reply so far
-  | { type: "restart" }                            // what came before was a preamble to a tool; the reply starts again
+  | { type: "restart" }                            // what came before was a preamble to a tool; the reply starts again (turn.ts keeps one that was an answer)
   | { type: "step"; words: string; tool?: string } // a status line (words.ts has the shared ones)
   | { type: "session"; id: string };               // resume with this next time
 

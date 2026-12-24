@@ -3,7 +3,7 @@
 Your own AI agent, in an iPhone app you build yourself, running on a Mac you own. It answers with the Claude you already have: it runs on the Claude Agent SDK, through the Claude Code on your Mac, and uses your own Claude plan. You can also connect an API key, a model on your Mac, or the agent you already keep in a folder.
 
 <p align="center">
-  <img src="docs/images/animals.webp" width="540" alt="The Dynamic Island opens onto seven pixel art animals in turn: a wren, a whale, a crow, a lion, a dolphin, a bat and a wolf">
+  <img src="docs/images/animals.webp" width="540" alt="The Dynamic Island opens onto seven of the eight pixel art animals in turn: a wren, a whale, a crow, a lion, a dolphin, a bat and a wolf">
 </p>
 
 This is a starting point. It's free, it comes as it is, and I don't offer support for it. Your own Claude can read [AGENTS.md](AGENTS.md) and help you change anything.
