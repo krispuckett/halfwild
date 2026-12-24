@@ -21,7 +21,6 @@ extension AppModel {
             still.disablesAnimations = true
             guard list != agentReminders else { return }
             withTransaction(still) { agentReminders = list }
-            todosChanged()
         } catch BrainError.notFound {
             guard paired == generation else { return }
             if agentReminders != nil { agentReminders = nil }
@@ -30,9 +29,6 @@ extension AppModel {
             print("Reminders: the server's list didn't come: \(error)")
         }
     }
-
-    /// The list changed on the phone. Nothing outside the app shows it, so there's nothing to tell.
-    func todosChanged() {}
 
     /// The phone's copy as last fetched, with what waits made on it: the tab before the server
     /// answers.

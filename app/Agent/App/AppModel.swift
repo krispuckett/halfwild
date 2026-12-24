@@ -89,8 +89,8 @@ final class AppModel {
         features.missing.insert(name)
     }
 
-    /// The To-dos door, the card and the page: only with the feature and a list to show. A
-    /// list that hasn't come yet shows no door rather than a spinner.
+    /// The To-dos row in Pages, the card and the page: only with the feature and a list to show. A
+    /// list that hasn't come yet shows nothing rather than a spinner.
     var showsTodos: Bool { has(.todos) && agentReminders != nil }
 
     /// The server's to-dos (GET /reminders), the To-dos page's whole list: the why, the moment,
@@ -1267,9 +1267,8 @@ enum LinkPolicy {
 }
 
 /// Card interactions, kept outside the views so they survive rows being rebuilt.
-/// Keyed by message id and card index. What you picked, checked, sent and saved is kept on the
-/// phone too, so after a relaunch a saved quote or a sent checklist doesn't offer itself
-/// again and file or send a second time.
+/// Keyed by message id and card index. What you picked, checked and sent is kept on the phone too,
+/// so after a relaunch a sent checklist doesn't offer itself again and send a second time.
 @MainActor
 @Observable
 final class CardMemory {
@@ -1279,7 +1278,6 @@ final class CardMemory {
     /// Ticks kept by an older build, by the row's words.
     private var checked: [String: Set<String>] = [:]
     var sent: Set<String> = [] { didSet { keep() } }
-    var saved: Set<String> = [] { didSet { keep() } }
     /// The message each card's answer went in, by its retry key, which stays the same however long it waits.
     var answers: [String: String] = [:] { didSet { keep() } }
 
@@ -1291,7 +1289,6 @@ final class CardMemory {
         var picked: [String: String]
         var checked: [String: Set<String>]
         var sent: Set<String>
-        var saved: Set<String>
         /// Nil in one kept by an older build.
         var answers: [String: String]?
         var ticked: [String: Set<Int>]?
@@ -1305,7 +1302,6 @@ final class CardMemory {
         picked = kept.picked
         checked = kept.checked
         sent = kept.sent
-        saved = kept.saved
         answers = kept.answers ?? [:]
         ticked = kept.ticked ?? [:]
         loading = false
@@ -1328,7 +1324,7 @@ final class CardMemory {
 
     private func keep() {
         guard !loading, let file else { return }
-        let kept = Kept(picked: picked, checked: checked, sent: sent, saved: saved, answers: answers, ticked: ticked)
+        let kept = Kept(picked: picked, checked: checked, sent: sent, answers: answers, ticked: ticked)
         guard let data = try? JSONEncoder().encode(kept) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: file, options: .atomic)

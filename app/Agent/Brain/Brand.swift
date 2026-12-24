@@ -19,9 +19,6 @@ enum Brand {
     /// Built with push (BRAND_PUSH): off, the app never asks for notifications or registers
     /// with APNs, and the turn's Live Activity updates only while the app is open.
     nonisolated static let push = value("BrandPush", or: "YES").uppercased() != "NO"
-    /// The app's own Keychain group: the shared one without its ".shared".
-    nonisolated static let appKeychainGroup = keychainGroup.hasSuffix(".shared")
-        ? String(keychainGroup.dropLast(".shared".count)) : keychainGroup
 
     private nonisolated static func value(_ key: String, or fallback: String) -> String {
         guard let raw = Bundle.main.object(forInfoDictionaryKey: key) as? String,

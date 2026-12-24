@@ -44,7 +44,6 @@ enum Almanac {
         var up: Bool
         /// Its height above the horizon, degrees, seen from the earth's center.
         var altitude: Double
-        var waxing: Bool { cycle < 0.5 }
     }
 
     /// The Astronomical Almanac's low-precision moon (about a third of a degree, Meeus's

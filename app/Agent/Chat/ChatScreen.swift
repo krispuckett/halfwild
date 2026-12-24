@@ -117,7 +117,7 @@ struct ChatScreen: View {
                     Composer(text: draft, focused: $composerFocused, attachments: attachments, attachMode: $attachMode,
                              restingHeight: $composerHeight, isResponding: conversation.isResponding,
                              placeholder: model.isOnMessages ? "Message \(Brand.name)" : "Message this thread",
-                             queued: nil, quote: conversation.replyingTo,
+                             quote: conversation.replyingTo,
                              quoteWords: conversation.replyingTo.map(conversation.quotedWords),
                              cancelQuote: {
                                  withAnimation(reduceMotion ? nil : Theme.spring) { conversation.cancelReply() }
@@ -520,7 +520,7 @@ struct StatusLine: View {
 
 // MARK: Empty thread
 
-/// A new work thread, before its first message: the person's animal at home, and starter rows with
+/// A thread with nothing in it, the home thread too: the person's animal at home, and starter rows with
 /// practice data.
 private struct EmptyThreadView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -609,8 +609,6 @@ struct Composer: View {
     @Binding var restingHeight: CGFloat
     let isResponding: Bool
     var placeholder = "Message \(Brand.name)"
-    /// A message held for when the reply in flight finishes.
-    var queued: String?
     /// The message you're replying to, over the field until you send or let it go.
     var quote: MessageQuote?
     /// The quoted message's words, as its inset will show them.
@@ -984,15 +982,6 @@ struct Composer: View {
             TalkRows(talking: talking) {
                 if let quote {
                     QuoteStrip(quote: quote, words: quoteWords, cancel: cancelQuote)
-                        .transition(.opacity)
-                }
-                if let queued {
-                    Text(queued)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.quiet)
-                        .lineLimit(2)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
                         .transition(.opacity)
                 }
                 if !attachments.isEmpty {

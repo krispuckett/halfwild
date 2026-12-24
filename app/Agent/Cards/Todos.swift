@@ -338,9 +338,6 @@ extension AppModel {
     func changeTodo(_ id: String, _ change: TodoChange) -> Task<Bool, Never> {
         let item = ReminderHandover.Pending(id: id, change: change)
         if let list = agentReminders { agentReminders = change.apply(item.id, to: list) }
-        #if os(iOS)
-        todosChanged()
-        #endif
         let client = client
         return Task { [weak self] in
             let flushed = await ReminderHandover.queue(item, client: client)
@@ -393,9 +390,6 @@ extension AppModel {
         // What still waits stays made on top of what the server answered.
         if let list = agentReminders { agentReminders = ReminderHandover.overlay(list) }
         if flushed.dropped { await refreshTodos() }
-        #if os(iOS)
-        if !flushed.kept.isEmpty || flushed.dropped { todosChanged() }
-        #endif
     }
 }
 
