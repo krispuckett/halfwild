@@ -95,7 +95,8 @@ struct VoiceHearing {
         quietest += (d - quietest) * (d < quietest ? 0.12 : 0.0012)
         loudest += (d - loudest) * (d > loudest ? 0.25 : 0.0014)
         let span = max(loudest - quietest, Self.span)
-        let v = (d - (loudest - span) - span * 0.34) / (span * 0.62)
+        // Up from the quietest, so a hum that never stops is the room.
+        let v = (d - quietest - span * 0.34) / (span * 0.62)
         // Speech is mostly near its loudest: bent down, so its syllables stand apart.
         return pow(min(max(v, 0), 1), 1.7)
     }

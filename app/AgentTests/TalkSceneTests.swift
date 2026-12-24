@@ -123,7 +123,9 @@ struct TalkAnimalTests {
             runner.advance(to: t, open: Float(t), talk: TalkCues(voice: talks ? Float(abs(sin(t * 11))) : 0, leaving: t > 30))
             if runner.field.count != length || !vDSP.sum(runner.field).isFinite { bad += 1 }
         }
-        #expect(length > 0 && bad == 0)
+        // The scene's own frame, never the island's, which holds fewer numbers.
+        #expect(length > Int(Self.size.x / Float(IslandAnimal.art)) * TalkStage.rows)
+        #expect(bad == 0)
     }
 
     /// Bars of every width, a phone's narrowest and one held sideways, and one with no room at all.

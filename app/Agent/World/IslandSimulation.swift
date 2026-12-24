@@ -112,7 +112,7 @@ protocol TalkRunning: AnyObject {
 
 final class TalkSimRunner<Simulation: TalkSimulation>: TalkRunning {
     private let runner: IslandSimRunner<Simulation>
-    init(size: SIMD2<Float>) { runner = IslandSimRunner(size: size, sim: Simulation(talkingIn: size)) }
+    init(size: SIMD2<Float>) { runner = IslandSimRunner(size: size, make: Simulation.init(talkingIn:)) }
     var field: [Float] { runner.field }
 
     func advance(to time: Double, open: Float, talk: TalkCues) {
@@ -143,6 +143,7 @@ final class IslandSimRunner<Simulation: IslandSimulation>: IslandRunning {
     /// A new size asked for mid-turn, taken at the next turn (see resize).
     private var wanted: SIMD2<Float>
     private(set) var sim: Simulation
+    private let make: (SIMD2<Float>) -> Simulation
     /// The clock last advanced to; nil until the first advance.
     private var last: Double?
     /// Time owed to the simulation, less than one step.
@@ -153,10 +154,13 @@ final class IslandSimRunner<Simulation: IslandSimulation>: IslandRunning {
     /// The most time it runs to catch up in one advance; anything more is skipped.
     private static var catchUp: Double { 0.25 }
 
-    init(size: SIMD2<Float>, sim: Simulation? = nil) {
+    /// `make`: what each turn starts from.
+    init(size: SIMD2<Float>, sim: Simulation? = nil,
+         make: @escaping (SIMD2<Float>) -> Simulation = { Simulation(size: $0) }) {
         self.size = size
         wanted = size
-        self.sim = sim ?? Simulation(size: size)
+        self.make = make
+        self.sim = sim ?? make(size)
     }
 
     var field: [Float] { sim.field }
@@ -195,7 +199,7 @@ final class IslandSimRunner<Simulation: IslandSimulation>: IslandRunning {
     /// The simulation from its start again, on the same clock, at the latest size.
     private func restart() {
         size = wanted
-        sim = Simulation(size: size)
+        sim = make(size)
         owed = 0
     }
 }
