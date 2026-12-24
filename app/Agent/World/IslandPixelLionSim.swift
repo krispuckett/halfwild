@@ -1154,7 +1154,8 @@ final class PixelLionLight {
             for x in 1..<columns - 1 {
                 guard let laid = voice.soft(x + world) else { continue }
                 let c = x + world, away = voiceFront - Float(x), old = min(max(away / voiceFront, 0), 1)
-                let wide = laid.said * min(max(away / 9, 0), 1) * Self.voiceReach
+                // Under him it's one thread: it opens behind his hind legs, never below his belly.
+                let wide = laid.said * min(max((away - 24) / 10, 0), 1) * Self.voiceReach
                 // Closer than this they'd be one lump: only the middle one is left, then the two outside it.
                 if s != 3 && wide < (s == 0 || s == last ? 2 : s == 1 || s == 5 ? 9 : 6) { continue }
                 let along = c + s * 13, lock = along >= 0 ? along / long : (along - long + 1) / long, u = Float(along - lock * long) / Float(long)
