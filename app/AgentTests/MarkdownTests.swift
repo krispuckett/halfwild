@@ -149,6 +149,34 @@ struct MarkdownTests {
 
     // MARK: On screen
 
+    /// The height of a reply's words on a phone.
+    @MainActor private func height(_ markdown: String, at size: DynamicTypeSize) -> CGFloat {
+        let view = MarkdownView(markdown).environment(\.dynamicTypeSize, size)
+        return UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 361, height: CGFloat.infinity)).height
+    }
+
+    /// A number of any length stays on one line, at any text size.
+    @MainActor @Test(arguments: [DynamicTypeSize.xSmall, .large, .xxxLarge, .accessibility5])
+    func aNumberStaysOnOneLine(_ size: DynamicTypeSize) {
+        for number in [10, 28, 99, 100, 888] {
+            #expect(height("\(number). a", at: size) == height("1. a", at: size), "\(number)")
+            #expect(height("- a\n  \(number). a", at: size) == height("- a\n  1. a", at: size), "\(number) under another")
+        }
+        #expect(height("9. a\n\n10. a", at: size) == height("8. a\n\n9. a", at: size))
+    }
+
+    /// Each number fits its column, and one of a single digit has the column it always had.
+    @MainActor @Test func theColumnHoldsItsBiggestNumber() {
+        #expect(MarkdownView.columns(for: [step(9, "a"), bullet("b", 1)], size: 20) == [19, 19, 19])
+        for size: CGFloat in [14, 17, 19, 30, 60] {
+            for number in [9, 99, 999] {
+                let marker = MarkdownView.marker(number, rightToLeft: false) as NSString
+                let width = marker.size(withAttributes: [.font: UIFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)]).width
+                #expect(width <= MarkdownView.columns(for: [step(1, "a"), step(number, "b")], size: size)[0], "\(number) at \(size)")
+            }
+        }
+    }
+
     /// The welcome's words come one at a time, and a step with only code under it has none.
     @MainActor @Test func anItemWithNoWordsWaitsWithTheRest() {
         #expect(MarkdownView.fading(AttributedString(""), after: -1) == AttributedString(""))

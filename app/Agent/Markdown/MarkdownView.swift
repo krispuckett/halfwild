@@ -137,6 +137,7 @@ struct MarkdownView: View {
                 ForEach(Array(items.enumerated()), id: \.offset) { itemIndex, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         marker(for: item, rightToLeft: rightToLeft)
+                            .fixedSize()
                             .frame(width: columns[item.level], alignment: .trailing)
                             .opacity(shown.map { $0 > Double(words(before: index, item: itemIndex)) ? 1 : 0 } ?? 1)
                         Text(coming(item.text, block: index, item: itemIndex))
@@ -273,7 +274,7 @@ extension MarkdownView {
     static func columns(for items: [MarkdownBlock.ListItem], size: CGFloat) -> [CGFloat] {
         (0...2).map { level in
             let biggest = items.lazy.filter { $0.level == level }.compactMap(\.number).max() ?? 0
-            return size * (biggest < 10 ? 0.95 : 1.45)
+            return size * (biggest < 10 ? 0.95 : biggest < 100 ? 1.6 : 2.2)
         }
     }
 
