@@ -3,8 +3,8 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// Live state for a reply that streamed in this session. Stored messages from
-/// the server don't carry it (see README: proposed `steps` field).
+/// A reply's state: live while it streams, and made again from a stored message once it's done
+/// (`init(stored:)`).
 struct Turn: Equatable {
     enum Phase: Equatable {
         case sending

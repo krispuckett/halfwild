@@ -287,9 +287,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_APP_ID).VoiceNotification
 
-  # Unit tests for what the app reads off the server and decides from it: decoders, the SSE
-  # parser, dates, the features gate and the phone's voice choice. Run them with
-  # `xcodebuild test -scheme Agent -destination 'platform=iOS Simulator,name=<your simulator>'`.
+  # The app's tests: what it reads off the server and decides from it, its screens, its animals and its
+  # sound. `./halfwild verify` runs them.
   AgentTests:
     type: bundle.unit-test
     platform: iOS

@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// To-dos behind their door in the panel, to see everything and make bulk edits: a door
-/// under Threads with a count; the page in the swipe-up's own groups; Select ticks off several
-/// at once; a row opens its own page for the words, the when,
-/// the next step and the history. The swipe-up stays the quick way to add one. A stock List,
+/// To-dos, from Pages in the panel, to see everything and make bulk edits: the swipe-up's own groups;
+/// Select ticks off several at once; a row opens its own page for the words, the when, the next step
+/// and the history. The swipe-up stays the quick way to add one. A stock List,
 /// so selection, the two-finger drag and the back swipe are the system's.
 struct TodosPage: View {
     @Environment(AppModel.self) private var model

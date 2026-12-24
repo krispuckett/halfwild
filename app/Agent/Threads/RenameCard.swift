@@ -4,7 +4,7 @@ import SwiftUI
 /// text field wider than the alert and opened it empty (an iOS 27 beta).
 /// This one opens on the current name, all of it selected, so typing replaces it.
 struct RenameCard: View {
-    /// The name as it stands: a thread's title, or a page's file name (the Space).
+    /// The name as it stands: the thread's title.
     let current: String
     var fieldLabel = "Thread name"
     let save: (String) -> Void

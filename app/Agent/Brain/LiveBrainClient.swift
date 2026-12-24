@@ -305,7 +305,7 @@ struct LiveBrainClient: BrainClient {
     }
 
     /// From a notification's buttons too, inside the background time an action gets: the id
-    /// encoded whole, as a goal's is (appending(path:) would encode it twice).
+    /// encoded whole (appending(path:) would encode it twice).
     private func postReminder<B: Encodable>(_ id: String, _ verb: String, body: B) async throws -> AgentReminder? {
         try await postReminder(path: Self.reminderPath(id, verb), method: "POST", body: body)
     }

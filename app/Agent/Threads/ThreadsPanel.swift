@@ -2,7 +2,7 @@ import SwiftUI
 import UserNotifications
 
 /// Pinned threads and Recent scroll above a foot within thumb reach: the main thread as a glass
-/// card over Pages and Search (the doors live in Pages). Slides in from the left (menu button
+/// card over Pages and Search (Threads and To-dos are in Pages). Slides in from the left (menu button
 /// or edge swipe); choosing a thread returns to the chat.
 struct ThreadsPanel: View {
     /// The system toolbar's own margin, so cards, rows, and separators line up with its buttons.
@@ -12,7 +12,7 @@ struct ThreadsPanel: View {
     /// How far in the bottom bar's glass sits on every iPhone (18 Pro, 18 Pro Max, 17e): the main
     /// thread's glass card above it takes the same width.
     private static let barInset: CGFloat = 28
-    /// The foot's top margin, over which Recent fades out as it goes under the doors.
+    /// The foot's top margin, over which Recent fades out as it goes under the main thread.
     private static let footTop: CGFloat = 20
 
     /// What the panel keeps between showings: it's mounted only while it shows, so
@@ -45,7 +45,7 @@ struct ThreadsPanel: View {
     @State private var searchedFor: String?
     @AppStorage("handsFreeTalk") private var handsFreeTalk = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The Threads door's push: the full list.
+    /// The pages pushed over the panel's first screen.
     @State private var route: [PanelRoute] = []
     @AppStorage(LocationReporter.key) private var location = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -85,7 +85,7 @@ struct ThreadsPanel: View {
             // At the accessibility sizes the list opens on its foot, and the top row ran under the
             // status bar and beside the close arrow: paper behind the bar, and the
             // foot's fade over its last points, so rows going up fade out under it as they go under
-            // the doors at the foot.
+            // the main thread at the foot.
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, top in barBottom = top }
             .overlay(alignment: .top) {
                 if !footFixed, barBottom > Self.footTop {
@@ -99,7 +99,7 @@ struct ThreadsPanel: View {
                 }
             }
             // On paper to the screen's foot: rows scrolled under it go behind it, not blurred
-            // through the doors' words. Over the foot's top margin they fade out softly, the
+            // through the main thread's words. Over the foot's top margin they fade out softly, the
             // house's fade, instead of cutting off flat.
             .safeAreaInset(edge: .bottom, spacing: 0) {
               VStack(spacing: 0) {
@@ -199,7 +199,7 @@ struct ThreadsPanel: View {
             renaming = model.workThreads.first
         }
         #endif
-        // The To-dos door's count, when nothing has fetched the list yet.
+        // The count beside To-dos in Pages, when nothing has fetched the list yet.
         .task { if model.agentReminders == nil { await model.refreshTodos() } }
         #if DEBUG
         .task {
@@ -261,9 +261,8 @@ struct ThreadsPanel: View {
 
     // MARK: Pins and Recent, over the foot
 
-    /// What the panel scrolls unsearched: your pinned threads, as the panel listed them before
-    /// the Space, then what you're in the middle of (threads and your pages, newest first). The
-    /// doors and the main thread sit in the foot below.
+    /// What the panel scrolls unsearched: your pinned threads, then your others, newest first. The main
+    /// thread sits in the foot below.
     @ViewBuilder
     private var recent: some View {
         let pins = model.workThreads.filter { $0.isPinned && !$0.isArchived }
@@ -348,9 +347,8 @@ struct ThreadsPanel: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    /// Within thumb reach: the main thread just above Pages and Search. The doors went into
-    /// Pages in the bar, since the foot felt busy, so Pinned and Recent have the room you go
-    /// back to.
+    /// Within thumb reach: the main thread, just above Pages and Search, and nothing else, so Pinned and
+    /// Recent have the room.
     private var foot: some View {
         VStack(spacing: 0) {
             if let messages = model.messagesThread {
@@ -367,7 +365,7 @@ struct ThreadsPanel: View {
         .padding(.bottom, 4)
     }
 
-    /// Recent's rows: twice the four the doors left room for.
+    /// The most rows in Recent. Threads, in Pages, has them all.
     private static let recentLimit = 8
 
     /// The bar is the panel's own: glass circles over the list, and Search grows into the field the
@@ -578,7 +576,7 @@ struct ThreadsPanel: View {
             .textCase(nil)
     }
 
-    /// Threads, behind its door: today's work threads with archive, rename and pin. The page
+    /// Threads, from Pages: your work threads with archive, rename and pin. The page
     /// title in the list's first row, the rows at 24 points.
     private var threadList: some View {
         List {
@@ -831,7 +829,7 @@ private struct OnTheFoot: ViewModifier {
 }
 
 /// A panel row the foot would cut in half where the list rests as it opened: unseen, so the last
-/// row above the doors is whole and the foot keeps its margin, until you scroll.
+/// row above it is whole and the foot keeps its margin, until you scroll.
 struct WholeAtRest: ViewModifier {
     let bottom: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -857,20 +855,20 @@ struct WholeAtRest: ViewModifier {
     }
 }
 
-/// The Threads door's push.
+/// The pages pushed over the panel's first screen.
 enum PanelRoute: Hashable {
     case threads
     /// Settings as a page of panel rows.
     case settings
     /// The animal the thinking island opens onto, from Settings.
     case animal
-    /// To-dos, behind their door.
+    /// To-dos, from Pages.
     case todos
     /// One to-do's own page, by the server's id.
     case todo(String)
 }
 
-/// A thread or a page in Recent: a quiet icon says which.
+/// A thread in Recent, with a quiet icon.
 private struct PanelRecentRow: View {
     let systemImage: String
     let title: String
@@ -882,7 +880,7 @@ private struct PanelRecentRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // The doors' text column: a 24-point icon column and 14 points to the words, the icon
+        // The pages' text column: a 24-point icon column and 14 points to the words, the icon
         // on the title's baseline.
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             Image(systemName: systemImage)
@@ -1158,7 +1156,7 @@ private struct NotificationsRow<Row: View>: View {
 
 /// Today's Settings menu as a page pushed in the panel's own stack, in the panel's rows:
 /// a 24 point icon column, 14 points to the name, the current choice quiet
-/// at the right as a door's count, the List's own hairlines, quiet section names that scroll
+/// at the right as a row's count, the List's own hairlines, quiet section names that scroll
 /// with their rows. A choice opens its menu from the row; a switch flips on a tap.
 extension ThreadsPanel {
     var settingsPage: some View {
@@ -1263,7 +1261,7 @@ extension ThreadsPanel {
         }
     }
 
-    /// The panel door's row: icon column, name, and the current choice where a door's count sits.
+    /// A panel row: icon column, name, and the current choice where a count sits.
     private func settingsRow(_ title: String, systemImage: String?, value: String?) -> some View {
         // At the largest text sizes the choice goes under the name: beside it, both broke
         // mid-word.
