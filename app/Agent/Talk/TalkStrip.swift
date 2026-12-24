@@ -8,6 +8,9 @@ struct TalkStrip: View {
     var body: some View {
         VoiceField(bands: bands)
             .frame(height: VoiceField.height())
-            .onAppear { bands.frozen = reduceMotion }
+            .onAppear {
+                bands.frozen = reduceMotion
+                bands.isDrawn = true
+            }
     }
 }

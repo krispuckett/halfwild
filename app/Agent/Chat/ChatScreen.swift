@@ -647,6 +647,9 @@ struct Composer: View {
     /// A tap-to-dictate take is running; send ends it and sends in one tap.
     @State private var dictating = false
     @State private var finishAndSend = 0
+    /// The talk scene is behind the bar's words (TalkBar).
+    @State private var talkScene = false
+    @Environment(\.colorScheme) private var scheme
     /// The bar's shape when a take started, held until it ends: the mic moves
     /// between rows as the bar grows, and a moving mic would drop the finger.
     @State private var heldExpanded: Bool?
@@ -1041,13 +1044,12 @@ struct Composer: View {
                         .transition(.opacity)
                 }
                 }
-                // While you talk, the bar grows a strip under the words.
-                if listener.isActive, let bands = listener.bands {
-                    TalkStrip(bands: bands)
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 14)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
-                }
+                // While you talk, the bar grows room under the words and turns into the animal's scene.
+                // A memo from the Action Button has a listener of its own.
+                let talker = MemoRecorder.shared.listener ?? listener
+                TalkBar(talking: talker.isActive, bands: talker.bands, dark: $talkScene)
+                    // Behind the words and the buttons.
+                    .zIndex(-1)
                 if expanded && !MemoRecorder.shared.isOn {
                     HStack(spacing: 12) {
                         if canAttach {
@@ -1093,6 +1095,9 @@ struct Composer: View {
                     .transition(.opacity)
                 }
             }
+            // The scene is a dark wood day and night, so what's on it is in the night's colors.
+            .environment(\.colorScheme, talkScene ? .dark : scheme)
+            .animation(reduceMotion ? nil : Theme.content, value: talkScene)
             .animation(reduceMotion ? nil : Theme.spring, value: listener.isActive)
             .animation(reduceMotion ? nil : Theme.spring, value: listener.problem)
             .animation(reduceMotion ? nil : Theme.spring, value: said)
