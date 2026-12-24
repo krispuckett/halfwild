@@ -832,19 +832,28 @@ private struct OnTheFoot: ViewModifier {
 
 /// A panel row the foot would cut in half where the list rests as it opened: unseen, so the last
 /// row above the doors is whole and the foot keeps its margin, until you scroll.
-private struct WholeAtRest: ViewModifier {
+struct WholeAtRest: ViewModifier {
     let bottom: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @State private var frame: CGRect = .zero
 
     func body(content: Content) -> some View {
-        let cut = bottom.map { frame.minY < $0 - 0.5 && frame.maxY > $0 + 0.5 } ?? false
+        let cut = Self.cuts(frame, at: bottom, readOut: voiceOver || switchControl)
         content
             .opacity(cut ? 0 : 1)
             .allowsHitTesting(!cut)
             .accessibilityHidden(cut)
             .animation(reduceMotion ? nil : Theme.content, value: cut)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { frame = $0 }
+    }
+
+    /// `readOut`: VoiceOver or Switch Control goes from row to row. An unseen row isn't there for it, and
+    /// only a finger's scroll brings it back, so it passed over the thread without a word: none is cut.
+    nonisolated static func cuts(_ frame: CGRect, at bottom: CGFloat?, readOut: Bool) -> Bool {
+        guard let bottom, !readOut else { return false }
+        return frame.minY < bottom - 0.5 && frame.maxY > bottom + 0.5
     }
 }
 

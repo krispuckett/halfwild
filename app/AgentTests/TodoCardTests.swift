@@ -121,4 +121,12 @@ struct TodoCardTests {
         // One that was there already isn't a Return.
         #expect(ReturnIsDone.line("Call\nSam!", was: "Call\nSam") == nil)
     }
+
+    /// A row of the threads panel the foot would cut is unseen to a finger, and never to VoiceOver.
+    @Test func aCutRowIsThereForVoiceOver() {
+        let row = CGRect(x: 0, y: 580, width: 370, height: 60)
+        #expect(WholeAtRest.cuts(row, at: 600, readOut: false))
+        #expect(!WholeAtRest.cuts(row, at: 600, readOut: true))
+        #expect(!WholeAtRest.cuts(row, at: 640, readOut: false) && !WholeAtRest.cuts(row, at: nil, readOut: false))
+    }
 }
