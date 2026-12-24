@@ -469,7 +469,10 @@ final class AudioPlayback: NSObject, AVAudioPlayerDelegate {
     /// finger lifts, and one that wasn't playing stays quiet.
     func scrub(_ clip: AudioClip, to fraction: Double) {
         if current != clip.id {
+            // A reply waiting for the mic is still said once it's free.
+            let next = waiting
             stop()
+            waiting = next
             current = clip.id
         }
         ticker?.cancel()

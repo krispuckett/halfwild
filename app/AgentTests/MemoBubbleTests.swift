@@ -112,6 +112,23 @@ struct MemoBubbleTests {
         #expect(playback.current == nil && !playback.isPlaying)
     }
 
+    /// A reply waiting for the mic is still said after a finger goes along another memo.
+    @Test func aReplyWaitingForTheMicOutlastsAFinger() async throws {
+        let playback = AudioPlayback.shared, memo = try await clip(), reply = try await clip()
+        defer {
+            playback.listening = false
+            playback.stop()
+        }
+        playback.stop()
+        playback.listening = true
+        playback.autoplay(reply)
+        playback.scrub(memo, to: 0.2)
+        playback.endScrub(memo)
+        #expect(playback.waiting == reply && playback.elapsed == 2)
+        playback.listening = false
+        #expect(playback.current == reply.id && playback.isPlaying)
+    }
+
     /// Only a mostly sideways move is the waveform's. The rest is the thread's scroll.
     @Test func aSwipeUpIsTheThreads() {
         #expect(WaveScrub.isSideways(CGPoint(x: 300, y: 40)) && WaveScrub.isSideways(CGPoint(x: -300, y: -100)))
