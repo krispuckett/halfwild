@@ -32,6 +32,12 @@ struct AudioBubble: View {
     var autoplay = false
     @State private var clip: AudioClip?
     @State private var failed = false
+
+    private struct Look: Equatable {
+        let source: Source
+        let reachable: Bool
+    }
+
     private var playback: AudioPlayback { .shared }
 
     var body: some View {
@@ -64,9 +70,16 @@ struct AudioBubble: View {
             LineWave(levels: clip?.levels ?? AudioClip.placeholder, progress: progress)
                 .opacity(clip == nil ? 0.4 : 1)
                 .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                .gesture(SpatialTapGesture().onEnded { tap in
                     guard let clip else { return }
-                    playback.seek(clip, to: value.location.x / LineWave.width)
+                    playback.seek(clip, to: tap.location.x / LineWave.width)
+                })
+                .gesture(WaveScrub(enabled: clip != nil) { x in
+                    guard let clip else { return }
+                    playback.scrub(clip, to: x / LineWave.width)
+                } ended: {
+                    guard let clip else { return }
+                    playback.endScrub(clip)
                 })
                 .accessibilityHidden(true)
 
@@ -79,12 +92,16 @@ struct AudioBubble: View {
         .padding(.trailing, 14)
         .padding(.vertical, 4)
         .background(Theme.bubble, in: .capsule)
-        .task(id: source) {
+        // Asked for again once the server is back, as a photo is (MessagePhoto): one that failed with no
+        // signal said "Couldn't load" for as long as its row was there.
+        .task(id: Look(source: source, reachable: model.reach.sends)) {
+            guard clip?.id != source.id else { return }
             // A memo's audio moved to the server's path loads afresh: otherwise "Couldn't load" from the
             // phone's path never cleared.
             failed = false
             do {
                 let loaded = try await AudioClips.load(source, client: model.client)
+                guard !Task.isCancelled else { return }
                 clip = loaded
                 if autoplay {
                     playback.autoplay(loaded)
@@ -92,7 +109,8 @@ struct AudioBubble: View {
                     if case .spoken = source { SpokenAudio.shared.autoplay = nil }
                 }
             } catch {
-                failed = true
+                // Let go of for another try, whose answer it is now.
+                if !Task.isCancelled { failed = true }
             }
         }
     }
@@ -117,6 +135,46 @@ struct AudioBubble: View {
     private var spokenTimeLeft: String {
         secondsLeft.map { Duration.seconds($0).formatted(.units(allowed: [.minutes, .seconds], width: .wide)) + " left" } ?? ""
     }
+}
+
+/// A finger moving along the waveform: a pan that begins only for a mostly sideways move, so a swipe up
+/// or down that starts here is the thread's scroll. A SwiftUI drag held the scroll from the first touch.
+struct WaveScrub: UIGestureRecognizerRepresentable {
+    let enabled: Bool
+    /// Where the finger is, from the waveform's left.
+    let moved: (CGFloat) -> Void
+    let ended: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        pan.isEnabled = enabled
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = enabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed: moved(context.converter.localLocation.x)
+        case .ended, .cancelled, .failed: ended()
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            return WaveScrub.isSideways(pan.velocity(in: nil))
+        }
+    }
+
+    nonisolated static func isSideways(_ velocity: CGPoint) -> Bool { abs(velocity.x) > abs(velocity.y) * 1.2 }
 }
 
 /// The waveform as upright lines at the wave's weight (Theme.Wave) with round caps, loudest tallest,
@@ -365,7 +423,8 @@ final class AudioPlayback: NSObject, AVAudioPlayerDelegate {
         if current == clip.id, player != nil {
             isPlaying ? pause() : resume()
         } else {
-            play(clip)
+            // Scrubbed before it ever played, it starts from there.
+            play(clip, from: current == clip.id ? elapsed : 0)
         }
     }
 
@@ -403,6 +462,29 @@ final class AudioPlayback: NSObject, AVAudioPlayerDelegate {
             if !isPlaying { resume() }
         } else {
             play(clip, from: time)
+        }
+    }
+
+    /// A finger moving along it: the played part goes where the finger is. Its sound holds still until the
+    /// finger lifts, and one that wasn't playing stays quiet.
+    func scrub(_ clip: AudioClip, to fraction: Double) {
+        if current != clip.id {
+            stop()
+            current = clip.id
+        }
+        ticker?.cancel()
+        player?.pause()
+        elapsed = max(0, min(1, fraction)) * clip.duration
+    }
+
+    /// The finger lifted: on from there if it was playing.
+    func endScrub(_ clip: AudioClip) {
+        guard current == clip.id else { return }
+        guard elapsed < clip.duration - 0.05 else { return finished() }
+        player?.currentTime = elapsed
+        if isPlaying {
+            isPlaying = false
+            resume()
         }
     }
 
