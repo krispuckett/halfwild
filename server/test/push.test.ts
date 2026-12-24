@@ -11,7 +11,7 @@ process.env.HALFWILD_HOME = home;
 process.env.HALFWILD_PACE = "25";
 const { Store } = await import("../store.ts");
 const { Turns } = await import("../turn.ts");
-const { replyPayload } = await import("../apns.ts");
+const { noticeWords, replyPayload } = await import("../apns.ts");
 
 const config = { name: "Halfwild", model: "fake", port: 0 };
 
@@ -38,6 +38,18 @@ test("the reply push carries the thread and the reply's messageId", () => {
 test("a reply that was only a card still says something in its push", () => {
   const payload: any = replyPayload("Halfwild", "messages", "", "m_51c3");
   assert.equal(payload.aps.alert.body, "Sent you a card.");
+});
+
+test("a list in a notification reads as a sentence, with no dashes run into its words", () => {
+  const says = (markdown: string, words: string) => assert.equal(noticeWords(markdown), words);
+  says("Yes, a quick swap:\n\n- 1 cup of milk\n- 1 tablespoon of lemon juice\n\nStir them together.", "Yes, a quick swap: 1 cup of milk, 1 tablespoon of lemon juice. Stir them together.");
+  says("1. **Mix**\n   - flour\n   - water\n2. Rest it\n3. Bake", "1. Mix: flour, water. 2. Rest it, 3. Bake.");
+  says("1. The walk. Go early.\n2. The market?\n", "1. The walk. Go early. 2. The market?");
+  says("- [x] Tent\n- [ ] **Stove.**\n- Bags,\n  the warm ones\n", "Tent, Stove. Bags, the warm ones.");
+  says("It's 5 - 3 today.\n-4 at night\n\n---\n* one\r\n* two\r\n", "It's 5 - 3 today. -4 at night --- one, two.");
+  says("1. Run it:\n   ```sh\n   - x\n   ```\n2. Done\n", "1. Run it: - x, 2. Done.");
+  says("- a\n```card\n- b\n```", "a.");
+  says("", "");
 });
 
 test("a long reply is cut between characters, and the push stays under Apple's 4 KB", () => {

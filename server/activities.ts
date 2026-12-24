@@ -15,8 +15,8 @@
 //   - A token that comes after its turn ended gets the ending at once.
 
 import type { DatabaseSync } from "node:sqlite";
-import { cut, plainWords } from "./store.ts";
-import { brief, type PushKind } from "./apns.ts";
+import { cut } from "./store.ts";
+import { brief, noticeWords, type PushKind } from "./apns.ts";
 import { logError } from "./log.ts";
 
 /** Sends one push to one token; Apple's status back. */
@@ -225,7 +225,7 @@ export class Activities {
   /** The answer in the island, as the app writes it when it finishes a turn itself. */
   donePayload(turn: TurnInfo, end: TurnEnd): object {
     const failed = end.failed !== undefined;
-    const reply = brief(plainWords(failed ? end.failed! : end.reply ?? ""), ...REPLY_LIMIT);
+    const reply = brief(noticeWords(failed ? end.failed! : end.reply ?? ""), ...REPLY_LIMIT);
     return {
       aps: {
         timestamp: unix(), event: "update",

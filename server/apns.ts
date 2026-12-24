@@ -98,12 +98,49 @@ export function wakePayload(wake: string): object {
 }
 
 /**
+ * A reply as a notification or the Live Activity says it: plain words on one line. A list is read
+ * out with commas, since its dashes ran into its words there.
+ */
+export function noticeWords(markdown: string): string {
+  const out: string[] = [];
+  let item = -1; // how far in the list's last item is set, -1 outside a list
+  let code = false;
+  const end = (mark: string) => {
+    const last = out.length - 1;
+    if (item >= 0 && !/[.!?:;,\u2026\u3002\uff01\uff1f\u061f][*_`"'\u201d\u2019)]*$/.test(out[last])) out[last] += mark;
+  };
+  for (const line of markdown.replace(/```card[\s\S]*?```/g, " ").split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    if (/^\s*```[^`]*$/.test(line)) {
+      code = !code;
+      continue;
+    }
+    const [, space, marker, words] = (code ? "" : line).match(/^([ \t]*)([-*+\u2022]|\d{1,3}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(\S.*)$/) ?? [];
+    if (words) {
+      const inset = space.replace(/\t/g, "    ").length;
+      end(inset > item + 1 ? ":" : inset + 1 < item ? "." : ",");
+      item = inset;
+      out.push(/\d/.test(marker) ? `${marker} ${words.trimEnd()}` : words.trimEnd());
+    } else {
+      // Set in under an item, it goes on with that item.
+      if (item >= 0 && !code && !/^\s/.test(line)) {
+        end(".");
+        item = -1;
+      }
+      out.push(line.trimEnd());
+    }
+  }
+  end(".");
+  return plainWords(out.join("\n"));
+}
+
+/**
  * The quiet alert for a reply that landed after you left the app: the agent's name over the
  * reply in plain words, as much as fits. A tap opens its thread; the banner's Reply answers from the Lock Screen.
  * `badge` is the number of unread replies, for the app icon.
  */
 export function replyPayload(name: string, threadId: string, markdown: string, messageId?: string, badge?: number): object {
-  const words = plainWords(markdown) || "Sent you a card."; // only a card has no words of its own
+  const words = noticeWords(markdown) || "Sent you a card."; // only a card has no words of its own
   return {
     aps: {
       alert: { title: name, body: brief(words, 500, 2000) },

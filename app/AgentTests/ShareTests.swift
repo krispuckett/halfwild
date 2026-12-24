@@ -121,7 +121,7 @@ private final class AskedTime: Sendable {
 }
 
 /// A server that has been asked and says nothing until the test tells it to.
-private final class SlowServer: URLProtocol, @unchecked Sendable {
+private final class SlowServer: URLProtocol {
     private static let waiting = OSAllocatedUnfairLock<[String: SlowServer]>(uncheckedState: [:])
     static func asked(_ host: String) -> Bool { waiting.withLockUnchecked { $0[host] != nil } }
 

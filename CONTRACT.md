@@ -504,7 +504,7 @@ When a reply lands that nobody watched (the phone hung up mid-reply), or that wa
 }
 ```
 
-`body` is the reply in plain words, without its marks or the addresses behind its links, up to 500 characters and with "..." where some are left out. A reply that was only a card says "Sent you a card." A tap opens `threadId`. A long press offers Reply: the words go into that thread with `fromNotification: true`, and when `messageId` is there, quoting that message. The starter always sends `messageId`, the stored reply's id, and `aps.badge`, the unread count across threads that aren't archived. The starter sends no sound. While the turn's Live Activity shows the answer, this alert waits until the app takes the island down (see Live Activities for turns). More pushes are under Pushes.
+`body` is the reply in plain words, a list read out with commas, without its marks or the addresses behind its links, up to 500 characters and with "..." where some are left out. A reply that was only a card says "Sent you a card." A tap opens `threadId`. A long press offers Reply: the words go into that thread with `fromNotification: true`, and when `messageId` is there, quoting that message. The starter always sends `messageId`, the stored reply's id, and `aps.badge`, the unread count across threads that aren't archived. The starter sends no sound. While the turn's Live Activity shows the answer, this alert waits until the app takes the island down (see Live Activities for turns). More pushes are under Pushes.
 
 ---
 
