@@ -1115,6 +1115,9 @@ struct Composer: View {
                                 .font(.system(size: stops ? 14 : 18, weight: .semibold))
                                 .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(Theme.ink.opacity(isResponding || canSend ? 1 : 0.35))
+                                // On only to say a photo is loading, it looks as it does off: the system
+                                // draws that at half.
+                                .opacity(photosLoading && !isResponding ? 0.5 : 1)
                                 .frame(width: 44, height: 44)
                                 .contentShape(Circle())
                         }
