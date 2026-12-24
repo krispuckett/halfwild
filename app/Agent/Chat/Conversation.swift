@@ -1396,8 +1396,10 @@ final class Conversation {
         // A memo stays in the thread with Retry: the outbox keeps text, and would lose its audio.
         // Nothing reached the server: either it couldn't be reached, or the stream was closed from
         // here, out of background time, with no error at all. Both go to the outbox and are sent
-        // again, instead of a failed row that only lives in memory and dies with the app.
-        if !accepted, error.map({ Reach.down(for: $0) != nil }) ?? true, let onUnsent,
+        // again, instead of a failed row that only lives in memory and dies with the app. One the server
+        // closed with nothing in it does fail: it couldn't take the message, and sent again at once, the
+        // message came straight back, over and over.
+        if !accepted, error.map({ Reach.down(for: $0) != nil }) ?? hungUp, let onUnsent,
            let request = entries.first(where: { $0.id == sentID })?.request, request.memo == nil {
             let spoken = spokenReplies.remove(replyID) != nil
             // Tried again after the server had it: it shows in the outbox now, and nowhere else.

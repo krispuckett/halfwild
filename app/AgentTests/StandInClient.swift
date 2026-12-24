@@ -7,6 +7,8 @@ actor StandInClient: BrainClient {
     enum Send {
         /// Accepted, then these events.
         case answers([StreamEvent])
+        /// Over at once with nothing in it, as a server that can't read the message closes it.
+        case closes
         /// Never answers: the stream stays open until the app closes it.
         case hangs
         /// Accepted, and then the same.
@@ -110,6 +112,8 @@ actor StandInClient: BrainClient {
                     continuation.yield(.accepted(id: "m_\(request.clientId)"))
                     for event in events { continuation.yield(event) }
                     try? await Task.sleep(for: .seconds(600))
+                case .closes:
+                    continuation.finish()
                 case .hangs:
                     try? await Task.sleep(for: .seconds(600))
                 case .drops(let events):

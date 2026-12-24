@@ -137,6 +137,29 @@ struct SendingTests {
         #expect(model.queuedAsks[AppModel.messagesThreadID] == nil)
     }
 
+    /// The server closed the stream with nothing in it: the message didn't go, and says so with Try
+    /// again. Put in the outbox instead, with the server up, it was sent again at once, over and over.
+    @Test func aStreamThatEndsEmptyIsAFailedSend() async throws {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let client = StandInClient()
+        await client.set(send: .closes)
+        let model = AppModel(client: client, offlineFolder: folder)
+        let conversation = model.currentConversation
+        model.heard(nil)
+        model.send("Water the beans")
+        await until { !conversation.isResponding }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await client.sent.count == 1)
+        #expect(model.queuedAsks.isEmpty)
+        #expect(conversation.entries.last?.turn?.phase == .failed(message: "Didn't send. The connection closed.", retryable: true))
+
+        await client.set(send: .answers([.done(id: "m_reply", durationMs: 10)]))
+        conversation.retry(replyID: try #require(conversation.entries.last?.id))
+        await until { await client.sent.count == 2 && !conversation.isResponding }
+        #expect(Set(await client.sent.map(\.clientId)).count == 1)
+    }
+
     /// A message the server turned down is still there, with its photo and Try again, after the app
     /// closed. One it can never take isn't kept.
     @Test func aMessageTurnedDownOutlivesTheApp() async throws {
