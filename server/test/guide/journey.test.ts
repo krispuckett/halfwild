@@ -35,8 +35,12 @@ const FIRST: [RegExp, string][] = [
 /** Runs it with `use`, and always takes the Mac down. */
 async function on(made: Promise<Mac>, use: (mac: Mac) => Promise<void>) { const mac = await made; try { await use(mac); } finally { mac.end(); } }
 
+/** How long the stand-in's answer took is up to how busy this Mac is. */
+const ANSWERED = /answered in (1 second|(?!1 )\d+ seconds)\./g;
+
 function same(name: string, words: string) {
   const path = join(serverDir, "test/guide/journeys", `${name}.txt`);
+  words = words.replace(ANSWERED, "answered in 1 second.");
   const text = words.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim() + "\n";
   if (process.env.HALFWILD_WRITE_JOURNEYS === "1") writeFileSync(path, text);
   assert.equal(text, readFileSync(path, "utf8"), `journeys/${name}.txt says it differently. Read the difference, then HALFWILD_WRITE_JOURNEYS=1.`);
@@ -768,7 +772,7 @@ test("key, limit, phones and access do what the phone's words say they do", onMa
   const newer = KEY.replace("4f2a", "9d9d");
   const key = await person(mac, ["key"], [[/^Key: $/m, newer], [/when you're ready: $/, ""]]);
   assert.match(key.out, /The key is saved\. Next, Garden says one short hello to this Mac, to check it\.\nIt's billed to your Anthropic account, usually a few cents\.\n/);
-  assert.match(key.out, /Garden answered in 1 second\.\n\nThe key is saved on this Mac\.\nGarden uses it from now on\./);
+  assert.match(key.out.replace(ANSWERED, "answered in 1 second."), /Garden answered in 1 second\.\n\nThe key is saved on this Mac\.\nGarden uses it from now on\./);
   assert.match(mac.read("server/.env"), /9d9d$/m);
   assert.ok(!mac.read("server/.env").includes("4f2a"));
 
