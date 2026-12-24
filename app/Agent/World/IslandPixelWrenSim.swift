@@ -387,6 +387,8 @@ final class IslandPixelWrenSim: WelcomeSimulation, TalkSimulation {
     private static let talkingSpeed: Float = 84
     /// How far the voice reaches over and under its middle at its loudest, art pixels.
     private static let voiceReach: Float = 15
+    /// The clear rows it leaves at the bar's foot.
+    private static let voiceFoot = 4
     /// The voice eased up and down, for the light it throws on the wood.
     private var warmth: Float = 0
     /// Since it was told to leave, and how fast it goes.
@@ -1616,10 +1618,12 @@ final class IslandPixelWrenSim: WelcomeSimulation, TalkSimulation {
                 // They come out from behind the tail, never under the bird.
                 let out01 = clamp((shown.x - 5 - Float(x)) / 9, 0, 1)
                 let n = line ? Int((said * out01 * Self.voiceReach).rounded()) : 0
-                for dy in -n...(n + 1) {
+                // Where the ribbon dips there's less room under it: a loud word ends above the bar's foot.
+                let under = max(min(n, rows - Self.voiceFoot - 2 - middle), 0)
+                for dy in -n...(under + 1) {
                     let y = middle + dy
                     guard y >= 0, y < rows else { continue }
-                    let along = n == 0 ? 0 : abs(Float(dy) - 0.5) / (Float(n) + 0.5)
+                    let along = n == 0 ? 0 : abs(Float(dy) - 0.5) / (Float(dy > 0 ? under : n) + 0.5)
                     let heat = n == 0 ? 0.72 - 0.42 * old : (1.16 - 0.66 * along) * (0.72 + 0.28 * said) * (1 - 0.62 * old)
                     let i = y * cols + x
                     touch(i)
