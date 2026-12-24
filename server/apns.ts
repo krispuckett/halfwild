@@ -15,7 +15,7 @@
 import { connect } from "node:http2";
 import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { cut } from "./store.ts";
+import { cut, plainWords } from "./store.ts";
 
 export type ApnsConfig = { keyFile: string; keyId: string; teamId: string; bundleId: string; production?: boolean };
 
@@ -99,14 +99,14 @@ export function wakePayload(wake: string): object {
 
 /**
  * The quiet alert for a reply that landed after you left the app: the agent's name over the
- * first line of the reply. A tap opens its thread; the banner's Reply answers from the Lock Screen.
+ * reply in plain words, as much as fits. A tap opens its thread; the banner's Reply answers from the Lock Screen.
  * `badge` is the number of unread replies, for the app icon.
  */
 export function replyPayload(name: string, threadId: string, markdown: string, messageId?: string, badge?: number): object {
-  const firstLine = markdown.replace(/[*_`#>\[\]]/g, "").split("\n").find((l) => l.trim())?.trim() ?? "";
+  const words = plainWords(markdown) || "Sent you a card."; // only a card has no words of its own
   return {
     aps: {
-      alert: { title: name, body: brief(firstLine, 180, 2000) },
+      alert: { title: name, body: brief(words, 500, 2000) },
       "thread-id": threadId,
       category: "AGENT_REPLY",
       ...(badge !== undefined ? { badge } : {}),

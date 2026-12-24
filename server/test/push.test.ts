@@ -28,25 +28,30 @@ test("a reply carries whether anyone watched it land, and whether it came from a
 });
 
 test("the reply push carries the thread and the reply's messageId", () => {
-  const payload: any = replyPayload("Halfwild", "messages", "**It opens at 8.**\n\nMore later.", "m_51c3");
+  const payload: any = replyPayload("Halfwild", "messages", "**It opens at 8.**\n\nMore at [the site](https://example.com/hours).", "m_51c3");
   assert.equal(payload.messageId, "m_51c3");
   assert.equal(payload.threadId, "messages");
   assert.equal(payload.aps.category, "AGENT_REPLY");
-  assert.equal(payload.aps.alert.body, "It opens at 8.");
+  assert.equal(payload.aps.alert.body, "It opens at 8. More at the site.");
 });
 
-test("a long first line is cut between characters, and the push stays under Apple's 4 KB", () => {
-  const body = (line: string) => {
-    const payload: any = replyPayload("Halfwild", "messages", line, "m_51c3", 3);
+test("a reply that was only a card still says something in its push", () => {
+  const payload: any = replyPayload("Halfwild", "messages", "", "m_51c3");
+  assert.equal(payload.aps.alert.body, "Sent you a card.");
+});
+
+test("a long reply is cut between characters, and the push stays under Apple's 4 KB", () => {
+  const body = (words: string) => {
+    const payload: any = replyPayload("Halfwild", "messages", words, "m_51c3", 3);
     assert.ok(Buffer.byteLength(JSON.stringify(payload)) < 4096);
     return payload.aps.alert.body as string;
   };
-  assert.equal(body("a".repeat(181)), "a".repeat(177) + "...");
-  assert.equal(body("a".repeat(180)), "a".repeat(180));
-  // The emoji sits right where the line is cut, and used to be cut in half.
-  assert.equal(body("a".repeat(176) + "\u{1F33D}".repeat(9)), "a".repeat(176) + "\u{1F33D}...");
-  assert.equal(body("\u{1F33D}".repeat(180)), "\u{1F33D}".repeat(180), "180 as a person counts them");
-  assert.equal(body("市".repeat(400)), "市".repeat(177) + "...");
+  assert.equal(body("a".repeat(501)), "a".repeat(497) + "...");
+  assert.equal(body("a".repeat(500)), "a".repeat(500));
+  // The emoji sits right where the words are cut, and used to be cut in half.
+  assert.equal(body("a".repeat(496) + "\u{1F33D}".repeat(9)), "a".repeat(496) + "\u{1F33D}...");
+  assert.equal(body("\u{1F33D}".repeat(499)), "\u{1F33D}".repeat(499), "counted as a person counts them");
+  assert.equal(body("市".repeat(600)), "市".repeat(497) + "...");
   const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}"; // 25 bytes
   assert.equal(body(family.repeat(180)), family.repeat(79) + "...", "as many whole ones as there's room for");
 });
