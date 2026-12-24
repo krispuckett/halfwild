@@ -592,7 +592,7 @@ final class Listener {
     /// start has come.
     private func makeTap() {
         isHearing = false
-        tap = AudioTap(spectrum: bands?.spectrum, bands: bands?.rawBands, writer: writer) { [weak self] value in
+        tap = AudioTap(spectrum: bands?.spectrum, bands: bands?.rawBands, trace: bands?.trace, writer: writer) { [weak self] value in
             Task { @MainActor in self?.level = value }
         }
     }
@@ -923,15 +923,25 @@ final class Listener {
                 : "What's on my to-dos tomorrow, and did I send the field trip forms?"
             let words = said.split(separator: " ")
             for (i, word) in words.enumerated() {
+                // The bar's scene draws the shape of each word, a hill to a syllable.
+                let syllables = max(1, word.count / 3)
                 for step in 0..<6 {
                     try? await Task.sleep(for: .milliseconds(45))
                     guard !Task.isCancelled else { return }
                     level = 0.35 + 0.55 * abs(sin(Double(i * 6 + step) * 0.55))
+                    bands?.trace.practice((0..<5).map { slice in
+                        let t = (Double(step) + Double(slice) / 5) / 6 * Double(syllables)
+                        let loud = 0.45 + 0.5 * abs(sin(Double(i) * 2.4 + floor(t) * 1.7))
+                        return Float(loud * pow(sin(.pi * t.truncatingRemainder(dividingBy: 1)), 0.8) * (0.86 + 0.14 * sin(Double(i * 30 + step * 5 + slice) * 2.9)))
+                    })
                     // The simulator has no mic: a quiet tone stands in, so a practice memo
                     // has real audio to time, send and play.
                     if let writer, let tone = Self.tone(level: level) { writer.write(tone) }
                 }
                 hearing += (hearing.isEmpty ? "" : " ") + word
+                // A breath after a sentence, so the scene settles as it does for a real voice.
+                if word.hasSuffix(".") { try? await Task.sleep(for: .milliseconds(900)) }
+                else if word.hasSuffix(",") { try? await Task.sleep(for: .milliseconds(300)) }
             }
             level = 0.05
         }
@@ -1075,6 +1085,7 @@ final class AudioTap: @unchecked Sendable {
     private var clock: Double? = 0
     private let spectrum: SpectrumAnalyzer?
     private let bands: OSAllocatedUnfairLock<[Double]>?
+    private let trace: VoiceTrace?
     private let onLevel: @Sendable (Double) -> Void
     private let writer: MemoAudioWriter?
     private let lock = NSLock()
@@ -1083,10 +1094,11 @@ final class AudioTap: @unchecked Sendable {
     private var refused = 0
     private var firstRefusal: String?
 
-    init(spectrum: SpectrumAnalyzer?, bands: OSAllocatedUnfairLock<[Double]>?,
+    init(spectrum: SpectrumAnalyzer?, bands: OSAllocatedUnfairLock<[Double]>?, trace: VoiceTrace? = nil,
          writer: MemoAudioWriter?, onLevel: @escaping @Sendable (Double) -> Void) {
         self.spectrum = spectrum
         self.bands = bands
+        self.trace = trace
         self.writer = writer
         self.onLevel = onLevel
     }
@@ -1099,6 +1111,7 @@ final class AudioTap: @unchecked Sendable {
             let dt = Float(n) / Float(max(buffer.format.sampleRate, 1))
             let normalized = spectrum.analyze(channel[0], count: n, dt: dt)
             bands.withLock { $0 = normalized }
+            trace?.hear(channel[0], count: n, rate: buffer.format.sampleRate)
         }
         lock.withLock {
             if converter != nil {

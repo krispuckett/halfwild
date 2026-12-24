@@ -43,6 +43,10 @@ final class VoiceBands {
 
     /// Written from the audio thread (or the practice driver), read by the simulation.
     @ObservationIgnored let rawBands = OSAllocatedUnfairLock(initialState: [Double](repeating: 0, count: VoiceBands.bandCount))
+    /// The voice as the talk scene draws it (TalkStage.swift).
+    @ObservationIgnored let trace = VoiceTrace()
+    /// Whether the lines are on screen. With a scene in their place nothing here needs stepping.
+    @ObservationIgnored var isDrawn = true
     /// Driven serially on the audio thread by the tap.
     @ObservationIgnored let spectrum = SpectrumAnalyzer(bandCount: VoiceBands.bandCount)
 
@@ -77,6 +81,7 @@ final class VoiceBands {
         heights = zero
         rawBands.withLock { $0 = zero }
         spectrum.reset()
+        trace.clear()
         silent = true
         silentFrames = Self.silenceHoldFrames
         overallFloor = 0
@@ -91,6 +96,7 @@ final class VoiceBands {
         demoTask?.cancel()
         demoTask = nil
         rawBands.withLock { $0 = [Double](repeating: 0, count: Self.bandCount) }
+        trace.clear()
     }
 
     // MARK: The 30 Hz simulation
@@ -102,7 +108,7 @@ final class VoiceBands {
             while !Task.isCancelled {
                 // A memo goes on with the phone locked: the wave rests until the app is back, where it
                 // woke the phone thirty times a second for the whole of it.
-                if isAway() {
+                if isAway() || !isDrawn {
                     try? await Task.sleep(for: .milliseconds(500))
                     continue
                 }
