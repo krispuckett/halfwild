@@ -452,7 +452,7 @@ Rules of the stream:
 
 ### Cards
 
-**In the starter server:** `checklist` and `choice`, and from the agent's to-do tools, `reminder` and `reminder-update` (see To-dos). The starter's prompt asks the model for at most one `checklist` or `choice` card per reply, written as a fenced `card` block that the server takes out of the text (`server/cards.ts`).
+**In the starter server:** `checklist` and `choice`, and from the agent's to-do tools, `reminder` and `reminder-update` (see To-dos). The starter's prompt asks the model for at most one `checklist` or `choice` card per reply, written as a fenced `card` block that the server takes out of the text (`server/cards.ts`). Later in the thread the agent reads what its card held as a short note, such as `[a checklist, Camp: Tent, Stove]`, and never as the block.
 
 **Only `checklist` and `choice` are taken from the model's words**, with their own fields and nothing else. Any other type there is dropped, with a line in the server's log. A page or a file the agent reads can put words in its mouth, and the app fetches a `link` card's address by itself, so a card like that could carry private words out. Send the other types from your server's own code, the way the to-do tools send theirs.
 

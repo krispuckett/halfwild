@@ -20,7 +20,7 @@ import { AgentError, SessionLost, onStop, type Agent, type AgentEvent, type Agen
 import { agentKey, makeAgent } from "./agents/index.ts";
 import { failure } from "./agents/words.ts";
 import type { ToolServer } from "./agents/tool-server.ts";
-import { CARD_RULES, cards, visible } from "./cards.ts";
+import { CARD_RULES, cardNotes, cards, visible } from "./cards.ts";
 import { firstWords, nameIn, NAME_NOTE, ONLY_A_NAME } from "./names.ts";
 import { noMedia, ownWords, personText, preview, memoNote, type Media } from "./media.ts";
 import { todoTools, timeNote, TODO_RULES, type Todos } from "./todos.ts";
@@ -368,7 +368,9 @@ export class Turns {
       history: past.map((m) => {
         const photos = m.images ? JSON.parse(m.images).length : 0;
         const marker = (m.quote ? quoteMark(JSON.parse(m.quote)) : "") + (photos ? `[${photos === 1 ? "a photo" : `${photos} photos`}] ` : "");
-        return m.role === "person" ? { role: "person", text: marker + (m.text ?? "") } : { role: "agent", text: m.markdown ?? "" };
+        if (m.role === "person") return { role: "person", text: marker + (m.text ?? "") };
+        const given = m.cards ? cardNotes(JSON.parse(m.cards), !m.markdown) : "";
+        return { role: "agent", text: [m.markdown, given].filter(Boolean).join("\n\n") };
       }),
       message: {
         text: ask || personText(send.text ?? "", media),

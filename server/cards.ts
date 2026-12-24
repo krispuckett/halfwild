@@ -24,7 +24,8 @@ When you want them to pick between a few options, use:
 {"type": "choice", "question": "Which one?", "options": ["One", "Two", "Three"]}
 \`\`\`
 
-At most one card per reply, and only when it earns its place. Never mention the card format.`;
+At most one card per reply, and only when it earns its place. Never mention the card format.
+In the conversation so far, a card of yours is a note in square brackets. Never write that note yourself: a card is always the block.`;
 
 const words = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const list = (v: unknown, min: number, max: number): v is string[] => Array.isArray(v) && v.length >= min && v.length <= max && v.every(words);
@@ -60,4 +61,20 @@ export function cards(raw: string): object[] {
     else logError(`Dropped a card of type "${type.replace(/[^\w-]/g, "").slice(0, 30)}": ${read ? "a required field is missing or not valid" : "the model may write only " + Object.keys(MODEL_CARDS).join(" and ")}.`);
   }
   return out;
+}
+
+const line = (text: unknown) => String(text ?? "").replace(/\s+/g, " ").trim();
+
+/**
+ * What a stored reply's cards held, for the agent to read later: "[a checklist, Camp: Tent, Stove]".
+ * Never as the block it was written in, which a small model copies back. A to-do can be read with its
+ * own tool, so its card is only there when the reply had no words (`alone`) and would come out empty.
+ */
+export function cardNotes(cards: Record<string, any>[], alone: boolean): string {
+  return cards.flatMap((c) => {
+    if (c.type === "checklist") return [`[a checklist, ${line(c.title)}: ${c.items.map(line).join(", ")}]`];
+    if (c.type === "choice") return [`[asked: ${line(c.question)} ${c.options.map(line).join(", ")}]`];
+    if (!alone) return [];
+    return [String(c.type).startsWith("reminder") ? `[a to-do card: ${line(c.title ?? c.match)}]` : "[a card]"];
+  }).join("\n");
 }

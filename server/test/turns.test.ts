@@ -93,6 +93,26 @@ test("a quote reaches the agent in its own turn, and stays with the message in l
   assert.deepEqual(messageJSON(store.byClient("c-3", "person")!).quote, { id: asked.id, role: "person", excerpt: "how do I plant it?" });
 });
 
+test("later history says in plain words what a card held, and a reply that was only a card is never empty", async () => {
+  const block = (card: object) => "```card\n" + JSON.stringify(card) + "\n```";
+  const said = [
+    "Here you go.\n\n" + block({ type: "checklist", title: "Camp", items: ["Tent", "Stove", "Water\n for two"] }),
+    block({ type: "choice", question: "Lake or forest?", options: ["Lake", "Forest"] }),
+  ];
+  const { send, sent } = bench(async function* (turn, n) {
+    if (said[n - 1]) yield { type: "text", text: said[n - 1] };
+    else if (n === 3) turn.tools.find((t) => t.name === "todo_add")!.run({ title: "Buy rope" });
+    else yield { type: "text", text: "ok" };
+  });
+  for (const text of ["a camping list", "where?", "Forest", "add eggs to that list"]) await send(text);
+  assert.deepEqual(past(sent[3]), [
+    "a camping list", "Here you go.\n\n[a checklist, Camp: Tent, Stove, Water for two]",
+    "where?", "[asked: Lake or forest? Lake, Forest]",
+    "Forest", "[a to-do card: Buy rope]",
+  ]);
+  assert.match(sent[0].instructions, /note in square brackets/, "and it's told never to write one itself");
+});
+
 test("a quote is kept only of a message in the same thread, and held to a thousand characters", async () => {
   const { send, sent, store, todos } = bench(async function* () { yield { type: "text", text: "ok" }; });
   const elsewhere = store.addReply(store.createThread("Garden").id, "Somewhere else", [], "c-elsewhere", 1);
