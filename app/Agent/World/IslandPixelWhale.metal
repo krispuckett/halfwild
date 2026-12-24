@@ -12,6 +12,7 @@
 // things that live round it.
 
 #include "WorldKit.h"
+#include "TalkKit.h"
 
 // BEGIN SPRITES
 /// Every drawing of the whale, packed as runs: 40480 bytes, four to a word, low byte first. A run is a
@@ -1227,7 +1228,12 @@ struct WDDeep {
     float dusk;
     int tick;
     float rest;
+    int wide;
+    int lit;            // the light everything stands in, in the message bar
 };
+
+/// How wide the deep is: the island's stage, or the message bar.
+static inline int wd_wide(device const float *field, int at) { int w = int(field[at + 2]); return w > 0 ? w : wd_cols; }
 
 static inline WDDeep wd_read(device const float *field, int at, WKSky S, WKLook K) {
     WDDeep D;
@@ -1237,6 +1243,8 @@ static inline WDDeep wd_read(device const float *field, int at, WKSky S, WKLook 
     D.dusk = saturate(1.0 - D.day - D.night);
     D.tick = int(field[at]);
     D.rest = field[at + 1];
+    D.wide = wd_wide(field, at);
+    D.lit = int(field[at + 3]);
     return D;
 }
 
@@ -1325,8 +1333,8 @@ static inline int wd_touch(device const float *field, int at, int2 cell) {
 }
 
 /// Steps to take off near the frame's sides and foot, so nothing is ever cut there.
-static inline int wd_edge(int2 cell) {
-    int e = min(min(cell.x, wd_cols - 1 - cell.x) / 2, 68 - cell.y);
+static inline int wd_edge(int2 cell, int wide) {
+    int e = min(min(cell.x, wide - 1 - cell.x) / 2, 68 - cell.y);
     return e < 1 ? 9 : max(4 - e, 0);
 }
 
@@ -1354,7 +1362,7 @@ static inline int wd_ring(device const float *field, int at, int2 cell) {
         if (s > 1 && ((c < -0.45 && R > 34.0) || (c < 0.05 && R > 62.0))) continue;
         if (s == 1) {
             // What answers the low call: a small plain round, soon gone.
-            step = 6 - int(R / 6.0) - wd_edge(cell);
+            step = 6 - int(R / 6.0) - wd_edge(cell, wd_wide(field, at));
             if (!line || step < 1) continue;
             return 8 + step;
         }
@@ -1371,7 +1379,7 @@ static inline int wd_ring(device const float *field, int at, int2 cell) {
             step = back > thick * 0.5 + 0.5 ? 2 : 3;
         }
         step += (s == 3 ? 1 : 0) - (R > 30.0 ? 1 : 0) - (R > 58.0 ? 1 : 0) - (R > 90.0 ? 1 : 0) - (R > 122.0 ? 1 : 0);
-        step -= wd_edge(cell);
+        step -= wd_edge(cell, wd_wide(field, at));
         if (step < 1) continue;
         int hue = R < 20.0 ? 0 : R < 44.0 ? 1 : R < 82.0 ? 2 : 3;
         return hue * 8 + min(step, 6);
@@ -1409,7 +1417,7 @@ static inline float3 wd_pass(WDDeep D, device const float *field, int at, int fr
         int c = wd_code(frame, p);
         if (c == 0) continue;
         float2 way;
-        int l = wd_voice(field, at, cell, way) - wd_edge(cell) - int((1.0 - D.rest) * 4.0 + 0.5);
+        int l = max(wd_voice(field, at, cell, way), D.lit) - wd_edge(cell, D.wide) - int((1.0 - D.rest) * 4.0 + 0.5);
         if (layer == 0) l = min(l - 1, 2);
         if (c == 11) {
             if (l > 0 || layer == 2) return float3(-2.0);
@@ -1418,7 +1426,7 @@ static inline float3 wd_pass(WDDeep D, device const float *field, int at, int fr
         if (c > 6) {
             // The comb's lights run down it, two on, two off, in the hour's colors.
             int k = (c - 7 - D.tick % 4 + 8) % 4;
-            int side = wd_edge(cell);
+            int side = wd_edge(cell, D.wide);
             if ((l <= 0 && D.rest < 0.9) || side > 3) continue;
             if (k > 1) { if (l < 1) continue; return wd_spark(D, 4 * 8 + 1); }
             float3 h = wd_hour(D, (q.y / 2 + D.tick / 4) % 5);
@@ -1429,7 +1437,7 @@ static inline float3 wd_pass(WDDeep D, device const float *field, int at, int fr
         }
         if (c > 4) {
             // Its own lamp, which wakes with the voice.
-            int step = (l > 2 ? 6 : l > 1 ? 5 : l > 0 ? 3 : 0) - (layer == 0 ? 2 : 0) - wd_edge(cell);
+            int step = (l > 2 ? 6 : l > 1 ? 5 : l > 0 ? 3 : 0) - (layer == 0 ? 2 : 0) - wd_edge(cell, D.wide);
             if (step < 1) continue;
             return wd_spark(D, (c == 6 ? 7 : 1) * 8 + step);
         }
@@ -1484,17 +1492,17 @@ static inline float3 wd_breath(WDDeep D, device const float *field, int at, int2
 }
 
 /// The grid's cell: what is painted there, or 0. 256 and up is behind the whale, 512 and up in front.
-static inline int wd_cell(device const float *field, int grid, int2 cell) {
+static inline int wd_cell(device const float *field, int grid, int2 cell, int wide) {
     int y = cell.y - wd_top;
-    if (y < 0 || y >= wd_rows || cell.x < 0 || cell.x >= wd_cols) return 0;
-    return int(field[grid + y * wd_cols + cell.x]);
+    if (y < 0 || y >= wd_rows || cell.x < 0 || cell.x >= wide) return 0;
+    return int(field[grid + y * wide + cell.x]);
 }
 
 /// Everything in front of the whale at `cell`: OKLAB; x of -1 for none, -2 for plain black.
 static inline float3 wd_front(WDDeep D, device const float *field, int at, int grid, int2 cell) {
     float3 c = wd_pass(D, field, at, wd_near, wd_near + 1, cell);
     if (c.x != -1.0) return c;
-    int v = wd_cell(field, grid, cell);
+    int v = wd_cell(field, grid, cell, D.wide);
     if (v >= 512) return wd_spark(D, v & 63);
     return float3(-1.0);
 }
@@ -1505,7 +1513,7 @@ static inline float3 wd_behind(WDDeep D, device const float *field, int at, int 
     if (c.x != -1.0) return c;
     c = wd_pass(D, field, at, wd_far, wd_near, cell);
     if (c.x != -1.0) return c;
-    int v = wd_cell(field, grid, cell);
+    int v = wd_cell(field, grid, cell, D.wide);
     if (v >= 256 && v < 512) return wd_spark(D, v & 63);
     int r = wd_ring(field, at, cell);
     if (r >= 0) return wd_spark(D, r);
@@ -1585,12 +1593,12 @@ static inline float3 wh_skin(int c, WDDeep D, device const float *field, int2 ce
         r += min(r * 0.13, 6.0) * (sin(float(cell.x) * 0.31 + field[19] * 1.1) + sin(float(cell.y) * 0.44 - float(cell.x) * 0.12 - field[19] * 0.9));
         // Close to, the light dies away well below the island's black, raggedly, so no straight edge shows.
         float shore = float(cell.y - 29) - 1.6 * (1.0 + sin(float(cell.x) * 0.37 + 0.8 * sin(float(cell.x) * 0.13))) * saturate((150.0 - reach) / 50.0);
-        float e = min(min(float(cell.x) / 4.0, float(wd_cols - 1 - cell.x) / 4.0), min(float(68 - cell.y) / 1.5, shore / mix(3.4, 1.3, saturate((reach - 90.0) / 60.0))));
+        float e = min(min(float(cell.x) / 4.0, float(D.wide - 1 - cell.x) / 4.0), min(float(68 - cell.y) / 1.5, shore / mix(3.4, 1.3, saturate((reach - 90.0) / 60.0))));
         k = min(k, floor(clamp(min((reach - r) / (5.0 + reach * 0.07), e), 0.0, 4.0)) / 4.0);
         if (eye && reach > 8.0 && r < 13.0) k = max(k, field[13]);
     } else {
         // A fin or a fluke that reaches the stage's foot goes out before it.
-        k = min(k, clamp(min(float(68 - cell.y) / 3.0, float(min(cell.x, wd_cols - 1 - cell.x) / 2) / 3.0), 0.0, 1.0));
+        k = min(k, clamp(min(float(68 - cell.y) / 3.0, float(min(cell.x, D.wide - 1 - cell.x) / 2) / 3.0), 0.0, 1.0));
         // Going up, it fades into the island's black a row at a time and is never cut flat by it.
         if (field[22] > 0.5) k = min(k, clamp(float(cell.y - 29) / 4.0, 0.0, 1.0));
     }
@@ -1612,7 +1620,9 @@ static inline float3 wh_skin(int c, WDDeep D, device const float *field, int2 ce
     bool home = place.w > 1.5;
     const half4 black = half4(0.0h, 0.0h, 0.0h, home ? 0.0h : 1.0h);
     bool dark = night.w > 0.5;
-    if (count < wh_grid + wd_cols * wd_rows || field[0] < 0.5) return black;
+    if (count < wh_grid || field[0] < 0.5) return black;
+    int wide = wd_wide(field, wh_deep);
+    if (count < wh_grid + wide * wd_rows) return black;
 
     float art = max(field[21], 1.0);
     int2 cell = int2(floor((position - place.xy) / place.z));
@@ -1620,7 +1630,7 @@ static inline float3 wh_skin(int c, WDDeep D, device const float *field, int2 ce
     float y = (float(cell.y) + 0.5) * art;
     if (dark && y < night.x - 0.5) return black;
     cell -= int2(field[16], field[17]);
-    if (cell.x < 0 || cell.y < 0 || cell.x >= wd_cols || cell.y > 68) return black;
+    if (cell.x < 0 || cell.y < 0 || cell.x >= wide || cell.y > 68) return black;
 
     WKSky S = wk_sky_state(sun, moon);
     WDDeep D = wd_read(field, wh_deep, S, wk_look(S));
@@ -1666,3 +1676,5 @@ static inline float3 wh_skin(int c, WDDeep D, device const float *field, int2 ce
     if (c.x < 0.02) return black;
     return half4(half3(saturate(sk_linear_to_srgb(sk_oklab_to_linear(c)))), 1.0h);
 }
+
+TALK_SCENE(islandPixelWhaleTalk, islandPixelWhale)

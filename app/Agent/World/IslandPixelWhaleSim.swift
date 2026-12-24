@@ -34,7 +34,7 @@ import simd
 ///   22      1 while it goes up and out through the island's black, which it then fades into
 ///   24-111  swimming: how far up each column of the body is, from the tail's end to the snout
 ///   112...  the deep round it (PixelWhaleDeep), and then the deep's grid
-final class IslandPixelWhaleSim: IslandSimulation {
+final class IslandPixelWhaleSim: TalkSimulation {
     static let rate: Double = 120
 
     /// One art pixel, points: four pixels of a 3x screen, which every phone with an island has.
@@ -44,7 +44,6 @@ final class IslandPixelWhaleSim: IslandSimulation {
     private static let liftsAt = 24, tail = -57, spine = 88
     static let deepAt = liftsAt + spine
     static let gridAt = deepAt + PixelWhaleDeep.size
-    static let count = gridAt + PixelWhaleDeep.cells
 
     // BEGIN TIPS
     /// The whale's frames by name, the first of each run.
@@ -262,7 +261,7 @@ final class IslandPixelWhaleSim: IslandSimulation {
         (Pose.settle, 5, 78, line - 5), (Pose.settle + 1, 6, 78, line - 5), (Pose.settle + 2, 6, 78, line - 5), (Pose.rest + 1, 4, 78, line - 5), (Pose.rest + 2, 7, 78, line - 5),
         (Pose.rest + 1, 3, 78, line - 5), (Pose.rest, 1, 78, line - 5),
     ]
-    static let lift: [Float] = [7, 7, 7, 8, 40, 10, 4, 3, 8]
+    static let liftTicks: [Float] = [7, 7, 7, 8, 40, 10, 4, 3, 8]
 
     /// How far each column of the body goes with the stroke, and how far behind the flukes' it runs.
     private static let sway: [SIMD2<Float>] = (0..<spine).map { i in
@@ -276,7 +275,8 @@ final class IslandPixelWhaleSim: IslandSimulation {
     private enum Doing: Equatable { case look, swim, ready(Kind), act(Kind), sinking, climbing, rise, leap }
 
     private let store: UnsafeMutablePointer<Float>
-    private let deep = PixelWhaleDeep()
+    private let count: Int
+    private let deep: PixelWhaleDeep
     private let off: SIMD2<Float>
 
     private var doing = Doing.look
@@ -309,11 +309,38 @@ final class IslandPixelWhaleSim: IslandSimulation {
     // The answer.
     private var answered = false, after: Float = 0, broke = false, fell = false, blown: Float = 0
 
-    init(size: SIMD2<Float>) {
-        store = .allocate(capacity: Self.count)
-        store.initialize(repeating: 0, count: Self.count)
+    // The message bar (TalkSimulation): your voice is its song, standing in the water behind it.
+    var talk: TalkCues?
+    /// Across the bar. It's the longest of them, so it holds further along than the others do.
+    private static let talkingAt: Float = 0.78
+    /// Art pixels a second, always the same, so a word is as long whenever you say it.
+    private static let talkingSpeed: Float = 72
+    /// From its middle back to where the flukes leave the water behind.
+    private static let astern: Float = 70
+    /// Since it was told to leave.
+    private var going: Float = 0
+    /// Where it holds in the message bar.
+    private let home: Float
+
+    convenience init(size: SIMD2<Float>) { self.init(size: size, columns: Self.columns) }
+
+    /// In the message bar, swimming in.
+    convenience init(talkingIn size: SIMD2<Float>) {
+        self.init(size: size, columns: min(max(Int((size.x / Self.art).rounded(.up)), 8), 640))
+        talk = TalkCues()
+        deep.voice = TalkTrail()
+        doing = .swim; swims = true; frame = 0; lid = -1; reach = 0; bob = 0
+        finPhase = 6.5 / 12; pos = SIMD2(-Self.astern, 48); at = pos
+    }
+
+    private init(size: SIMD2<Float>, columns: Int) {
+        deep = PixelWhaleDeep(cols: columns)
+        count = Self.gridAt + deep.cells
+        home = (Float(columns) * Self.talkingAt).rounded()
+        store = .allocate(capacity: count)
+        store.initialize(repeating: 0, count: count)
         reach = 7
-        off = SIMD2(((size.x / Self.art - Float(Self.columns)) / 2).rounded(), (size.y / Self.art).rounded(.up) - Float(Self.rows))
+        off = SIMD2(((size.x / Self.art - Float(columns)) / 2).rounded(), (size.y / Self.art).rounded(.up) - Float(Self.rows))
         show(Self.look[0]); lid = frame; lidAt = at; frame = Pose.near
         write()
     }
@@ -326,7 +353,7 @@ final class IslandPixelWhaleSim: IslandSimulation {
     func step(dt: Float, life: IslandLife) {
         clock += dt
         // Half way up after ten seconds, most of the way after thirty, and never frantic.
-        eager = 1 - expf(-clock / 15)
+        eager = talk == nil ? 1 - expf(-clock / 15) : 0.5
         glow = max(glow - dt * 1.7, 0)
 
         if life.landed >= 0 && !answered { answer() }
@@ -339,7 +366,7 @@ final class IslandPixelWhaleSim: IslandSimulation {
         if answered { after += dt * 60 }
 
         let ticks = dt * 60
-        slide = 24 * (1 + 0.55 * eager)
+        slide = talk == nil ? 24 * (1 + 0.55 * eager) : Self.talkingSpeed
         sink = 0
         switch doing {
         case .look: looking(ticks)
@@ -431,17 +458,17 @@ final class IslandPixelWhaleSim: IslandSimulation {
         bob += (1 - bob) * min(dt * 1.2, 1)
         let rock = clock * (0.75 + 0.2 * quick)
         let want = SIMD2(92 + 4 * sin(clock * 0.42) * bob + 7 * driven, 48 + 1.8 * sin(rock) * bob)
-        pos += (want - pos) * min(dt * 3.2, 1)
+        if let talk { crossBar(dt, to: want + SIMD2(home - 92, 0), leaving: talk.leaving) } else { pos += (want - pos) * min(dt * 3.2, 1) }
         lean += (-2.4 * cos(rock) * bob - lean) * min(dt * 3, 1)
-        slide *= 1 + 0.6 * driven
-        at = SIMD2(pos.x.rounded(), pos.y.rounded())
+        if talk == nil { slide *= 1 + 0.6 * driven }
+        at = SIMD2(abs(pos.x - at.x) > 0.62 || talk == nil ? pos.x.rounded() : at.x, pos.y.rounded())
 
         // Its blink, slow and not often.
         if clock > blinkAt { blinkAt = clock + 0.20; lidBlink = clock }
         let b = clock - lidBlink
         if b < 0.22 { lid = b < 0.05 || b > 0.17 ? Pose.eyeHalf : Pose.eyeShut } else if blinkAt < clock + 0.1 { blinkAt = clock + 4.6 }
 
-        if clock > nextCall {
+        if talk == nil && clock > nextCall {
             deep.call()
             nextCall = clock + 2.5 - 0.9 * min(eager, 1)
         }
@@ -449,10 +476,23 @@ final class IslandPixelWhaleSim: IslandSimulation {
         // With no step for a while it finds something to do by itself.
         if tick > 60 && clock - lastBig > 5.6 - 1.6 * min(eager, 1) && pull < 0 {
             lastBig = clock; own += 1
-            if own % 3 == 0 { begin([Kind.dive, .roll, .circle][own / 3 % 3]) } else { pull = 0 }
+            if own % 3 == 0 && talk == nil { begin([Kind.dive, .roll, .circle][own / 3 % 3]) } else { pull = 0 }
         }
     }
     private var lidBlink: Float = -9
+
+    /// In the message bar: in from the left as the bar opens, a place to hold, and off to the right
+    /// when the talking is over.
+    private func crossBar(_ dt: Float, to: SIMD2<Float>, leaving: Bool) {
+        pos.y += (to.y - pos.y) * min(dt * 3.2, 1)
+        if leaving {
+            going += dt
+            pos.x += (90 + 1500 * going) * dt
+        } else {
+            let u = min(clock / 0.95, 1)
+            pos.x = u < 1 ? -36 + (home + 36) * (1 - pow(1 - u, 3)) : pos.x + (to.x - pos.x) * min(dt * 3.2, 1)
+        }
+    }
 
     /// Eases the stroke, the fins and its place to where a drawn act begins.
     private func hurry(to p: Float, in n: Float? = nil) {
@@ -598,7 +638,7 @@ final class IslandPixelWhaleSim: IslandSimulation {
     private var restFin: Int {
         guard frame >= Pose.rest && frame < Pose.lift && after > 200 else { return -1 }
         var u = (after - 200).truncatingRemainder(dividingBy: 760) - 420
-        if u >= 0 { for (i, n) in Self.lift.enumerated() { if u < n { return Pose.lift + i }; u -= n } }
+        if u >= 0 { for (i, n) in Self.liftTicks.enumerated() { if u < n { return Pose.lift + i }; u -= n } }
         return -1
     }
 
@@ -652,6 +692,7 @@ final class IslandPixelWhaleSim: IslandSimulation {
     private func stir(_ dt: Float) {
         stirred()
         deep.step(dt: dt, whale: body, slide: slide, sink: sink, eager: min(eager, 1))
+        if let talk { deep.hear(talk.voice, row: 50 + (pos.y - 48) * 0.6, at: at.x - Self.astern) }
     }
 
     // MARK: The field
@@ -672,7 +713,15 @@ final class IslandPixelWhaleSim: IslandSimulation {
         if !swims { f[9] = 0; f[10] = 0; f[11] = 0 }
         deep.write(into: f, at: Self.deepAt, grid: Self.gridAt)
     }
-    var field: [Float] { write(); return Array(UnsafeBufferPointer(start: store, count: Self.count)) }
+    var field: [Float] { write(); return Array(UnsafeBufferPointer(start: store, count: count)) }
+
+    /// With Reduce Motion, in the message bar: a long glide, its song behind it.
+    static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float] {
+        let s = IslandPixelWhaleSim(talkingIn: size)
+        s.at = SIMD2(s.home, 48); s.phase = 0.04; s.finPhase = 10.5 / 12
+        s.deep.sing(.level(voice, row: 50, from: 10, to: Int(s.home - astern)), front: s.home - astern)
+        return s.field
+    }
 
     /// For Reduce Motion: the end of the story, held.
     static func settled(size: SIMD2<Float>) -> [Float] {
@@ -700,7 +749,7 @@ final class IslandPixelWhaleSim: IslandSimulation {
 /// Its part of the field, `size` floats, and then the grid, `cells` floats:
 ///   0      a slow tick, for the comb's lights
 ///   1      how much of the deep there is, 1 while it searches, 0 once it has risen out of it
-///   2, 3   unused
+///   2, 3   in the message bar: how wide the grid is, and the light everything stands in. 0 in the island
 ///   4      the light from above on the whale's back, 0 to 1, as it rises
 ///   5, 6   the breath's foot, art pixels
 ///   7, 8   how far round the breath has come, and how much of it is left
@@ -711,8 +760,10 @@ final class IslandPixelWhaleSim: IslandSimulation {
 ///          spare: near ones, drawn in front of the whale, which the picture is better without
 final class PixelWhaleDeep {
     static let size = 80
-    static let cols = 153, rows = 42, top = 27
-    static let cells = cols * rows
+    static let rows = 42, top = 27
+    /// How wide it is, art pixels: the island's stage, or the whole of the message bar.
+    private let cols: Int
+    let cells: Int
     private static let ringAt = 12, driftAt = 44
     private static let rings = 8, slots = 9
 
@@ -800,14 +851,15 @@ final class PixelWhaleDeep {
     private var shedAt = [Float](repeating: 0, count: threads)
 
     /// Plankton hanging in the water in thin bent wisps, dark until something wakes it.
-    private static let patches = 6, each = 6, grains = patches * each
+    private static let each = 6
+    private let patches: Int, grains: Int
     private struct Grain { var x: Float = 0, y: Float = 0, lit: Float = -99, big = false }
     private var third = 0
     /// How many of the rings below are out.
     private var out = 0
     /// The rings that are out, for the grains to look at: center, radius, radius less four.
     private var near4 = [SIMD4<Float>](repeating: .zero, count: rings)
-    private var grain = [Grain](repeating: Grain(), count: grains)
+    private var grain: [Grain]
 
     /// The shoal.
     private static let most = 20
@@ -835,7 +887,12 @@ final class PixelWhaleDeep {
     private var blowAt: Float = -99, foot = SIMD2<Float>(0, 0)
     private var calmAt: Float = -99
 
-    init() {
+    init(cols: Int) {
+        self.cols = cols
+        cells = cols * Self.rows
+        patches = cols > 153 ? cols / 29 + 1 : 6
+        grains = patches * Self.each
+        grain = [Grain](repeating: Grain(), count: grains)
         point = .allocate(capacity: Self.threads * Self.points)
         point.initialize(repeating: Point(), count: Self.threads * Self.points)
         eddy = .allocate(capacity: Self.threads * Self.eddies)
@@ -851,7 +908,7 @@ final class PixelWhaleDeep {
 
     /// The dark at the start, with a few things already waiting in it for the first call.
     private func begin() {
-        for i in 0..<Self.patches { wisp(i, at: [Float(i) * 29 + 6, i % 2 == 0 ? 36 + chance() * 8 : 54 + chance() * 10]) }
+        for i in 0..<patches { wisp(i, at: [Float(i) * 29 + 6, i % 2 == 0 ? 36 + chance() * 8 : 54 + chance() * 10]) }
         place(2, Piece.smallJelly, x: 131, y: 34)
         place(3, Piece.kelp, x: 60, y: 28)
         place(4, Piece.ray, x: 172, y: 39)
@@ -859,6 +916,59 @@ final class PixelWhaleDeep {
         drift[5].wait = 3.2; drift[6].wait = 9; drift[1].wait = 5
         next = 2; nextFar = 1
         gather(at: [28, 42], count: 11)
+    }
+
+    // MARK: The voice in the message bar
+
+    /// Your voice along the water, nil in the island. With it the deep is always a little lit, as from
+    /// far above, and nothing but the song stands out in it.
+    var voice: TalkTrail? {
+        didSet {
+            guard oldValue == nil, voice != nil else { return }
+            for s in 0..<Self.slots { drift[s] = Drift() }
+            place(0, Piece.smallJelly, x: Float(cols) * 0.24, y: 40)
+            place(1, Piece.frond, x: Float(cols) * 0.9, y: 50)
+        }
+    }
+    /// How far an arc reaches over and under its middle at its loudest, and how far apart they stand.
+    private static let voiceReach: Float = 14, voiceApart = 7
+    private var voiceFront: Float = 1
+
+    /// What's being said, as the flukes leave column `x` of the frame behind.
+    func hear(_ said: Float, row: Float, at x: Float) {
+        voiceFront = x
+        voice?.lay(said, row: row, to: Int(x) + Int(slid.rounded()))
+    }
+    /// A voice that is there already, for a still picture.
+    func sing(_ all: TalkTrail, front: Float) { voice = all; voiceFront = front }
+
+    /// Your voice as its song: the front of a call every few pixels, standing in the water where it was
+    /// sung, as tall as you were loud, one bright line with its swell behind it. In a silence each is a
+    /// point. They go down the hour's colors, and the oldest come apart from their ends.
+    private func paintVoice(_ g: UnsafeMutablePointer<Float>, _ voice: TalkTrail) {
+        let slide = Int(slid.rounded()), front = max(voiceFront, 1), apart = Self.voiceApart
+        for k in (slide / apart - 1)...((slide + cols) / apart + 1) {
+            let column = k * apart, x = column - slide
+            guard let a = voice.soft(column - 2), let b = voice.soft(column), let c = voice.soft(column + 2) else { continue }
+            let away = front - Float(x), old = min(max(away / front, 0), 1)
+            let far = Int(((a.said + b.said + c.said) / 3 * min(max(away / 10, 0), 1) * Self.voiceReach).rounded())
+            let y = Int(b.row.rounded()), hue = old < 0.12 ? 0 : old < 0.36 ? 1 : old < 0.62 ? 2 : old < 0.84 ? 3 : 4
+            let step = old < 0.36 ? 6 : old < 0.62 ? 5 : old < 0.84 ? 4 : 3
+            if far < 2 {
+                dot(g, x, y, min(hue + 1, 4), step - 2)
+                if far > 0 { dot(g, x, y - 1, min(hue + 1, 4), step - 2) }
+                continue
+            }
+            for v in -far...far {
+                let u = Float(abs(v)) / Float(far), bow = Int(Float(v * v) / 44 + 0.5)
+                // The old ones open into dashes, longest in the middle.
+                if old > 0.5 && u > 0.25 && (v + far + k) % 4 == 0 { continue }
+                if old > 0.76 && u > 0.4 && (v + far + k) % 4 == 1 { continue }
+                dot(g, x + bow, y + v, hue, step - (u > 0.8 ? 1 : 0))
+                if u < 0.72 { dot(g, x + bow + 1, y + v, min(hue + 1, 4), step - 2) }
+                if u < 0.42 && far > 5 { dot(g, x + bow + 2, y + v, min(hue + 2, 4), step - 4) }
+            }
+        }
     }
     private func place(_ s: Int, _ id: Int, x: Float, y: Float) {
         drift[s] = Drift(id: id, x: x, y: y, phase: Float(s) * 1.7, flip: false, wait: 0)
@@ -936,7 +1046,7 @@ final class PixelWhaleDeep {
     private func dark(_ x: Float, _ y: Float, _ w: Float, _ h: Float) -> Bool {
         for i in 0...3 { for j in 0...2 {
             let px = x + w * Float(i) / 3, py = y + h * Float(j) / 2
-            if px >= 0 && px < Float(Self.cols) && heard(px, py) > 0 { return false }
+            if px >= 0 && px < Float(cols) && heard(px, py) > 0 { return false }
         } }
         return true
     }
@@ -1022,7 +1132,7 @@ final class PixelWhaleDeep {
         if reaches(k, p, grow) { send(1, from: p) }
     }
     private func reaches(_ k: Int, _ p: SIMD2<Float>, _ grow: Float) -> Bool {
-        if p.x < 6 || p.x > Float(Self.cols - 6) { return false }
+        if p.x < 6 || p.x > Float(cols - 6) { return false }
         let back = ring[k].r - simd_length(p - SIMD2(ring[k].x - slid, ring[k].y - sunk))
         return back >= 0 && back < grow
     }
@@ -1062,13 +1172,17 @@ final class PixelWhaleDeep {
     }
 
     private func moveGrains(_ dt: Float) {
-        for p in 0..<Self.patches {
+        for p in 0..<patches {
             let m = p * Self.each + Self.each / 2
             if grain[m].x - slid < -16 {
-                wisp(p, at: [Float(Self.cols) + 14 + chance() * 6, p % 2 == 0 ? 36 + chance() * 8 : 54 + chance() * 10])
+                wisp(p, at: [Float(cols) + 14 + chance() * 6, p % 2 == 0 ? 36 + chance() * 8 : 54 + chance() * 10])
             }
             let y = grain[m].y - sunk, up: Float = y > 78 ? -52 : y < 24 ? 52 : 0
             if up != 0 { for k in 0..<Self.each { grain[p * Self.each + k].y += up; grain[p * Self.each + k].lit = -99 } }
+        }
+        if voice != nil {
+            for i in 0..<grains { grain[i].lit = clock - 1.3 }
+            return
         }
         // A third of them each step: enough for a ring that moves half a pixel in one.
         third = (third + 1) % 3
@@ -1079,7 +1193,7 @@ final class PixelWhaleDeep {
         }
         let ax = whale.fluke.x + slid, ay = whale.fluke.y + sunk, bx = whale.fin.x + slid, by = whale.fin.y + sunk
         var i = third
-        while i < Self.grains {
+        while i < grains {
             let x = grain[i].x, y = grain[i].y
             for k in 0..<on {
                 let r = near4[k]
@@ -1094,18 +1208,18 @@ final class PixelWhaleDeep {
     private func movePieces(_ dt: Float, slide: Float, eager: Float) {
         for s in 0..<Self.slots {
             if drift[s].id < 0 {
-                if s >= 7 || answered { continue }
+                if s >= 7 || answered || (voice != nil && s > 1) { continue }
                 drift[s].wait -= dt * (0.7 + 0.8 * eager)
                 if drift[s].wait > 0 { continue }
                 var id: Int
                 if s < 2 { id = Self.farOrder[nextFar % Self.farOrder.count]; nextFar += 1 }
                 else { id = Self.order[next % Self.order.count]; next += 1 }
                 // Two that stand side by side would close the stage, so one waits its turn.
-                if s >= 2 && s < 7 && crowded(Float(Self.cols + 2)) { drift[s].wait = 0.8; next -= 1; id = -1; continue }
+                if s >= 2 && s < 7 && crowded(Float(cols + 2)) { drift[s].wait = 0.8; next -= 1; id = -1; continue }
                 let tall = Float(Self.shape[id].z)
                 let stands = id == Piece.kelp || id == Piece.pen
                 let y = stands ? 69 - tall : 32 + chance() * max(68 - 33 - tall, 0)
-                drift[s] = Drift(id: id, x: Float(Self.cols + 2) + slid * Self.pace(s), y: y + sunk * Self.pace(s), phase: chance() * 6, flip: false, wait: 0)
+                drift[s] = Drift(id: id, x: Float(cols + 2) + slid * Self.pace(s), y: y + sunk * Self.pace(s), phase: chance() * 6, flip: false, wait: 0)
                 continue
             }
             let g = Self.gait[drift[s].id]
@@ -1149,7 +1263,7 @@ final class PixelWhaleDeep {
             for i in 0..<many { way += cos(fish[i].yaw) }
             shoal.x += (way / Float(many) * 9 + 6) * dt
             if shoal.x - slid < -26 && !answered {
-                gather(at: [Float(Self.cols) + 24 + slid, 40 + chance() * 20 + sunk], count: 11 + Int(eager * 7))
+                gather(at: [Float(cols) + 24 + slid, 40 + chance() * 20 + sunk], count: 11 + Int(eager * 7))
             }
         }
         for i in 0..<many {
@@ -1175,6 +1289,7 @@ final class PixelWhaleDeep {
         memset(h, 0, Self.size * 4)
         h[0] = (clock * 9).rounded(.down)
         h[1] = life
+        if voice != nil { h[2] = Float(cols); h[3] = 2 }
         h[4] = dawn
         let b = clock - blowAt
         if b < 90 {
@@ -1197,12 +1312,16 @@ final class PixelWhaleDeep {
             h[o + 3] = Float((s < 2 ? 0 : s == 7 ? 2 : 1) + (drift[s].flip ? 4 : 0))
         }
         let g = f + grid
-        memset(g, 0, Self.cells * 4)
+        memset(g, 0, cells * 4)
         if life > 0 {
             paintGrains(g)
-            turnEddies()
-            paintThread(g, 2); paintThread(g, 0); paintThread(g, 1)
-            paintShoal(g)
+            if let voice {
+                paintVoice(g, voice)
+            } else {
+                turnEddies()
+                paintThread(g, 2); paintThread(g, 0); paintThread(g, 1)
+                paintShoal(g)
+            }
             paintWreath(g)
         }
         if life > 0.05 { paintBubbles(g) }
@@ -1214,20 +1333,20 @@ final class PixelWhaleDeep {
     @inline(__always)
     private func dot(_ g: UnsafeMutablePointer<Float>, _ x: Int, _ y: Int, _ hue: Int, _ step: Int, front: Bool = false) {
         let row = y - Self.top
-        if x < 0 || x >= Self.cols || row < 0 || row >= Self.rows { return }
-        var e = x < Self.cols - 1 - x ? x : Self.cols - 1 - x
+        if x < 0 || x >= cols || row < 0 || row >= Self.rows { return }
+        var e = x < cols - 1 - x ? x : cols - 1 - x
         e /= 2
         if 68 - y < e { e = 68 - y }
         let s = e < 4 ? step - (4 - e) : step
         if s < 1 || e < 1 { return }
-        let i = row * Self.cols + x
+        let i = row * cols + x
         let v = Float((front ? 512 : 256) + hue * 8 + (s > 7 ? 7 : s))
         if v >= 512 || g[i] < 512 { g[i] = v }
     }
     @inline(__always)
     private func shade(_ g: UnsafeMutablePointer<Float>, _ x: Int, _ y: Int, _ hue: Int, _ step: Int) {
         let row = y - Self.top
-        if x < 0 || x >= Self.cols || row < 0 || row >= Self.rows || g[row * Self.cols + x] != 0 { return }
+        if x < 0 || x >= cols || row < 0 || row >= Self.rows || g[row * cols + x] != 0 { return }
         dot(g, x, y, hue, step)
     }
     /// Plain floats here and in what is called for every point: in a Debug build they cost a tenth of
@@ -1327,7 +1446,7 @@ final class PixelWhaleDeep {
     }
 
     private func paintGrains(_ g: UnsafeMutablePointer<Float>) {
-        for i in 0..<Self.grains where clock - grain[i].lit < 2.8 {
+        for i in 0..<grains where clock - grain[i].lit < 2.8 {
             let age = clock - grain[i].lit
             let step = (age < 0.16 ? 6 : age < 0.5 ? 5 : age < 1.1 ? 4 : age < 1.9 ? 3 : 2) - Int((1 - life) * 5 + 0.3)
             if step < 1 { continue }
@@ -1361,7 +1480,7 @@ final class PixelWhaleDeep {
         for i in 0..<many {
             let fx = shoal.x + fish[i].x - slid
             let fy = shoal.y + fish[i].y - sunk + sin(clock * 2.1 + Float(i) * 1.3) * 0.7
-            if fx < -4 || fx > Float(Self.cols + 4) { continue }
+            if fx < -4 || fx > Float(cols + 4) { continue }
             var l = heard(fx, fy)
             if netted { l = max(l, t < 0.12 ? 1 : t < 0.25 ? 2 : 4) }
             l -= Int((1 - life) * 5 + 0.3)
@@ -1531,7 +1650,7 @@ final class PixelWhaleDeep {
     @inline(__always)
     private func fill(_ g: UnsafeMutablePointer<Float>, _ x: Int, _ y: Int, _ hue: Int, _ step: Int) {
         let row = y - Self.top
-        if x < 0 || x >= Self.cols || row < 0 || row >= Self.rows || g[row * Self.cols + x] >= 512 { return }
+        if x < 0 || x >= cols || row < 0 || row >= Self.rows || g[row * cols + x] >= 512 { return }
         dot(g, x, y, hue, step, front: true)
     }
 
