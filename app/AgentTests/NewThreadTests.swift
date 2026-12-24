@@ -26,7 +26,7 @@ struct NewThreadTests {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         // Only this test's screen: with the app's own under it, the panel kept up either way.
-        for window in scene.windows { window.rootViewController = UIViewController() }
+        for window in scene.windows where window.windowLevel == .normal { window.rootViewController = UIViewController() }
         let folder = scratchFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let model = AppModel(client: StandInClient(), offlineFolder: folder)

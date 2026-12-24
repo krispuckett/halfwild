@@ -156,7 +156,8 @@ struct VoiceMemoTests {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         // Only this test's button on screen: with the app paired, its own took the memo and asked for the mic,
         // and the tests waited on that question for good. Let go, so it isn't listening behind either.
-        for window in scene.windows { window.rootViewController = UIViewController() }
+        // Not the keyboard's window, which comes up once a test has typed: it only takes its own.
+        for window in scene.windows where window.windowLevel == .normal { window.rootViewController = UIViewController() }
         try await Task.sleep(for: .milliseconds(100))
         let listener = Listener(), field = Field(), recorder = MemoRecorder.shared
         listener.standIn = .init(words: "after lunch")
