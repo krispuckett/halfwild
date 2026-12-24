@@ -1247,6 +1247,94 @@ struct LoadingTests {
         #expect(model.iconCount == 2)
     }
 
+    private func summary(_ id: String, unread: Int) -> ThreadSummary {
+        ThreadSummary(id: id, kind: .work, title: id, updatedAt: .now, preview: "", unread: unread)
+    }
+
+    /// A reply lands while the threads are open over its thread: its row says it's unread, and closing them
+    /// back onto it reads it. Nobody had seen it, and it counted as read.
+    @Test func aReplyUnderTheOpenThreadsStaysUnread() async throws {
+        let client = StandInClient()
+        await client.set(list: [summary("t_1", unread: 0), summary("t_2", unread: 0)])
+        let model = AppModel(client: client)
+        model.open(threadID: "t_1")
+        await model.currentConversation.loadIfNeeded()
+        await model.loadThreads()
+        await client.forgetLog()
+        model.showsThreads = true
+        model.send("Are the beans up?")
+        await until { await client.sent.count == 1 && !model.currentConversation.isResponding }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.threads.map(model.unread) == [1, 0])
+        #expect(await !client.log.contains("read t_1"))
+        // Still up, as after a drag let go too soon: nothing's read.
+        await model.chatUncovered()
+        #expect(model.threads.map(model.unread) == [1, 0])
+
+        model.showsThreads = false
+        await model.chatUncovered()
+        #expect(model.threads.map(model.unread) == [0, 0])
+        #expect(await client.log.contains("read t_1"))
+        // Read once: closing them again asks nothing.
+        await client.forgetLog()
+        await model.chatUncovered()
+        #expect(await client.log.isEmpty)
+    }
+
+    /// The same for words brought in by a push, by the thread's own regular check, and by the Mac coming
+    /// back: they're in the thread, and unread until it's there to be seen.
+    @Test(arguments: ["push", "check", "back"])
+    func whatComesInUnderTheOpenThreadsStaysUnread(_ way: String) async throws {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let client = StandInClient()
+        let model = AppModel(client: client, offlineFolder: folder)
+        model.open(threadID: "t_1")
+        let conversation = model.currentConversation
+        await conversation.loadIfNeeded()
+        model.heard(nil)
+        if way == "back" { model.heard(URLError(.cannotConnectToHost)) }
+        await client.set(page: [said("m_1", "The beans are up")], in: "t_1")
+        await client.forgetLog()
+        model.showsThreads = true
+        switch way {
+        case "push": await model.pushLanded(in: "t_1", active: { true })
+        case "check":
+            let following = Task { await conversation.follow(always: true, every: .milliseconds(10)) }
+            await until { !conversation.entries.isEmpty }
+            following.cancel()
+        default: model.heard(nil)
+        }
+        await until { !conversation.entries.isEmpty }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(conversation.entries.map(\.id) == ["m_1"])
+        #expect(await !client.log.contains("read t_1"))
+        model.showsThreads = false
+        await model.chatUncovered()
+        #expect(await client.log.contains("read t_1"))
+    }
+
+    /// Back in the app with the threads open: the thread under them is still unread, and the icon counts
+    /// it. Closing them onto it reads it, and the number drops to what's unread elsewhere.
+    @Test func comingBackToTheOpenThreadsReadsNothing() async {
+        let client = StandInClient()
+        await client.set(list: [summary("t_1", unread: 2), summary("t_2", unread: 1)])
+        let model = AppModel(client: client)
+        model.open(threadID: "t_1")
+        await model.currentConversation.loadIfNeeded()
+        model.showsThreads = true
+        await client.forgetLog()
+        await model.cameBack()
+        #expect(await !client.log.contains("read t_1"))
+        #expect(model.iconCount == 3)
+
+        await client.set(list: [summary("t_1", unread: 0), summary("t_2", unread: 1)])
+        model.showsThreads = false
+        await model.chatUncovered()
+        #expect(await client.log.contains("read t_1"))
+        #expect(model.iconCount == 1)
+    }
+
     /// Two returns, the first one's page slow: only the second sets the icon's number.
     @Test func anOlderReturnLeavesTheIconAlone() async {
         let client = StandInClient()

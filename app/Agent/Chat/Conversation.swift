@@ -145,6 +145,8 @@ final class Conversation {
     var onFollowUpAnswers: (([Message]) -> Void)?
     /// Whether they're looking at this thread, for what it loads by itself: that counts as read only then.
     var isOnScreen: () -> Bool = { true }
+    /// Words came in that nobody has seen: the thread wasn't on screen, or the threads were over it.
+    var onLeftUnread: (() -> Void)?
     /// The phone's copy of this thread's newest page.
     private let offline: OfflineStore?
     /// Where a memo waiting for the server is kept: the standard defaults unless one is passed in.
@@ -250,7 +252,7 @@ final class Conversation {
             if current == generation { loadError = Reach.why(error, command: macCommand()) }
             return
         }
-        if readable() { try? await client.markRead(threadID: threadID) }
+        if readable() { try? await client.markRead(threadID: threadID) } else { onLeftUnread?() }
     }
 
     /// A request let go, by its task or its URLSession call.
@@ -529,7 +531,9 @@ final class Conversation {
         if inserted || changed { remember() }
         answered(page.messages)
         // Seen arriving while the thread was open: read.
-        if inserted, readable() { try? await client.markRead(threadID: threadID) }
+        if inserted {
+            if readable() { try? await client.markRead(threadID: threadID) } else { onLeftUnread?() }
+        }
         return inserted || changed
     }
 
@@ -542,7 +546,7 @@ final class Conversation {
         while !Task.isCancelled {
             try? await Task.sleep(for: wait)
             guard !Task.isCancelled, always || !loaded || awaitsAnswer() else { return }
-            let landed = await refreshLatest()
+            let landed = await refreshLatest(readable: isOnScreen)
             wait = landed || !loaded ? pace : min(wait * 2, pace * 5)
         }
     }

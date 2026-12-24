@@ -151,9 +151,7 @@ struct ChatScreen: View {
         .scrollEdgeEffectHidden(true, for: .bottom)
         .task(id: model.currentThreadID) {
             // Loaded by a silent wake, or once they've gone to another thread, it's still theirs to read.
-            await conversation.loadIfNeeded(readable: {
-                UIApplication.shared.applicationState != .background && model.currentThreadID == conversation.threadID
-            })
+            await conversation.loadIfNeeded(readable: conversation.isOnScreen)
         }
         // The Messages thread follows new messages while you're looking at it (the server pushes only
         // once the app is away), and any other while an answer is on its way. A send restarts it, and

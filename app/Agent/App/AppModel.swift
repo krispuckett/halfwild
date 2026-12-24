@@ -147,6 +147,9 @@ final class AppModel {
     /// Threads whose reply landed while you were in another one: marked unread until you
     /// open it (the server's count stays 0 while the app is connected).
     private(set) var landedElsewhere: Set<String> = []
+    /// Threads whose words came in with nobody looking, the threads over them or the app away: read once
+    /// the thread is there to be seen.
+    @ObservationIgnored private var leftUnread: Set<String> = []
     private var creatingThread = false
     /// The lists on their way, so an older answer never lands over a newer one.
     @ObservationIgnored private var threadLists = Asks()
@@ -498,6 +501,7 @@ final class AppModel {
         offline = OfflineStore.for(next)
         restore()
         landedElsewhere = []
+        leftUnread = []
         drafts = Drafts(host: (next as? LiveBrainClient)?.base.host(), defaults: defaults)
         cardMemory = CardMemory(file: offline?.folder.appending(path: "cards.json"))
         currentThreadID = Self.messagesThreadID
@@ -533,7 +537,8 @@ final class AppModel {
         conversation.onTurnFinished = { [weak self, weak conversation] in
             Task { await self?.loadThreads() }
             guard let self, let conversation else { return }
-            if threadID != self.currentThreadID { self.landedElsewhere.insert(threadID) }
+            // Under the open threads nobody saw it either: it counted as read there.
+            if threadID != self.currentThreadID || self.showsThreads { self.landedElsewhere.insert(threadID) }
             // The agent added, completed or moved a to-do: the list is asked again, since without
             // push no reminders wake comes.
             if conversation.finishedWithTodoCard { Task { await self.refreshTodos() } }
@@ -560,6 +565,13 @@ final class AppModel {
         }
         conversation.isOnScreen = { [weak self] in
             UIApplication.shared.applicationState != .background && self?.currentThreadID == threadID
+                && self?.showsThreads == false
+        }
+        conversation.onLeftUnread = { [weak self] in
+            guard let self else { return }
+            leftUnread.insert(threadID)
+            // The threads are up over it: its row says so.
+            if threadID == currentThreadID, showsThreads { Task { await self.loadThreads() } }
         }
         conversation.macCommand = { [weak self] in self?.macCommand ?? "./halfwild" }
         // Only this source's: a conversation left behind by a re-pairing set the new one's reach
@@ -669,7 +681,7 @@ final class AppModel {
     }
 
     /// Back in the app: the thread on screen is read, and the icon's number drops
-    /// to what's unread elsewhere.
+    /// to what's unread elsewhere. With the threads open over it, it's still theirs to read, and counts.
     func cameBack() async {
         // A notification's Reply kept in the outbox while the app was away goes now.
         let kept = takeInKeptOutbox()
@@ -683,12 +695,40 @@ final class AppModel {
         returns += 1
         let thisReturn = returns, paired = generation, here = currentThreadID
         // The thread on screen first: it waited behind the rest. Then read, before the list counts.
-        await conversation(for: here).refreshLatest(readable: { here == currentThreadID })
+        await conversation(for: here).refreshLatest(readable: { here == currentThreadID && !showsThreads })
         guard paired == generation else { return }
-        if here == currentThreadID { try? await client.markRead(threadID: here) }
+        if showsThreads {
+            leftUnread.insert(here)
+        } else if here == currentThreadID {
+            try? await client.markRead(threadID: here)
+        }
         await loadThreads()
         // A newer return has the number now.
         guard thisReturn == returns, paired == generation else { return }
+        countUnread(besides: showsThreads ? nil : here)
+    }
+
+    /// The threads closed back onto the chat: what came in under them is there to be seen now, so it's
+    /// read, and the icon's number drops by it.
+    func chatUncovered() async {
+        let here = currentThreadID, paired = generation
+        guard !showsThreads, leftUnread.contains(here) || landedElsewhere.contains(here) else { return }
+        leftUnread.remove(here)
+        landedElsewhere.remove(here)
+        do {
+            try await client.markRead(threadID: here)
+        } catch {
+            // Tried again the next time they close.
+            if paired == generation { leftUnread.insert(here) }
+        }
+        guard paired == generation else { return }
+        await loadThreads()
+        guard paired == generation, !showsThreads, here == currentThreadID else { return }
+        countUnread(besides: here)
+    }
+
+    /// The icon's number: everything unread, but in the thread they're looking at.
+    private func countUnread(besides here: String?) {
         setBadge(threads.filter { $0.archived != true && $0.id != here }.map(unread).reduce(0, +))
     }
 
@@ -712,8 +752,9 @@ final class AppModel {
     /// the banner. Only the home thread asks on its own, so any other stayed as it was until a pull.
     /// `active` is asked again once the page is in, since they may have left the thread or the app.
     func pushLanded(in threadID: String, active: () -> Bool) async {
-        func readable() -> Bool { active() && threadID == currentThreadID }
-        guard readable() else { return }
+        func isHere() -> Bool { active() && threadID == currentThreadID }
+        func readable() -> Bool { isHere() && !showsThreads }
+        guard isHere() else { return }
         let conversation = currentConversation
         // Mid-reply, it's read once that reply is done.
         if conversation.isResponding { return await conversation.reload() }
@@ -814,7 +855,9 @@ final class AppModel {
         let conversation = currentConversation
         Task {
             await loadThreads()
-            if conversation.loaded { await conversation.refreshLatest() } else { await conversation.reload() }
+            // Behind the open threads, or with the app away, it's still theirs to read.
+            let readable = conversation.isOnScreen
+            if conversation.loaded { await conversation.refreshLatest(readable: readable) } else { await conversation.reload(readable: readable) }
         }
     }
 
@@ -910,6 +953,7 @@ final class AppModel {
             // Made while the app was away, or the list hasn't landed: fetch it for the title.
             Task { await loadThreads() }
         }
+        if leftUnread.contains(threadID) { Task { await chatUncovered() } }
     }
 
     /// The message to go to in this thread, once it's the one on screen. The thread they're leaving

@@ -217,7 +217,7 @@ struct RootView: View {
             // Either way the keyboard goes: opening, the composer's (the threads button, or a
             // swipe that began off the edge); leaving, the panel's search.
             Self.dropKeyboard()
-            if open { Task { await model.loadThreads() } }
+            Task { if open { await model.loadThreads() } else { await model.chatUncovered() } }
         }
         .task {
             // Before the inbox: a Talk waiting in it starts a conversation, which sends through the model.
