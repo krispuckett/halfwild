@@ -249,7 +249,7 @@ How they're drawn is written in the files themselves. Start with the wolf, and s
 
 - The simulation is a `TalkSimulation` (`IslandSimulation.swift`). `init(talkingIn:)` starts it off the left edge. `talk` has how loud the person is, 0 to 1, and `leaving` once they've stopped: it's off the right edge within `TalkCrossing.gone`. While `talk` is nil nothing changes, so the island stays as it was.
 - The voice is something of the animal's own world that it leaves behind it, drawn in the hour's colors: the wren's is the ribbon it flies on. Each moment keeps its place in the world and goes off to the left with it. Silence leaves it calm, and scenery never grows or appears with the voice.
-- The words are over the top of the scene, so the animal and its voice stay in the lower half here too.
+- The words are over the top of the scene, so the animal and its voice stay in the lower half here too. The loudest voice leaves the bottom 3 rows clear, or the bar's edge cuts it off.
 - `still(talkingIn:voice:)` is the picture with Reduce Motion.
 - `TALK_SCENE(<shader>Talk, <shader>)` is the last line of its `.metal`, with `#include "TalkKit.h"` at the top. It draws the field without SwiftUI, so there's no limit of 16,384 numbers here.
 
