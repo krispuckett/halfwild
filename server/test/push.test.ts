@@ -46,10 +46,20 @@ test("a list in a notification reads as a sentence, with no dashes run into its 
   says("1. **Mix**\n   - flour\n   - water\n2. Rest it\n3. Bake", "1. Mix: flour, water. 2. Rest it, 3. Bake.");
   says("1. The walk. Go early.\n2. The market?\n", "1. The walk. Go early. 2. The market?");
   says("- [x] Tent\n- [ ] **Stove.**\n- Bags,\n  the warm ones\n", "Tent, Stove. Bags, the warm ones.");
-  says("It's 5 - 3 today.\n-4 at night\n\n---\n* one\r\n* two\r\n", "It's 5 - 3 today. -4 at night --- one, two.");
+  says("It's 5 - 3 today.\n-4 at night\n\n---\n* one\r\n* two\r\n", "It's 5 - 3 today. -4 at night one, two.");
   says("1. Run it:\n   ```sh\n   - x\n   ```\n2. Done\n", "1. Run it: - x, 2. Done.");
   says("- a\n```card\n- b\n```", "a.");
   says("", "");
+});
+
+test("a reply that's code or a table goes as its words, without what frames them", () => {
+  const body = (markdown: string) => (replyPayload("Halfwild", "messages", markdown) as any).aps.alert.body;
+  assert.equal(body("```js\nlet x = 1;\n```"), "let x = 1;");
+  assert.equal(body("Run this:\n\n  ~~~sh\n  npm test | tail\n  ~~~"), "Run this: npm test | tail");
+  assert.equal(body("```ls -la```"), "ls -la", "fenced on one line, it's all words");
+  assert.equal(body("| Day | Plan |\n| :-- | --- |\n| Mon | **Rest** |"), "Day, Plan. Mon, Rest.");
+  assert.equal(body("One\n\n---\n\n- Two"), "One Two.");
+  assert.equal(body('Here.\n```card\n{"type":"checklist","title":"x","items":["y"]}\n```'), "Here.");
 });
 
 test("a long reply is cut between characters, and the push stays under Apple's 4 KB", () => {

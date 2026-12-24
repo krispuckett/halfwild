@@ -15,6 +15,7 @@
 import { connect } from "node:http2";
 import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { visible } from "./cards.ts";
 import { cut, plainWords } from "./store.ts";
 
 export type ApnsConfig = { keyFile: string; keyId: string; teamId: string; bundleId: string; production?: boolean };
@@ -99,7 +100,7 @@ export function wakePayload(wake: string): object {
 
 /**
  * A reply as a notification or the Live Activity says it: plain words on one line. A list is read
- * out with commas, since its dashes ran into its words there.
+ * out with commas, and so is a row of a table, since their dashes and bars ran into the words there.
  */
 export function noticeWords(markdown: string): string {
   const out: string[] = [];
@@ -109,12 +110,12 @@ export function noticeWords(markdown: string): string {
     const last = out.length - 1;
     if (item >= 0 && !/[.!?:;,\u2026\u3002\uff01\uff1f\u061f][*_`"'\u201d\u2019)]*$/.test(out[last])) out[last] += mark;
   };
-  for (const line of markdown.replace(/```card[\s\S]*?```/g, " ").split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    if (/^\s*```[^`]*$/.test(line)) {
+  for (const line of visible(markdown).split(/\r?\n/)) {
+    if (/^\s*(?:`{3,}|~{3,})[^`]*$/.test(line)) {
       code = !code;
       continue;
     }
+    if (/^[\s|:-]*$/.test(line)) continue; // a rule, or the one under a table's names
     const [, space, marker, words] = (code ? "" : line).match(/^([ \t]*)([-*+\u2022]|\d{1,3}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(\S.*)$/) ?? [];
     if (words) {
       const inset = space.replace(/\t/g, "    ").length;
@@ -127,7 +128,8 @@ export function noticeWords(markdown: string): string {
         end(".");
         item = -1;
       }
-      out.push(line.trimEnd());
+      const cells = !code && /^\s*\|./.test(line) ? line.split("|").map((cell) => cell.trim()).filter(Boolean) : [];
+      out.push(cells.length ? cells.join(", ") + "." : line.trimEnd());
     }
   }
   end(".");
