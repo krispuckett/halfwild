@@ -298,6 +298,39 @@ struct VoiceMemoTests {
         }
     }
 
+    /// A memo left in practice data goes with it: it went to the first Mac the phone was paired with.
+    @Test func aPracticeMemoStaysInPracticeData() async throws {
+        try await alone { folder, defaults in
+            let phone = UserDefaults.standard, keys = [BrainSource.key, BrainSource.chosenKey, LiveBrainClient.hostKey]
+            let settings = keys.map { phone.object(forKey: $0) }
+            defer { for (key, value) in zip(keys, settings) { phone.set(value, forKey: key) } }
+            phone.removeObject(forKey: LiveBrainClient.hostKey)
+            let model = AppModel(client: FixtureBrainClient(), offlineFolder: folder, defaults: defaults)
+            let (_, audio) = try waitingMemo(in: defaults)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            model.usePracticeData(false)
+            #expect(IslandMemoQueue.all(in: defaults).isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: audio.path))
+        }
+    }
+
+    /// Paired again with the same Mac, a memo its thread was still to send is left for the queue to send:
+    /// the thread is gone, and it waited for the next launch.
+    @Test func aMemoOutlivesItsThread() async throws {
+        try await alone { folder, defaults in
+            let client = StandInClient()
+            await client.set(send: .fails(URLError(.cannotConnectToHost)))
+            let model = AppModel(client: client, offlineFolder: folder, defaults: defaults)
+            let (memo, audio) = try waitingMemo(in: defaults)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            model.currentConversation.sendMemo(MemoRecording(clientID: memo.clientID, file: audio, transcript: "Rain barrels", seconds: 3))
+            await until { await !client.sent.isEmpty && !model.currentConversation.isResponding }
+            #expect(IslandMemo.unsent(in: defaults).isEmpty)
+            model.connect(client)
+            #expect(IslandMemo.unsent(in: defaults).map(\.clientID) == [memo.clientID])
+        }
+    }
+
     /// Two presses, one right after the other: one memo. The second started another over the first, and
     /// what was said into the first was lost. A memo that can't start leaves the next one free to.
     @Test(.timeLimit(.minutes(1))) func aSecondPressDoesntStartOverTheFirst() async throws {

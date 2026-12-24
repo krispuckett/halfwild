@@ -290,6 +290,7 @@ final class AppModel {
         }
         #endif
         guard case .token(let token) = link.proof else { return false }
+        letPracticeMemosGo()
         agent = connecting.agent
         mac = connecting.mac
         if let live = client as? LiveBrainClient, live.token == token, liveHost == link.host { return true }
@@ -462,7 +463,15 @@ final class AppModel {
         welcomeIfNeeded()
     }
 
+    /// A memo still waiting in practice data is for nobody else: kept, it went to the Mac paired next.
+    /// With a pairing under practice data, what waits may be for that Mac, and stays.
+    private func letPracticeMemosGo() {
+        guard client is FixtureBrainClient, liveHost == nil else { return }
+        IslandMemoQueue.forget(in: defaults)
+    }
+
     func usePracticeData(_ on: Bool) {
+        letPracticeMemosGo()
         BrainSource.choose(practice: on)
         dropRequests()
         connect(BrainSource.makeClient())

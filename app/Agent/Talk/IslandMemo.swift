@@ -132,6 +132,9 @@ enum IslandMemo {
         inThreads.insert(recording.clientID)
     }
 
+    /// The thread that was sending these is gone, with a new pairing.
+    static func letGo(of memos: some Sequence<String>) { inThreads.subtract(memos) }
+
     /// The memos waiting for the server that nothing in this launch is sending already, oldest first.
     static func unsent(in defaults: UserDefaults = .standard) -> [PendingIslandMemo] {
         IslandMemoQueue.all(in: defaults).filter { !inFlight.contains($0.clientID) && !inThreads.contains($0.clientID) }

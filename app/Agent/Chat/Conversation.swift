@@ -956,6 +956,8 @@ final class Conversation {
         firstLoad?.cancel()
         if let replyID = activeReplyID, isResponding { update(replyID) { $0.turn?.phase = .stopped } }
         endLiveTurn(reply: "Stopped.", failed: true)
+        // Nothing here sends its memos any more, so the ones still waiting go the island's way.
+        IslandMemo.letGo(of: memoFiles.keys)
     }
 
     private func start(_ request: SendRequest) {
