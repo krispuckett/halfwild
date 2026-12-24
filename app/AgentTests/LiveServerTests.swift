@@ -223,7 +223,7 @@ struct LiveServerTests {
         var client = client
         let upload = UploadWatch(), made = upload.end(after: .zero)
         client.upload = upload
-        let photo = await UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).jpegData(withCompressionQuality: 0.8) { $0.fill(CGRect(x: 0, y: 0, width: 40, height: 40)) }
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).jpegData(withCompressionQuality: 0.8) { $0.fill(CGRect(x: 0, y: 0, width: 40, height: 40)) }
         let request = SendRequest(text: "A photo", images: [photo.base64EncodedString()], clientId: clientID())
         try await client.deliver(request, threadID: "messages", within: .seconds(30), upload: upload)
         #expect(upload.end(after: .zero) > made)

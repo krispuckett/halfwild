@@ -3,7 +3,7 @@ import UIKit
 
 struct MessageList: View {
     /// The thread's room under the header, which the header's fade reaches into.
-    static let topMargin: CGFloat = 8
+    nonisolated static let topMargin: CGFloat = 8
     /// The room under the thread's last words when it rests at its end.
     private static let bottomMargin: CGFloat = 16
     private static let endHeight: CGFloat = 4

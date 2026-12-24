@@ -23,7 +23,7 @@ struct TalkBar: View {
     }
 
     /// The whole bar, for the scene to fill.
-    static let bar = NamedCoordinateSpace.named("message bar")
+    nonisolated static var bar: NamedCoordinateSpace { .named("message bar") }
     /// The room the scene has under the words, and the lines.
     static let height: CGFloat = 77
     /// When what stays on the bar changes color: about as the scene's edge passes its left side, and
