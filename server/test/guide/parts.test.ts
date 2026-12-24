@@ -302,6 +302,7 @@ test("a simulator that's already running is used only when it's on iOS 27 or lat
     };
     assert.equal(picked(older, second, newest), id(3), "one on iOS 26 is another project's");
     assert.equal(picked(older, first, newest), id(2), "one that can run it is used");
+    assert.equal(picked(second, `-- iOS 27.3 --\n    iPad Pro (${id(4)}) (Shutdown)`), id(2), "the newest iOS may have no iPhone yet");
     assert.equal(picked(older), "", "and without one there's nothing to use");
   } finally { mac.end(); }
 });

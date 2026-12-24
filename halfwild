@@ -229,10 +229,10 @@ pick_sim() {
   fi
   # Sections look like "-- iOS 27.3 --"; take the iPhones under those that are 27 or later.
   print -r -- "$list" | awk -v uuid="$uuid" '
-    /^-- iOS [0-9]+/ { split($3, v, "."); ok = (v[1] >= 27); if (ok) { sec++ } next }
+    /^-- iOS [0-9]+/ { split($3, v, "."); ok = (v[1] >= 27); next }
     /^-- / { ok = 0; next }
-    ok && /iPhone/ && match($0, uuid) { last[sec] = substr($0, RSTART, RLENGTH); if (/\(Booted\)/ && !booted) booted = last[sec] }
-    END { if (booted) print booted; else if (sec) print last[sec] }'
+    ok && /iPhone/ && match($0, uuid) { last = substr($0, RSTART, RLENGTH); if (/\(Booted\)/ && !booted) booted = last }
+    END { if (booted) print booted; else if (last) print last }'
 }
 sim_name() { xcrun simctl list devices 2>/dev/null | grep -F "$1" | head -1 | sed -E 's/^ *//; s/ \(.*//' }
 sim_booted() { xcrun simctl list devices booted 2>/dev/null | grep -qF "$1" }
