@@ -19,6 +19,9 @@ if (!process.env.HALFWILD_HOME) {
   copyFileSync(join(serverDir, "persona.example.md"), join(process.env.HALFWILD_HOME, "persona.md"));
 }
 
+// The tests pick their own models, so one set in the shell stays out of them.
+delete process.env.HALFWILD_MODEL;
+
 /** Holds a port on this computer, any free one with 0. Undefined when it's taken. */
 function hold(port: number): Promise<{ port: number; free: () => Promise<void> } | undefined> {
   return new Promise((resolve) => {
