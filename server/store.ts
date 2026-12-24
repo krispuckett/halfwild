@@ -15,6 +15,8 @@ export type Quote = { id: string; role: "person" | "agent"; excerpt: string; pas
 /** What a person's message carries besides its words. */
 export type PersonExtra = {
   images?: string[];
+  /** The words the phone read off each photo, in the same order, "" where it read none. */
+  imageText?: string[];
   files?: { name: string; ref: string }[];
   audio?: string;
   audioSeconds?: number;
@@ -133,7 +135,7 @@ export class Store {
         named integer not null default ${NAMED.settled});
       create table if not exists messages (id text primary key, thread_id text, role text, at text,
         text text, markdown text, cards text, client_id text, duration_ms integer,
-        images text, files text, audio text, audio_seconds real, quote text,
+        images text, image_text text, files text, audio text, audio_seconds real, quote text,
         branched_from text, practice integer not null default 0);
       create table if not exists devices (token text primary key, added_at text, phone_id text not null default 'old');
       create table if not exists unseen (message_id text primary key, thread_id text, at text);
@@ -151,9 +153,9 @@ export class Store {
       this.db.exec(`alter table threads add column named integer not null default ${NAMED.settled};
         update threads set named = ${NAMED.not} where kind = 'work' and title = '${UNNAMED}';`);
     }
-    // A data.db from before photos, files, memos, quotes and branches gains their columns.
+    // A data.db from before photos, the words read off them, files, memos, quotes and branches gains their columns.
     const columns = new Set((this.db.prepare(`pragma table_info(messages)`).all() as Row[]).map((c) => c.name));
-    for (const [name, type] of [["images", "text"], ["files", "text"], ["audio", "text"], ["audio_seconds", "real"], ["quote", "text"], ["branched_from", "text"]]) {
+    for (const [name, type] of [["images", "text"], ["image_text", "text"], ["files", "text"], ["audio", "text"], ["audio_seconds", "real"], ["quote", "text"], ["branched_from", "text"]]) {
       if (!columns.has(name)) this.db.exec(`alter table messages add column ${name} ${type}`);
     }
     // A data.db from before practice was told apart: a practice reply is known by the words each
@@ -312,15 +314,16 @@ export class Store {
   }
 
   /**
-   * The person's message. `extra` holds what came with it: photo refs, files as {name, ref}, a
+   * The person's message. `extra` holds what came with it: photo refs, the words read off them, files as {name, ref}, a
    * voice memo's audio ref and length, and the message it answers. `preview` is the thread list's line when the text is empty.
    */
   addPerson(threadId: string, text: string, clientId: string, extra: PersonExtra = {}): string {
     const id = "m_" + randomUUID();
-    this.db.prepare(`insert into messages (id, thread_id, role, at, text, client_id, images, files, audio, audio_seconds, quote)
-      values (?, ?, 'person', ?, ?, ?, ?, ?, ?, ?, ?)`)
+    this.db.prepare(`insert into messages (id, thread_id, role, at, text, client_id, images, image_text, files, audio, audio_seconds, quote)
+      values (?, ?, 'person', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, threadId, new Date().toISOString(), text, clientId,
         extra.images?.length ? JSON.stringify(extra.images) : null,
+        extra.imageText?.some(Boolean) ? JSON.stringify(extra.imageText) : null,
         extra.files?.length ? JSON.stringify(extra.files) : null,
         extra.audio ?? null, extra.audioSeconds ?? null, extra.quote ? JSON.stringify(extra.quote) : null);
     this.index(id, threadId, text);
@@ -348,8 +351,8 @@ export class Store {
     this.nameFromWords(id, name);
     const copy = "m_" + randomUUID();
     // No clientId: a send makes one message and one reply, and this is neither.
-    this.db.prepare(`insert into messages (id, thread_id, role, at, text, markdown, cards, duration_ms, images, files, audio, audio_seconds, quote, branched_from, practice)
-      select ?, ?, role, at, text, markdown, cards, duration_ms, images, files, audio, audio_seconds, quote, id, ? from messages where id = ?`)
+    this.db.prepare(`insert into messages (id, thread_id, role, at, text, markdown, cards, duration_ms, images, image_text, files, audio, audio_seconds, quote, branched_from, practice)
+      select ?, ?, role, at, text, markdown, cards, duration_ms, images, image_text, files, audio, audio_seconds, quote, id, ? from messages where id = ?`)
       .run(copy, id, practice ? 1 : 0, from.id);
     this.index(copy, id, from.text ?? from.markdown ?? "");
     this.touch(id, preview);

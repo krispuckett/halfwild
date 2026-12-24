@@ -3,9 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { sleep, temp } from "./helpers.ts";
+import { fixture, sleep, temp } from "./helpers.ts";
 import { Store, messageJSON } from "../store.ts";
 import { Turns, type TurnExtras } from "../turn.ts";
+import { saveMedia } from "../media.ts";
 import { Todos } from "../todos.ts";
 import { cards } from "../cards.ts";
 import { fake } from "../agents/fake.ts";
@@ -111,6 +112,24 @@ test("later history says in plain words what a card held, and a reply that was o
     "Forest", "[a to-do card: Buy rope]",
   ]);
   assert.match(sent[0].instructions, /note in square brackets/, "and it's told never to write one itself");
+});
+
+test("later history keeps the words read off a photo, marked as read and not typed, in the thread and in a branch of it", async () => {
+  const store = new Store(join(temp("halfwild media"), "data.db"), "Halfwild");
+  const sent: Turn[] = [];
+  const agent: Agent = { ...fake({ id: "fake" }), id: "claude", async *run(turn) { sent.push(turn); yield { type: "text", text: "ok" }; } };
+  const turns = new Turns(store, { name: "Halfwild", port: 0, agent: { id: "claude" } }, () => {}, { agent });
+  const listener = { emit: () => {}, connected: () => true };
+  const say = (thread: string, clientId: string, text: string, photos = {}) => turns.send(thread, { text, clientId }, listener, saveMedia({ clientId, ...photos }));
+  await say("messages", "words-0001", "the menu", { images: [fixture("sky.png")], imageText: ['Soup "of the day"] 4\nPie 6'] });
+  await say("messages", "words-0002", "and these", { images: [fixture("sky.png"), fixture("sky.png")], imageText: ["", "é".repeat(3000)] });
+  await say("messages", "words-0003", "how much is the pie?");
+  assert.equal(sent[2].history[0].text, `[a photo; words the phone read off it, not typed by the person: "Soup \\"of the day\\"] 4\\nPie 6"] the menu`);
+  assert.equal(sent[2].history[2].text, `[2 photos; words the phone read off them, not typed by the person: photo 2 "${"é".repeat(1000)}"] and these`);
+  const made = turns.branch(store.byClient("words-0001", "person")!);
+  await say(made.id, "words-0004", "how much is the soup?");
+  assert.equal(sent[3].history[0].text, sent[2].history[0].text);
+  assert.doesNotMatch(JSON.stringify(messageJSON(store.byClient("words-0001", "person")!)), /Soup/, "the phone isn't sent them back");
 });
 
 test("a quote is kept only of a message in the same thread, and held to a thousand characters", async () => {

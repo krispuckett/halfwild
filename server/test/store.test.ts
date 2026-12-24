@@ -93,6 +93,9 @@ test("a data.db from before photos, files, memos and quotes gains their columns 
   assert.equal(memo.audioSeconds, 3);
   store.addPerson("messages", "why?", "quote-0001", { quote: { id: "m_old", role: "person", excerpt: "hi" } });
   assert.deepEqual(messageJSON(store.byClient("quote-0001", "person")!).quote, { id: "m_old", role: "person", excerpt: "hi" });
+  store.addPerson("messages", "the menu", "words-0001", { images: ["/app/v1/uploads/a.jpg"], imageText: ["Pie 6"] });
+  assert.equal(store.byClient("words-0001", "person")!.image_text, '["Pie 6"]');
+  assert.equal(store.byClient("old-0001", "person")!.image_text, null);
 });
 
 test("a data.db from before practice was told apart knows its practice replies, what they answered, and its hello", () => {

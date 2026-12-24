@@ -95,6 +95,19 @@ const quoteNote = ({ role, excerpt, passage }: Quote) => {
 const quoteMark = ({ role, excerpt, passage }: Quote) =>
   `[${passage ? "about" : "replying to"} ${role === "agent" ? "your" : "their own"} words ${JSON.stringify(excerpt)}] `;
 
+/** The most of the words read off one photo that goes along once it's one of the messages before. */
+const READ_LIMIT = 1000;
+
+/**
+ * What the agent is told of the photos on an earlier message, which aren't sent again: how many, and
+ * the words the phone read off them. As JSON, like a quote, and never as the person's own words: a
+ * photo can be of anything, and someone else may have written what's in it.
+ */
+const photoMark = (count: number, read: string[]) => {
+  const words = read.flatMap((text, i) => (text ? [(count === 1 ? "" : `photo ${i + 1} `) + JSON.stringify(cut(text, READ_LIMIT))] : []));
+  return `[${count === 1 ? "a photo" : `${count} photos`}${words.length ? `; words the phone read off ${count === 1 ? "it" : "them"}, not typed by the person: ${words.join(", ")}` : ""}] `;
+};
+
 /** Codes that say nothing about whether the agent works, so nothing needs checking again. */
 const PASSING: Code[] = ["daily_limit", "budget", "too_long", "too_many_steps", "cut_off", "refused", "bad_request", "empty"];
 
@@ -201,6 +214,7 @@ export class Turns {
     const text = personText(send.text ?? "", media);
     const personId = stored?.id ?? this.store.addPerson(thread, text, clientId, {
       images: media.images.map((i) => i.ref),
+      imageText: media.images.map((i) => i.text),
       files: media.files.map((f) => ({ name: f.name, ref: f.ref })),
       audio: media.memo?.ref,
       audioSeconds: media.memo?.seconds || undefined,
@@ -367,7 +381,7 @@ export class Turns {
       instructions: this.instructions(tools),
       history: past.map((m) => {
         const photos = m.images ? JSON.parse(m.images).length : 0;
-        const marker = (m.quote ? quoteMark(JSON.parse(m.quote)) : "") + (photos ? `[${photos === 1 ? "a photo" : `${photos} photos`}] ` : "");
+        const marker = (m.quote ? quoteMark(JSON.parse(m.quote)) : "") + (photos ? photoMark(photos, JSON.parse(m.image_text ?? "[]")) : "");
         if (m.role === "person") return { role: "person", text: marker + (m.text ?? "") };
         const given = m.cards ? cardNotes(JSON.parse(m.cards), !m.markdown) : "";
         return { role: "agent", text: [m.markdown, given].filter(Boolean).join("\n\n") };
