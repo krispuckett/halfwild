@@ -36,17 +36,24 @@ struct ShareTests {
         #expect(model.url == nil && model.lostWords == nil && model.canSend)
     }
 
-    /// A text file, the same: its words go.
-    @Test func aTextFileIsItsWords() async throws {
+    /// A text file, the same: its words go, whatever kind of text it is and however it's encoded.
+    @Test(arguments: ["beans.txt", "beans.md", "beans.csv", "beans.json", "beans.rtf", "utf16.txt", "latin1.txt"])
+    func aTextFileIsItsWords(_ name: String) async throws {
         let folder = scratchFolder()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let file = folder.appending(path: "beans.txt")
-        try Data("Water the beans".utf8).write(to: file)
+        let file = folder.appending(path: name), words = "Water the jalape\u{F1}os"
+        let written: Data? = switch name {
+        case "beans.rtf": Data(#"{\rtf1\ansi Water the jalape\'f1os}"#.utf8)
+        case "utf16.txt": words.data(using: .utf16)
+        case "latin1.txt": words.data(using: .isoLatin1)
+        default: Data(words.utf8)
+        }
+        try #require(written).write(to: file)
         let provider = try #require(NSItemProvider(contentsOf: file))
         provider.registerObject(file as NSURL, visibility: .all)
         let model = await loaded([provider])
-        #expect(model.text == "Water the beans")
+        #expect(model.text == words)
         #expect(model.url == nil && model.lostWords == nil && model.canSend)
     }
 

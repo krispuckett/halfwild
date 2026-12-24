@@ -96,8 +96,15 @@ final class ShareModel {
                         if self.text == nil { self.text = text }
                     }
                 }
-                // Plain text, or the words of rich text from an app that shares only that.
-                if !provider.canLoadObject(ofClass: String.self), provider.canLoadObject(ofClass: NSAttributedString.self) {
+                // A file's words are read from the file: asked for as a string, one that isn't plain text (notes in
+                // Markdown, a CSV) answers with where it is on the phone. Then plain text, or the words of rich text
+                // from an app that shares only that.
+                if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                    let rich = provider.hasItemConformingToTypeIdentifier(UTType.rtf.identifier)
+                    _ = provider.loadDataRepresentation(forTypeIdentifier: UTType.text.identifier) { @Sendable data, _ in
+                        took(data.flatMap { Self.words(in: $0, rich: rich) })
+                    }
+                } else if !provider.canLoadObject(ofClass: String.self), provider.canLoadObject(ofClass: NSAttributedString.self) {
                     _ = provider.loadObject(ofClass: NSAttributedString.self) { @Sendable reading, _ in
                         took((reading as? NSAttributedString)?.string)
                     }
@@ -110,6 +117,18 @@ final class ShareModel {
             loading += 1
             loadNextPhoto()
         }
+    }
+
+    /// A text file's words, whichever way it's encoded; a rich text file's without its styles.
+    nonisolated private static func words(in data: Data, rich: Bool) -> String? {
+        if rich {
+            return try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtf],
+                                           documentAttributes: nil).string
+        }
+        if let text = String(data: data, encoding: .utf8) { return text }
+        var text: NSString?
+        _ = NSString.stringEncoding(for: data, convertedString: &text, usedLossyConversion: nil)
+        return text as String?
     }
 
     /// The photos still to load, in the order you picked them: loading and decoding every one at
