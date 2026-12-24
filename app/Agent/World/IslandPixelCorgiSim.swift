@@ -28,7 +28,7 @@ import simd
 ///   10, 11 the middle of his skull
 ///   16...  the grid, row by row from the top: depth (1 behind him, 2 in front, 3 behind and touching) times 64, and a color
 ///          (1 to 7 seeds and clocks, 9 to 14 grass, 17 to 21 bark, dimmest first)
-final class IslandPixelCorgiSim: IslandSimulation {
+final class IslandPixelCorgiSim: TalkSimulation {
     static let rate: Double = 120
     static let art: Float = 4 / 3
 
@@ -207,14 +207,41 @@ final class IslandPixelCorgiSim: IslandSimulation {
     private var nose: Float = -1, fall: Float = 94
     private var count = 0
 
-    init(size: SIMD2<Float>) {
-        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), 300)
-        // The field is at most 16384 floats, so a bigger frame than the island's gives up rows.
-        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (16384 - Self.gridAt) / columns)
+    // The message bar (TalkSimulation): your voice is the seeds of the clocks he has run through.
+    var talk: TalkCues?
+    /// The bar's foot would cut off his paws and the grass.
+    static let lift = 4
+    /// Across the bar, more of it behind than ahead: the voice needs the room.
+    private static let talkingAt: Float = 0.66
+    /// Since it was told to leave.
+    private var going: Float = 0
+    private var voice = TalkTrail()
+    /// How far the voice reaches over and under its middle at its loudest, art pixels, and the middle's row from the foot.
+    private static let voiceReach: Float = 14, voiceMiddle = 19
+    /// How far everything stands from where it is in the island's 153 columns.
+    private let aside: Int
+    /// Whether this is the message bar's scene, talking or still.
+    private let spoken: Bool
+
+    convenience init(size: SIMD2<Float>) { self.init(size: size, columns: 300, floats: 16384) }
+
+    /// In the message bar, running in.
+    convenience init(talkingIn size: SIMD2<Float>) {
+        self.init(size: size, columns: 640, floats: 65536, talking: TalkCues(), at: Self.homeX)
+    }
+
+    /// `at` is what stands at its place in the message bar: where he runs, or where he lies.
+    private init(size: SIMD2<Float>, columns most: Int, floats: Int, talking: TalkCues? = nil, at place: Int? = nil) {
+        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), most)
+        // The island's field is at most 16384 floats, so a bigger frame than its own gives up rows.
+        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (floats - Self.gridAt) / columns)
+        spoken = place != nil
+        aside = place.map { [columns] in Int((Float(columns) * Self.talkingAt).rounded()) - $0 } ?? (columns - 153) / 2
+        talk = talking
         storage = [Float](repeating: 0, count: Self.gridAt + columns * rows)
         storage[0] = 1; storage[6] = Float(columns); storage[7] = Float(rows); storage[8] = Self.art
         queue.reserveCapacity(128); seeds.reserveCapacity(Self.most); tufts.reserveCapacity(120)
-        shownX = middle(Self.startX)
+        shownX = talking == nil ? middle(Self.startX) : Self.outside
         // He is in the air as the island opens, about to land.
         run(from: 6, to: 15)
         enter()
@@ -223,13 +250,39 @@ final class IslandPixelCorgiSim: IslandSimulation {
     }
 
     /// `x` of the island's 153 columns, in a frame of another width.
-    private func middle(_ x: Int) -> Int { x + (columns - 153) / 2 }
+    private func middle(_ x: Int) -> Int { x + aside }
+
+    /// Out of sight past the message bar's left edge.
+    private static let outside = -30
+    /// On his way in or out of the message bar: his legs go twice as quick, and the view goes on as ever.
+    private var crossing: Bool { talk.map { time < 0.95 || $0.leaving } ?? false }
+
+    /// In the message bar: in from the left as the bar opens, and off to the right when the talking is over.
+    private func crossBar(_ dt: Float, leaving: Bool) {
+        var to = shownX
+        if leaving {
+            going += dt
+            surge += (90 + 1500 * going) * dt
+            to += Int(surge); surge -= Float(Int(surge))
+        } else if time < 0.95 {
+            let u = min(time / 0.95, 1), home = Float(middle(Self.homeX))
+            to = Int((Float(Self.outside) + (home - Float(Self.outside)) * (1 - pow(1 - u, 3))).rounded())
+        }
+        // He goes over the ground, and the view stays with the meadow.
+        ground += to - shownX; shownFrom += to - shownX; planned += to - shownX
+        shownX = to
+    }
+    private var surge: Float = 0
 
     func step(dt: Float, life: IslandLife) {
         time += dt
         let open = min(life.open, 1000), before = ground
         warm = 1 - exp(-open / 5)
         beat = 4 + 0.6 * exp(-open / 3)
+        if talk != nil {
+            // Always the same, so a word is as long whenever you say it.
+            warm = 0; beat = 5.6
+        }
         if life.steps > steps {
             waiting = min(waiting + Int(life.steps - steps), 2)
             steps = life.steps
@@ -241,8 +294,14 @@ final class IslandPixelCorgiSim: IslandSimulation {
             resting += 1
             rest()
         } else {
-            left -= 1
-            if left <= 0 { next() } else { flow() }
+            for _ in 0..<(crossing ? 2 : 1) {
+                left -= 1
+                if left <= 0 { next() } else { flow() }
+            }
+        }
+        if let talk {
+            crossBar(dt, leaving: talk.leaving)
+            voice.lay(talk.voice, row: Float(rows - Self.voiceMiddle), to: ground - 16)
         }
         speed += (Float(ground - before) / dt - speed) * (1 - exp(-dt * 8))
         still = min(max(still + (stopping ? dt * 9 : -dt * 7), 0), 1)
@@ -272,6 +331,8 @@ final class IslandPixelCorgiSim: IslandSimulation {
         ground += g; gone += g
         if answered {
             shownX = seatFrom + (seatGround == 0 ? ground - seatStart : (middle(Self.seatX) - seatFrom) * (ground - seatStart) / seatGround)
+        } else if crossing {
+            shownX += g / 2; shownFrom += g / 2
         } else if c.ground != 0 {
             shownX = shownFrom + shift * gone / c.ground
         }
@@ -293,7 +354,7 @@ final class IslandPixelCorgiSim: IslandSimulation {
         left = c.hold; gone = 0
         // He comes in over still ground; then the view goes with him.
         let far = Float(middle(Self.homeX) - shownX) + 3 * sin(time * 0.45)
-        shownFrom = shownX; shift = min(Int(max(far * 0.16, -1).rounded()), c.ground)
+        shownFrom = shownX; shift = crossing ? 0 : min(Int(max(far * 0.16, -1).rounded()), c.ground)
         if !c.even { travel(c.ground) }
         switch c.event {
         case .slip: slip()
@@ -339,7 +400,7 @@ final class IslandPixelCorgiSim: IslandSimulation {
     private func plan() {
         queue.removeAll(keepingCapacity: true); at = 0; planned = ground
         // With no step for a while he finds something himself.
-        if waiting == 0 && time - lastAct > 4.5 && time > 4.5 { waiting = 1 }
+        if talk == nil && waiting == 0 && time - lastAct > 4.5 && time > 4.5 { waiting = 1 }
         guard waiting > 0 else { run(from: 0, to: 15); return }
         waiting -= 1
         let act = Self.deck[dealt % Self.deck.count]
@@ -515,7 +576,8 @@ final class IslandPixelCorgiSim: IslandSimulation {
     private struct Plant { var x: Int, high: Int, near: Bool, r: Int }
     /// Clock `k` of the meadow. The near ones stand in his way; the others stand back and he runs by.
     private func plant(_ k: Int) -> Plant {
-        let h = Self.chance(k, 3), near = (k % 5 + 5) % 5 == 0 || (k % 5 + 5) % 5 == 2
+        // In the message bar they all stand back: what he leaves behind him there is your voice.
+        let h = Self.chance(k, 3), near = !spoken && (k % 5 + 5) % 5 == 0 || (k % 5 + 5) % 5 == 2
         return Plant(x: k * Self.gap + h % 15, high: near ? 7 + h / 16 % 8 : 12 + h / 16 % 11, near: near, r: near || h / 256 % 3 == 0 ? 3 : 2)
     }
     /// The slot for clock `k`, made as it first comes in from the right. None where a log or a tall one is.
@@ -527,6 +589,8 @@ final class IslandPixelCorgiSim: IslandSimulation {
             if let log, abs(log - x) < 22 { open = false }
             if let tall, abs(tall.x - x) < 12 { open = false }
             if let bare, bare.contains(x) { open = false }
+            // Your voice has the air to itself in the message bar: a clock here and there is enough.
+            if spoken && k % 4 != 0 { open = false }
             plants[i] = (k, open ? -1 : -2)
         }
         return i
@@ -734,6 +798,7 @@ final class IslandPixelCorgiSim: IslandSimulation {
             // Far off, going by more slowly.
             let far = view * 2 / 5, base = rows - 1
             for k in (far - 8) / 31 - 1...(far + cols + 8) / 31 + 1 {
+                if spoken && k & 1 == 0 { continue }
                 let f = farOff(k), x = f.x - far, high = f.high
                 // Nothing far off stands behind the one on his nose.
                 let quiet = nose > 0.1 && abs(Float(x) - perch.x) < 10
@@ -772,6 +837,7 @@ final class IslandPixelCorgiSim: IslandSimulation {
             if let l = log {
                 for (j, row) in Self.bark.enumerated() { for (i, v) in row.enumerated() where v > 0 { put(l - view + i - 10, base - 11 + j, 3, 2, Int(v)) } }
             }
+            if spoken { paintVoice(seed) }
             for s in seeds {
                 // Bright as it lets go, and the light goes out of it slowly.
                 let a = s.age / s.life, step = s.held || s.go.x > 0 ? 7 : a < 0.45 ? 7 : max(Int((7.6 - (a - 0.45) / 0.55 * 7).rounded()), 1)
@@ -800,19 +866,61 @@ final class IslandPixelCorgiSim: IslandSimulation {
         }
     }
 
+    /// Your voice as seeds in the air: open parachutes from as high as you were loud down to as low,
+    /// each with room round it, and in a silence small ones, low over the grass. Each place keeps its
+    /// own; they turn a little, lift as they go back, and the light goes out of them.
+    private func paintVoice(_ seed: (Float, Float, Int, Float, Int, Int) -> Void) {
+        let front = Float(max(shownX - 16, 1)), apart = 6, under: Float = 7
+        for k in (view / apart - 2)...((view + columns) / apart + 1) {
+            let h = Self.chance(k, 31), column = k * apart + h % 2, x = Float(column - view)
+            guard let laid = voice.soft(column) else { continue }
+            let away = front - x, old = min(max(away / front, 0), 1), far = laid.said * min(max(away / 9, 0), 1) * Self.voiceReach
+            let middle = laid.row - 5 * old * old, light = 7 - Int(old * old * 4.4)
+            if far < 2.5 {
+                if k & 1 == 0 { seed(x, middle + sin(time * 1.6 + Float(h % 63) * 0.1), k & 2 == 0 ? 1 : 0, 0, 1, max(light - 2, 1)) }
+                continue
+            }
+            // From the top down: the highest is the brightest.
+            var y = -far, i = 0
+            while y <= far - 1 {
+                let own = Float(h / 64 % 63) * 0.1 + Float(i) * 1.7, lean = sin(time * 1.5 + own)
+                // As they get old they thin out, the ones inside first.
+                if i == 0 || old < 0.45 || (h >> (i + 4)) % 8 > Int(old * 8) - 3 {
+                    seed(x, middle + y + (i == 0 ? 0 : lean * 0.8), 2, lean * 0.8, 1, max(light - min(i, 3), 1))
+                }
+                y += under; i += 1
+            }
+        }
+    }
+
     // MARK: The still
+
+    /// With Reduce Motion, in the message bar: he lies there looking back at your voice.
+    static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float] {
+        let sim = IslandPixelCorgiSim(size: size, columns: 640, floats: 65536, at: seatX)
+        sim.lieDown()
+        sim.seeds.removeAll()
+        let view = sim.view
+        sim.voice = .level(voice, row: Float(sim.rows - voiceMiddle), from: view + 12, to: view + Int(sim.perch.x) - 8)
+        sim.dirty = true
+        return sim.field
+    }
 
     /// He lies there with a seed on his nose, and the meadow's seeds are up.
     static func settled(size: SIMD2<Float>) -> [Float] {
         let sim = IslandPixelCorgiSim(size: size)
+        sim.lieDown()
+        return sim.field
+    }
+
+    private func lieDown() {
         var life = IslandLife()
         for i in 1...480 {
             let t = Float(i) / 120
             life.open = t
             life.landed = t >= 2.1 ? t - 2.1 : -1
-            sim.step(dt: 1 / 120, life: life)
+            step(dt: 1 / 120, life: life)
         }
-        return sim.field
     }
 }
 

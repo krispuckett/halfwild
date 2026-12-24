@@ -1,4 +1,5 @@
 #include "WorldKit.h"
+#include "TalkKit.h"
 
 // Pixel corgi: a corgi bounding through a dark meadow of dandelions. IslandPixelCorgiSim.swift says which
 // drawings he is on and where, and paints the meadow and its seeds into a grid; this lays them over each
@@ -486,3 +487,5 @@ static inline float3 cg_flat(int code, float up, WKLook K, float nightness, floa
     c.x = min(c.x, 0.985);
     return half4(half3(saturate(sk_linear_to_srgb(sk_oklab_to_linear(c)))), 1.0h);
 }
+
+TALK_SCENE(islandPixelCorgiTalk, islandPixelCorgi)

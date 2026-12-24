@@ -1,4 +1,5 @@
 #include "WorldKit.h"
+#include "TalkKit.h"
 
 // Pixel lion: a lion running at night by the light of his own mane. IslandPixelLionSim.swift says
 // which drawings he is on and where, and paints what floats and grows round him into a grid; this
@@ -1229,3 +1230,5 @@ static inline float3 ln_hour(constant float3 *noon, constant float3 *dusk, const
     if (c.x < 0.02) return black;
     return half4(half3(saturate(sk_linear_to_srgb(sk_oklab_to_linear(c)))), 1.0h);
 }
+
+TALK_SCENE(islandPixelLionTalk, islandPixelLion)

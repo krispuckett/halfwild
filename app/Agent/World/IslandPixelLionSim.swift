@@ -26,7 +26,7 @@ import simd
 ///   10, 11 the middle of his skull, where the mane and the head go
 ///   12-25  the light's own (PixelLionLight.write)
 ///   26...  the grid, row by row from the top (PixelLionLight.paint)
-final class IslandPixelLionSim: IslandSimulation {
+final class IslandPixelLionSim: TalkSimulation {
     static let rate: Double = 120
 
     /// One art pixel, points: four pixels of a 3x screen, which every phone with an island has.
@@ -308,27 +308,68 @@ final class IslandPixelLionSim: IslandSimulation {
     private var turnedAt: Float = -1
     private var sway = 0, swayLeft = 0
 
-    init(size: SIMD2<Float>) {
-        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), 300)
-        // The field is at most 16384 floats, so a bigger frame than the island's gives up rows.
-        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (16384 - Self.gridAt) / columns)
+    // The message bar (TalkSimulation): your voice is the light of his mane, streaming back.
+    var talk: TalkCues?
+    /// The bar's foot would cut off his paws.
+    static let lift = 4
+    /// Across the bar, more of it behind than ahead: the voice needs the room.
+    private static let talkingAt: Float = 0.66
+    /// Since it was told to leave.
+    private var leftFor: Float = 0
+    /// The row your voice streams along, from the foot.
+    private static let voiceMiddle: Float = 20
+    /// How far everything stands from where it is in the island's 153 columns.
+    private let aside: Float
+
+    convenience init(size: SIMD2<Float>) { self.init(size: size, columns: 300, floats: 16384) }
+
+    /// In the message bar, running in.
+    convenience init(talkingIn size: SIMD2<Float>) {
+        self.init(size: size, columns: 640, floats: 65536, talking: TalkCues(), at: Self.homeX)
+    }
+
+    /// `at` is what stands at its place in the message bar: where he runs, or where he sits.
+    private init(size: SIMD2<Float>, columns most: Int, floats: Int, talking: TalkCues? = nil, at here: Float? = nil) {
+        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), most)
+        // The island's field is at most 16384 floats, so a bigger frame than its own gives up rows.
+        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (floats - Self.gridAt) / columns)
+        aside = here.map { [columns] in (Float(columns) * Self.talkingAt).rounded() - $0 } ?? (Float(columns) - 153) / 2
+        talk = talking
         light = PixelLionLight(columns: columns, rows: rows)
         storage = [Float](repeating: 0, count: Self.gridAt + columns * rows)
         storage[0] = 1; storage[6] = Float(columns); storage[7] = Float(rows); storage[8] = Self.art
         ending.reserveCapacity(96)
-        place = middle(Self.startX); shownX = Int(place.rounded())
+        if talking != nil { beat = 5; light.voice = TalkTrail() }
+        place = talking == nil ? middle(Self.startX) : Self.outside; shownX = Int(place.rounded())
         settleFlight(1, warm: 0)
         settleFlight(0, warm: 0)
         show()
     }
 
     /// `x` of the island's 153 columns, in a frame of another width.
-    private func middle(_ x: Float) -> Float { x + (Float(columns) - 153) / 2 }
+    private func middle(_ x: Float) -> Float { x + aside }
+
+    /// Out of sight past the message bar's left edge.
+    private static let outside: Float = -36
+    /// On his way in or out of the message bar: his legs go twice as quick, and the view goes on as ever.
+    private var crossing: Bool { talk.map { clock < 0.95 || $0.leaving } ?? false }
+
+    /// In the message bar: in from the left as the bar opens, and off to the right when the talking is over.
+    private func crossBar(_ dt: Float, leaving: Bool) {
+        if leaving {
+            leftFor += dt
+            place += (90 + 1500 * leftFor) * dt
+        } else if clock < 0.95 {
+            place = Self.outside + (middle(Self.homeX) - Self.outside) * (1 - pow(1 - clock / 0.95, 3))
+        } else { return }
+        shownX = Int(place.rounded())
+    }
 
     func step(dt: Float, life: IslandLife) {
         clock += dt
         let open = min(life.open, 1000)
-        warm = 1 - exp(-open / 5)
+        // In the message bar always the same, so a word is as long whenever you say it.
+        warm = talk == nil ? 1 - exp(-open / 5) : 0
         let before = scroll, stood = shownX
 
         if life.steps > steps {
@@ -343,13 +384,16 @@ final class IslandPixelLionSim: IslandSimulation {
             sit()
         } else {
             choose()
-            left -= 1
-            if left <= 0 { next() }
-            // With no paw down the ground goes by evenly.
-            if span > 0 && airborne {
-                let to = ground * (span - max(left, 0)) / span
-                scroll += Double(to - gone); gone = to
+            for _ in 0..<(crossing ? 2 : 1) {
+                left -= 1
+                if left <= 0 { next() }
+                // With no paw down the ground goes by evenly.
+                if span > 0 && airborne {
+                    let to = ground * (span - max(left, 0)) / span
+                    pass(to - gone); gone = to
+                }
             }
+            if let talk { crossBar(dt, leaving: talk.leaving) }
             rise()
             face()
         }
@@ -366,6 +410,7 @@ final class IslandPixelLionSim: IslandSimulation {
             let k = (mane * 16 + i) * 2
             light.tip(i, Float(hx + Int(Self.locks[k])), Float(hy + Int(Self.locks[k + 1])))
         }
+        if let talk { light.hear(talk.voice, row: Float(rows) - Self.voiceMiddle, at: Float(hx) - 20, scroll: scroll) }
         light.step(dt: dt, scroll: scroll, speed: max(speed, 0), thinking: min(warm, 1))
         show()
         storage[9] = open < 0.03 ? 0 : open < 0.07 ? 0.5 : open < 0.11 ? 0.8 : 1
@@ -409,7 +454,7 @@ final class IslandPixelLionSim: IslandSimulation {
     /// On to the next drawing. The ground goes back under a planted paw in one move, with it.
     private func next() {
         // What was left of the last flight's ground.
-        if airborne { scroll += Double(ground - gone) }
+        if airborne { pass(ground - gone) }
         if bounding {
             drawing += 1
             if drawing > 21 { bounding = false; drawing = 12; act = nil; lastAct = clock; light.scuff(x: Float(shownX + 21), bits: 3, speed: speed); light.flare(0.35) }
@@ -449,17 +494,24 @@ final class IslandPixelLionSim: IslandSimulation {
             mane = act == .flare && actFrame > 0 ? Mane.flare + actFrame - 1 : Mane.run + drawing
         }
         left = span; gone = 0
+        if crossing {
+            if !airborne { pass(ground) }
+            return
+        }
         // He comes in over still ground; then the view goes with him.
         var ahead = 3 * sin(clock * 0.45) + (bounding && drawing > 8 && drawing < 19 ? 5 : 0)
-        ahead += 6 * smooth(0.7, 1.1, clock) * (1 - smooth(1.2, 2.4, clock))
+        if talk == nil { ahead += 6 * smooth(0.7, 1.1, clock) * (1 - smooth(1.2, 2.4, clock)) }
         let want = middle(Self.homeX) + ahead
         let far = want - place
         place += min(max(far * 0.16, -1.2), 4)
         let x = Int(place.rounded()), dx = x - shownX
         shownX = x
         scroll -= Double(dx)
-        if !airborne { scroll += Double(ground) }
+        if !airborne { pass(ground) }
     }
+
+    /// The ground goes by under the view.
+    private func pass(_ g: Int) { scroll += crossing ? Double(g) / 2 : Double(g) }
 
     private func begin(_ a: Act) { act = a; wanted = nil }
 
@@ -492,7 +544,8 @@ final class IslandPixelLionSim: IslandSimulation {
             trunkSet = false
         } else if clock - lastAct > 5.2, clock > 5 {
             ownCount += 1
-            wanted = [.look, .flare, .bound][ownCount % 3]
+            // In the message bar he only looks round: his stride is the voice's.
+            wanted = talk == nil ? [.look, .flare, .bound][ownCount % 3] : .look
             trunkSet = false
         }
     }
@@ -664,12 +717,25 @@ final class IslandPixelLionSim: IslandSimulation {
     /// Reduce Motion: sat, looking out, his lights hung round him.
     static func settled(size: SIMD2<Float>) -> [Float] {
         let s = IslandPixelLionSim(size: size)
-        let dt = Float(1 / rate)
-        for i in 1...Int(rate * 5) {
-            let t = Float(i) * dt
-            s.step(dt: dt, life: IslandLife(open: t, landed: t >= 2 ? t - 2 : -1))
-        }
+        s.sitDown()
         return s.field
+    }
+
+    /// With Reduce Motion, in the message bar: sat, your voice behind him.
+    static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float] {
+        let s = IslandPixelLionSim(size: size, columns: 640, floats: 65536, at: Float(seatX))
+        s.sitDown()
+        s.light.say(voice, row: Float(s.rows) - voiceMiddle, to: Float(s.shownX) - 26)
+        s.dirty = true
+        return s.field
+    }
+
+    private func sitDown() {
+        let dt = Float(1 / Self.rate)
+        for i in 1...Int(Self.rate * 5) {
+            let t = Float(i) * dt
+            step(dt: dt, life: IslandLife(open: t, landed: t >= 2 ? t - 2 : -1))
+        }
     }
 }
 
@@ -870,7 +936,8 @@ final class PixelLionLight {
             }
             return
         }
-        guard burn > 0.3 else { return }
+        // In the message bar what his mane lets go is your voice.
+        guard burn > 0.3, voice == nil else { return }
         let more = (0.80 + 1.10 * thinking) * min(pace / 90, 1.3)
         for i in 0..<Self.mostTips {
             // The long locks let go the most; the short ones by the chest hardly any. Each lets its
@@ -1046,7 +1113,63 @@ final class PixelLionLight {
         g.update(repeating: 0, count: columns * rows)
         paintStubble(g)
         for i in 0..<Self.tufts where tuft[i].x > -90 && tuft[i].show > 0.05 { paintTuft(g, i) }
+        if let voice { paintVoice(g, voice) }
         for i in 0..<count { paintMote(g, i) }
+    }
+
+    // MARK: The voice
+
+    /// The voice in the message bar, laid along the ground; nil in the island.
+    var voice: TalkTrail?
+    private var voiceFront: Float = 1
+    /// How far it reaches over and under its middle at its loudest, art pixels.
+    private static let voiceReach: Float = 14
+    private static let locksOfVoice = 7
+
+    /// What's being said, as column `x` of the frame is left behind.
+    func hear(_ said: Float, row: Float, at x: Float, scroll: Double) {
+        voiceFront = max(x, 1)
+        voice?.lay(said, row: row, to: Int(x) + Int(scroll.rounded(.down)))
+    }
+    /// The same all along, for a still picture, with the lights that hung there put out.
+    func say(_ said: Float, row: Float, to x: Float) {
+        let world = Int(scrolled.rounded(.down))
+        voiceFront = max(x, 1); count = 0
+        voice = .level(said, row: row, from: world + 12, to: world + Int(x))
+    }
+
+    /// Your voice as his mane streaming back: long locks of light that spread as wide as you were
+    /// loud and close to one thread in a silence. A word keeps its shape as it goes back. It cools
+    /// from gold down, and comes apart into single pixels that lift.
+    private func paintVoice(_ g: UnsafeMutablePointer<Float>, _ voice: TalkTrail) {
+        let world = Int(scrolled.rounded(.down)), last = Self.locksOfVoice - 1
+        func luck(_ a: Int, _ b: Int) -> Float {
+            var h = UInt32(truncatingIfNeeded: a &* 73_856_093 ^ b &* 19_349_663)
+            h = (h ^ (h >> 13)) &* 1_274_126_177
+            return Float((h ^ (h >> 16)) & 1023) / 1023
+        }
+        // The middle ones first, the outermost over them.
+        for s in [3, 2, 4, 1, 5, 6, 0] {
+            let side = Float(s) / Float(last) * 2 - 1, long = 25 + s * 7 % 11
+            for x in 1..<columns - 1 {
+                guard let laid = voice.soft(x + world) else { continue }
+                let c = x + world, away = voiceFront - Float(x), old = min(max(away / voiceFront, 0), 1)
+                let wide = laid.said * min(max(away / 9, 0), 1) * Self.voiceReach
+                // Closer than this they'd be one lump: only the middle one is left, then the two outside it.
+                if s != 3 && wide < (s == 0 || s == last ? 2 : s == 1 || s == 5 ? 9 : 6) { continue }
+                let along = c + s * 13, lock = along >= 0 ? along / long : (along - long + 1) / long, u = Float(along - lock * long) / Float(long)
+                // Each lock swells from its root and draws out to a tip.
+                let full = sin(.pi * min(u * 1.12, 1)).squareRoot() * min(1 + wide / 7, 2.7)
+                guard u < 0.9 else { continue }
+                let wave = sin(Float(c) * 0.19 + Float(s) * 1.9) * min(0.5 + wide * 0.09, 1.7)
+                let y = laid.row + side * wide + wave - 5 * old * old, thick = max(Int(full.rounded()), 1)
+                for k in 0..<thick {
+                    if old > 0.34 && luck(c, s * 5 + k) > (1 - old) * 1.45 { continue }
+                    let heat = 1 + old * 5.2 + Float(k) * 1.1 + (s == 0 ? -0.6 : abs(side) * 0.3) + luck(lock, s) * 0.9
+                    put(g, x, Int(y.rounded()) + k, Float(64 + 1 + min(max(Int(heat), 0), 7)))
+                }
+            }
+        }
     }
 
     /// Short dry stubs along the ground, a few in every stride: what the paws can be seen to stand on.
