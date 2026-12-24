@@ -35,8 +35,7 @@ struct TodoDetail: View {
                     .tracking(Theme.Header.titleTracking)
                     .lineLimit(1...4)
                     .focused($focus, equals: .title)
-                    .submitLabel(.done)
-                    .onSubmit { focus = nil }
+                    .modifier(ReturnIsDone(words: $title, editing: focus == .title) { focus = nil })
                     .padding(.vertical, 8)
                     .pageRow()
                 Section { whenRows(reminder) } header: { header("When") }
@@ -47,8 +46,7 @@ struct TodoDetail: View {
                         .font(.body)
                         .lineLimit(1...3)
                         .focused($focus, equals: .step)
-                        .submitLabel(.done)
-                        .onSubmit { focus = nil }
+                        .modifier(ReturnIsDone(words: $step, editing: focus == .step) { focus = nil })
                         .padding(.vertical, 10)
                         .pageRow()
                 } header: { header("Next step") }

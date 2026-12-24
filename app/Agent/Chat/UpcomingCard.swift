@@ -102,7 +102,8 @@ struct UpcomingCardContent: View {
     func measuringOnly() -> some View {
         var copy = self
         copy.measuring = true
-        return copy
+        return MeasuredCard(card: copy)
+            .equatable()
             .fixedSize(horizontal: false, vertical: true)
             .hidden()
             .allowsHitTesting(false)
@@ -176,6 +177,19 @@ struct UpcomingCardContent: View {
         guard let openFull else { return }
         putDown()
         openFull(model.agentReminders?.contains(where: { $0.id == id }) == true ? .todo(id) : .list)
+    }
+}
+
+/// The unseen copy, equal while what the bar gives it leaves its height alone: its closures are made
+/// anew with every letter typed, and each letter drew every to-do again behind the bar. The to-dos and the
+/// text size it reads for itself, and a new width lays it out again, so those are still measured.
+struct MeasuredCard: View, Equatable {
+    let card: UpcomingCardContent
+
+    var body: some View { card }
+
+    nonisolated static func == (a: MeasuredCard, b: MeasuredCard) -> Bool {
+        MainActor.assumeIsolated { a.card.maxListHeight == b.card.maxListHeight && (a.card.openFull == nil) == (b.card.openFull == nil) }
     }
 }
 

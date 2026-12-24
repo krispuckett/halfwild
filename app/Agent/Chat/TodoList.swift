@@ -580,14 +580,9 @@ struct TodoRow: View {
                 .lineLimit(1...3)
                 .modifier(FieldFirstBaseline())
                 .focused(editing, equals: key)
-                .submitLabel(.done)
-                .onSubmit { editing.wrappedValue = nil }
-                // A field that wraps can take Return as a new line; here it means done.
-                .onChange(of: words) { _, now in
-                    guard let now, now.contains("\n") else { return }
-                    words = now.replacingOccurrences(of: "\n", with: "")
+                .modifier(ReturnIsDone(words: Binding { words ?? "" } set: { words = $0 }, editing: editing.wrappedValue == key) {
                     editing.wrappedValue = nil
-                }
+                })
                 .onKeyPress(.escape) {
                     words = item.title
                     editing.wrappedValue = nil
@@ -762,13 +757,9 @@ struct NewTodoRow: View {
                         .lineLimit(1...3)
                         .modifier(FieldFirstBaseline())
                         .focused(editing, equals: key)
-                        .submitLabel(.done)
-                        .onSubmit { editing.wrappedValue = nil }
-                        .onChange(of: words) { _, now in
-                            guard let now, now.contains("\n") else { return }
-                            words = now.replacingOccurrences(of: "\n", with: "")
+                        .modifier(ReturnIsDone(words: Binding { words ?? "" } set: { words = $0 }, editing: editing.wrappedValue == key) {
                             editing.wrappedValue = nil
-                        }
+                        })
                         .onKeyPress(.escape) {
                             words = ""
                             editing.wrappedValue = nil
@@ -827,6 +818,34 @@ struct FieldFirstBaseline: ViewModifier {
         #else
         content
         #endif
+    }
+}
+
+/// A to-do's field that wraps: it can take Return as a new line, and here Return means done.
+struct ReturnIsDone: ViewModifier {
+    @Binding var words: String
+    /// Being typed in: words put in it by the app are left as they are.
+    let editing: Bool
+    let done: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .submitLabel(.done)
+            .onSubmit(done)
+            .onChange(of: words) { old, now in
+                guard editing, let line = Self.line(now, was: old) else { return }
+                words = line
+                done()
+            }
+    }
+
+    /// The words on one line when a break came into them, else nil. Return alone changes nothing, wherever
+    /// the cursor was. A break in words pasted in becomes a space, so two of them don't run together.
+    nonisolated static func line(_ now: String, was old: String) -> String? {
+        guard now.count(where: \.isNewline) > old.count(where: \.isNewline) else { return nil }
+        if now.filter({ !$0.isNewline }) == old.filter({ !$0.isNewline }) { return old }
+        return now.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 

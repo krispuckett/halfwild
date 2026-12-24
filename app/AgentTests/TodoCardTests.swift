@@ -1,0 +1,124 @@
+import SwiftUI
+import Testing
+import UIKit
+@testable import Agent
+
+/// The to-do card behind the message bar, and the fields a to-do's words are typed in.
+@MainActor
+@Suite(.serialized)
+struct TodoCardTests {
+    @MainActor @Observable fileprivate final class Look {
+        var size = DynamicTypeSize.large
+    }
+
+    fileprivate struct Screen: View {
+        let look: Look
+        var body: some View { ChatScreen().dynamicTypeSize(look.size) }
+    }
+
+    /// The thread's screen with these to-dos, and the height the card would open at.
+    @MainActor private final class Shown {
+        let model: AppModel
+        let look = Look()
+        let window: UIWindow
+        init(_ todos: [AgentReminder], in scene: UIWindowScene, folder: URL, size: DynamicTypeSize = .large, width: CGFloat? = nil) async {
+            let client = StandInClient()
+            await client.set(todos: todos)
+            await client.set(features: ["todos"])
+            model = AppModel(client: client, offlineFolder: folder)
+            model.agentReminders = todos
+            look.size = size
+            window = UIWindow(windowScene: scene)
+            if let width { window.frame.size.width = width }
+            window.rootViewController = UIHostingController(rootView: Screen(look: look).environment(model))
+            window.isHidden = false
+        }
+        func height() async -> CGFloat {
+            try? await Task.sleep(for: .milliseconds(400))
+            return model.todoListHeight
+        }
+        isolated deinit { window.isHidden = true }
+    }
+
+    /// The unseen card isn't measured again for each letter typed, and is whenever its height could change:
+    /// after each change it's as tall as one that has just been made with the same to-dos.
+    @Test func theCardIsMeasuredWhenItsHeightCanChange() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let shown = await Shown((0..<3).map { AgentReminder(id: "r\($0)", title: "Call Sam \($0)") }, in: scene, folder: folder)
+        func fresh() async -> CGFloat {
+            let list = shown.model.agentReminders ?? []
+            return await Shown(list, in: scene, folder: folder.appending(path: UUID().uuidString), size: shown.look.size,
+                               width: shown.window.frame.width).height()
+        }
+        var last = await shown.height()
+        try #require(last > 64)
+        func changed(_ what: String, up: Bool) async {
+            let now = await shown.height(), new = await fresh()
+            #expect(up ? now > last + 5 : now < last - 5, "\(what): \(last) to \(now)")
+            #expect(abs(now - new) < 1, "\(what): \(now), and \(new) made anew")
+            last = now
+        }
+        shown.model.agentReminders?.append(AgentReminder(id: "r9", title: "Water the beans"))
+        await changed("added", up: true)
+        shown.model.agentReminders?[0].title = "Call Sam about the long list of things for Saturday morning"
+        await changed("edited", up: true)
+        shown.model.agentReminders?.removeAll { $0.id == "r1" }
+        await changed("finished", up: false)
+        shown.look.size = .accessibility2
+        await changed("larger text", up: true)
+        shown.look.size = .large
+        await changed("smaller text", up: false)
+        shown.window.frame.size.width = 300
+        await changed("narrower", up: true)
+    }
+
+    /// The unseen card is the same while its room is, whatever closures the bar was made with.
+    @Test func typingLeavesTheUnseenCardAlone() {
+        func card(_ height: CGFloat, page: Bool = true) -> MeasuredCard {
+            MeasuredCard(card: UpcomingCardContent(maxListHeight: height, onTopChange: { _ in }, close: {}, openFull: page ? { _ in } : nil))
+        }
+        #expect(card(480) == card(480))
+        #expect(card(480) != card(400) && card(480) != card(480, page: false))
+    }
+
+    /// Return on the keyboard puts a to-do's field down, its words as they were. It added a line.
+    @Test func returnIsDoneOnATodosPage() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(client: StandInClient(), offlineFolder: folder)
+        model.agentReminders = [AgentReminder(id: "r1", title: "Call the plumber", nextStep: "Find the number")]
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: NavigationStack { TodoDetail(id: "r1") }.environment(model))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(500))
+        for words in ["Call the plumber", "Find the number"] {
+            let field = try #require(Self.fields(in: window).first { $0.text == words })
+            #expect(field.becomeFirstResponder())
+            try await Task.sleep(for: .milliseconds(200))
+            field.selectedRange = NSRange(location: 4, length: 0)
+            field.insertText("\n")
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(field.text == words && !field.isFirstResponder)
+        }
+        #expect(model.agentReminders?.first?.title == "Call the plumber")
+    }
+
+    private static func fields(in view: UIView) -> [UITextView] {
+        (view as? UITextView).map { [$0] } ?? view.subviews.flatMap(fields)
+    }
+
+    @Test func aBreakInTheWords() {
+        #expect(ReturnIsDone.line("Call Sam", was: "Call Sa") == nil)
+        #expect(ReturnIsDone.line("Call Sam\n", was: "Call Sam") == "Call Sam")
+        #expect(ReturnIsDone.line("Call\n Sam", was: "Call Sam") == "Call Sam")
+        #expect(ReturnIsDone.line("\n", was: "") == "")
+        // Pasted, the lines are kept apart.
+        #expect(ReturnIsDone.line("Call Sam\r\nand Ana\n", was: "") == "Call Sam and Ana")
+        // One that was there already isn't a Return.
+        #expect(ReturnIsDone.line("Call\nSam!", was: "Call\nSam") == nil)
+    }
+}
