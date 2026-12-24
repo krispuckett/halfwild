@@ -178,8 +178,11 @@ enum MarkdownParser {
         return nil
     }
 
-    /// Three backticks open a code block.
-    private static func opensFence(_ line: some StringProtocol) -> Bool { line.hasPrefix("```") }
+    /// Three backticks open a code block, unless more come later on the line: ```npm install``` is
+    /// code within a line, and taken as a block it lost its words and ran on to the reply's end.
+    private static func opensFence(_ line: some StringProtocol) -> Bool {
+        line.hasPrefix("```") && !line.drop { $0 == "`" }.contains("`")
+    }
 
     /// How far in a line starts. A tab goes on to the next stop of four.
     private static func indent(of line: String) -> Int {

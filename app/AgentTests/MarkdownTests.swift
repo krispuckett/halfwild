@@ -137,6 +137,16 @@ struct MarkdownTests {
                 == [.list([step(1, "")]), .code("npm install"), .list([step(2, "Open it")])])
     }
 
+    /// The command was missing, and the rest of the reply was one block of code.
+    @Test func codeFencedOnOneLineKeepsItsWords() {
+        #expect(MarkdownParser.parse("Run this:\n```npm install```\n\n- one") == [.paragraph("Run this:\n```npm install```"), .list([bullet("one")])])
+        #expect(MarkdownParser.parse("- Run\n  ```npm install```\n- Open") == [.list([bullet("Run ```npm install```"), bullet("Open")])])
+        #expect(String(InlineMarkdown.attributed("```npm install```").characters) == "npm install")
+        for opening in ["```", "```js", "``` js title=x", "````md"] {
+            #expect(MarkdownParser.parse("\(opening)\nlet a = 1\n```") == [.code("let a = 1")])
+        }
+    }
+
     // MARK: On screen
 
     /// The welcome's words come one at a time, and a step with only code under it has none.
