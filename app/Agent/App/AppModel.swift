@@ -546,8 +546,10 @@ final class AppModel {
         conversation.onTurnFinished = { [weak self, weak conversation] in
             Task { await self?.loadThreads() }
             guard let self, let conversation else { return }
-            // Under the open threads nobody saw it either: it counted as read there.
-            if threadID != self.currentThreadID || self.showsThreads { self.landedElsewhere.insert(threadID) }
+            // Under the open threads nobody saw a reply either: it counted as read there.
+            if threadID != self.currentThreadID || (self.showsThreads && conversation.finishedWithReply) {
+                self.landedElsewhere.insert(threadID)
+            }
             // The agent added, completed or moved a to-do: the list is asked again, since without
             // push no reminders wake comes.
             if conversation.finishedWithTodoCard { Task { await self.refreshTodos() } }
@@ -709,6 +711,7 @@ final class AppModel {
         if showsThreads {
             leftUnread.insert(here)
         } else if here == currentThreadID {
+            leftUnread.remove(here)
             try? await client.markRead(threadID: here)
         }
         await loadThreads()
@@ -955,7 +958,9 @@ final class AppModel {
         if let index = threads.firstIndex(where: { $0.id == threadID }) {
             // New messages arrived since this thread last loaded; fetch them.
             if threads[index].unread > 0 {
-                Task { await conversation(for: threadID).reload() }
+                let conversation = conversation(for: threadID)
+                // The threads may be open again before it's in.
+                Task { await conversation.reload(readable: conversation.isOnScreen) }
                 threads[index].unread = 0
             }
         } else {
@@ -1152,7 +1157,7 @@ final class AppModel {
             // have yet (unread counts aren't refetched on return to the app).
             let conversation = conversation(for: id)
             Task {
-                await conversation.refreshLatest()
+                await conversation.refreshLatest(readable: conversation.isOnScreen)
                 await loadThreads()
             }
         case .openTodo(let id):

@@ -1281,6 +1281,72 @@ struct LoadingTests {
         #expect(await client.log.isEmpty)
     }
 
+    /// A send that didn't go while the threads were open brought nothing to read, so its row says nothing.
+    @Test(arguments: [URLError.Code.badServerResponse, .cannotConnectToHost])
+    func aFailedSendUnderTheOpenThreadsIsntUnread(_ why: URLError.Code) async throws {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let client = StandInClient()
+        await client.set(list: [summary("t_1", unread: 0), summary("t_2", unread: 0)])
+        await client.set(send: .fails(URLError(why)))
+        let model = AppModel(client: client, offlineFolder: folder)
+        model.open(threadID: "t_1")
+        await model.currentConversation.loadIfNeeded()
+        await model.loadThreads()
+        // Out of reach is out of reach for the list too, so nothing sends it again.
+        if why == .cannotConnectToHost { await client.set(away: true) }
+        model.showsThreads = true
+        model.send("Are the beans up?")
+        await until { await client.sent.count == 1 && !model.currentConversation.isResponding }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.threads.map(model.unread) == [0, 0])
+    }
+
+    /// The threads opened before a thread's first page is in: nobody has seen it, so it isn't read.
+    @Test(arguments: ["row", "link"])
+    func aPageThatLandsUnderTheOpenThreadsStaysUnread(_ way: String) async throws {
+        let client = StandInClient()
+        await client.set(list: [summary("t_1", unread: 1)])
+        let model = AppModel(client: client)
+        await model.loadThreads()
+        if way == "link" {
+            model.open(threadID: "t_1")
+            await model.currentConversation.loadIfNeeded()
+            await until { !model.currentConversation.isLoading }
+            model.open(threadID: AppModel.messagesThreadID)
+        }
+        await client.set(page: [said("m_1", "The beans are up")], in: "t_1")
+        try await Task.sleep(for: .milliseconds(100))
+        await client.forgetLog()
+        await client.nextPage(takes: .milliseconds(200))
+        if way == "link" { model.perform(.openThread("t_1")) } else { model.open(threadID: "t_1") }
+        model.showsThreads = true
+        await until { !model.currentConversation.entries.isEmpty }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.currentConversation.entries.map(\.id) == ["m_1"])
+        #expect(await !client.log.contains("read t_1"))
+        model.showsThreads = false
+        await model.chatUncovered()
+        #expect(await client.log.contains("read t_1"))
+    }
+
+    /// Read on the way back into the app, a thread isn't read again when the threads next close.
+    @Test func aThreadReadOnComingBackIsReadOnce() async {
+        let client = StandInClient()
+        await client.set(list: [summary("t_1", unread: 0)])
+        let model = AppModel(client: client)
+        model.open(threadID: "t_1")
+        await model.currentConversation.loadIfNeeded()
+        await client.set(page: [said("m_1", "The beans are up")], in: "t_1")
+        await model.currentConversation.refreshLatest(readable: { false })
+        await model.cameBack()
+        #expect(await client.log.contains("read t_1"))
+        try? await Task.sleep(for: .milliseconds(100))
+        await client.forgetLog()
+        await model.chatUncovered()
+        #expect(await client.log.isEmpty)
+    }
+
     /// The same for words brought in by a push, by the thread's own regular check, and by the Mac coming
     /// back: they're in the thread, and unread until it's there to be seen.
     @Test(arguments: ["push", "check", "back"])

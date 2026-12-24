@@ -133,6 +133,8 @@ final class Conversation {
     /// The reply that just finished carried a to-do card (the agent added, completed or moved one),
     /// so the to-do list has changed on the server. Read by onTurnFinished.
     private(set) var finishedWithTodoCard = false
+    /// The turn that just finished ended in a reply, not a failure or Stop. Read by onTurnFinished.
+    private(set) var finishedWithReply = false
     /// Told what each request to the server showed: an answer (nil) or a failure.
     var onReach: ((Error?) -> Void)?
     /// What to type on the Mac to start the server.
@@ -954,10 +956,10 @@ final class Conversation {
         recoveryTask?.cancel()
         recoveryTask = nil
         firstLoad?.cancel()
-        if let replyID = activeReplyID, isResponding { update(replyID) { $0.turn?.phase = .stopped } }
-        endLiveTurn(reply: "Stopped.", failed: true)
         // Nothing here sends its memos any more, so the ones still waiting go the island's way.
         IslandMemo.letGo(of: memoFiles.keys)
+        if let replyID = activeReplyID, isResponding { update(replyID) { $0.turn?.phase = .stopped } }
+        endLiveTurn(reply: "Stopped.", failed: true)
     }
 
     private func start(_ request: SendRequest) {
@@ -1481,6 +1483,7 @@ final class Conversation {
             default: false
             }
         } ?? false
+        if case .done = entry?.turn?.phase { finishedWithReply = true } else { finishedWithReply = false }
         onTurnFinished?()
         if !hungUp { startWaiting() }
         if reloadAfterTurn {
