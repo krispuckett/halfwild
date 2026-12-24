@@ -58,6 +58,9 @@ private struct AnimalHomeScene: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
+    /// Behind the open threads panel it stops: drawn off the screen, every frame of it held the main
+    /// thread for a tenth of a second, and the panel's list wouldn't scroll.
+    @Environment(\.chatCovered) private var covered
     @State private var resident = AnimalResident()
     @State private var lowPower = AnimalPage.isLowPower
 
@@ -66,7 +69,7 @@ private struct AnimalHomeScene: View {
             if reduceMotion || lowPower {
                 TimelineView(.everyMinute) { picture(window.size, at: $0.date, field: resident.still(animal), step: 0) }
             } else {
-                TimelineView(.animation(minimumInterval: 1 / Self.rate)) { frame in
+                TimelineView(.animation(minimumInterval: 1 / Self.rate, paused: covered)) { frame in
                     let seconds = resident.seconds(at: frame.date)
                     picture(window.size, at: frame.date, field: resident.field(animal, at: frame.date), step: Int(seconds * Self.placeRate))
                 }
@@ -112,9 +115,11 @@ private struct AnimalHomeScene: View {
 
 /// The animal in a new thread. It's the island's simulation a while after its answer, when it rests.
 @MainActor
-private final class AnimalResident {
+final class AnimalResident {
     private var runner: (any IslandRunning)?
-    private var arrived: Date?
+    /// How long it has been drawn, and the last frame's time.
+    private var lived: TimeInterval = 0
+    private var last: Date?
     private var stillField: [Float] = []
 
     private static let frame = SIMD2<Float>(204, 92)
@@ -127,10 +132,13 @@ private final class AnimalResident {
         return stillField
     }
 
+    /// Its own clock, which stands still while nothing draws it, so the animal and its place carry on from
+    /// where they were.
     func seconds(at now: Date) -> TimeInterval {
-        let since = arrived ?? now
-        arrived = since
-        return max(now.timeIntervalSince(since), 0)
+        let since = now.timeIntervalSince(last ?? now)
+        if since > 0, since < 0.25 { lived += since }
+        last = now
+        return lived
     }
 
     func field(_ animal: IslandAnimal, at now: Date) -> [Float] {

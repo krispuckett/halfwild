@@ -185,6 +185,28 @@ struct UnderIsland: ViewModifier {
 extension EnvironmentValues {
     /// How far the threads panel has pushed the chat aside, in points; 0 when closed.
     @Entry var chatReveal: CGFloat = 0
+    /// The threads panel is over the whole chat, and nothing of it can be seen (ChatCover).
+    @Entry var chatCovered = false
+}
+
+/// Tells the chat when the threads panel covers it whole. It follows the panel's slide frame by frame,
+/// where `chatReveal` is at its end as soon as the slide begins, with the chat still on the screen.
+struct ChatCover: ViewModifier, Animatable {
+    var reveal: CGFloat
+    let width: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { reveal }
+        set { reveal = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.environment(\.chatCovered, Self.covers(reveal, of: width))
+    }
+
+    /// Short of the whole width by less than the margin the new thread's window keeps (9 points), so it's
+    /// off the screen when it stops, and moving again before any of it is back.
+    nonisolated static func covers(_ reveal: CGFloat, of width: CGFloat) -> Bool { width > 0 && reveal >= width * 0.98 }
 }
 
 /// The island's own black, grown: at 0 exactly the island, at 1 the open shape. The

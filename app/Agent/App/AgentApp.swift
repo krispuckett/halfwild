@@ -158,6 +158,7 @@ struct RootView: View {
                 // Chat is the whole screen; threads live in the panel.
                 ChatScreen()
                 .environment(\.chatReveal, reveal)
+                .modifier(ChatCover(reveal: reveal, width: width))
                 .tint(Theme.ink)
                 .overlay {
                     // The chat pushed aside. Always present, so nothing pops in or out
