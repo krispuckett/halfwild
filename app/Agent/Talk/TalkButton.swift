@@ -219,6 +219,15 @@ struct TalkButton: View {
                 text = joined(takeBase, words)
             }
             .onChange(of: finishAndSend) { _, _ in finishDictation() }
+            #if DEBUG
+            // -demoTalkFor (DemoLaunch): the tap that ends the take.
+            .task(id: mode) {
+                let length = UserDefaults.standard.double(forKey: "demoTalkFor")
+                guard mode == .dictate, length > 0 else { return }
+                try? await Task.sleep(for: .seconds(length))
+                if !Task.isCancelled { tap() }
+            }
+            #endif
             .sensoryFeedback(trigger: mode) { _, new in feedback(for: new) }
             .sensoryFeedback(.selection, trigger: cancelArmed)
             .accessibilityElement()

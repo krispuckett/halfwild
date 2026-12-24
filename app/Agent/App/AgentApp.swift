@@ -368,8 +368,18 @@ enum DemoLaunch {
         // -demoTalk YES: the composer's mic listening, on practice words. -demoMemo YES: a memo
         // recording in the thread on screen.
         let arguments = ProcessInfo.processInfo.arguments
+        // -demoTalkFor 5, with any of these: it starts a moment after launch and ends by itself after
+        // that many seconds, to watch the bar change and change back. The memo is sent.
+        let length = defaults.double(forKey: "demoTalkFor")
+        if length > 0 { try? await Task.sleep(for: .seconds(2)) }
         if arguments.contains("-demoTalk") || arguments.contains("-demoTalkLong") { model.talkRequested = true }
-        if arguments.contains("-demoMemo") { MemoRecorder.shared.requested = true }
+        if arguments.contains("-demoMemo") {
+            MemoRecorder.shared.requested = true
+            if length > 0 {
+                try? await Task.sleep(for: .seconds(length))
+                await MemoRecorder.shared.send()
+            }
+        }
         if defaults.bool(forKey: "demoThreads") { model.showsThreads = true }
         if let text = defaults.string(forKey: "demoSend") {
             let conversation = model.currentConversation
