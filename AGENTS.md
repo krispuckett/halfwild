@@ -253,7 +253,7 @@ How they're drawn is written in the files themselves. Start with the wolf, and s
 - `still(talkingIn:voice:)` is the picture with Reduce Motion.
 - `TALK_SCENE(<shader>Talk, <shader>)` is the last line of its `.metal`, with `#include "TalkKit.h"` at the top. It draws the field without SwiftUI, so there's no limit of 16,384 numbers here.
 
-`AgentTests/TalkSceneTests.swift` runs every animal that has one by itself. Look at it with `./halfwild sim -islandAnimal <id> -demoTalkLong`, and `-demoMemo` for a voice memo.
+`AgentTests/TalkSceneTests.swift` runs every animal that has one by itself. Look at it with `./halfwild sim -islandAnimal <id> -demoTalkLong`, and `-demoMemo` for a voice memo. Add `-demoTalkFor 5` and it stops by itself after 5 seconds, to watch the bar change back.
 
 To see the animal at work: `./halfwild sim -islandAnimal <id> -fixtureSpeed 4 -demoSend "plan my day"`, then again with `-worldSky night`. For the page, `./halfwild sim -demoThreads YES -demoAnimal YES`. Each look is a build of the app, about half a minute. For drawing, a small Mac program of your own is faster: the simulations need no SwiftUI, and a compute kernel can call the shader once `[[ stitchable ]]` is taken off a copy of it. Compile that with `TOOLCHAINS=Metal xcrun metal`, since plain `xcrun metal` says the Metal toolchain is missing when it isn't. Then `./halfwild verify`.
 
