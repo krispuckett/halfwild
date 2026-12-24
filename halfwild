@@ -219,21 +219,20 @@ node_ok() {
 # MARK: Simulator
 
 # Prints the UDID of the simulator to use: HALFWILD_SIM by name or UDID, else a booted iPhone, else
-# the newest available iPhone on iOS 27 or later. Prints nothing when there is none.
+# the newest available one, both on iOS 27 or later: one that's booted on an older iOS can't run the
+# app, and is there for another project. Prints nothing when there is none.
 pick_sim() {
   local list=$(xcrun simctl list devices available 2>/dev/null) uuid='[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}'
   if [[ -n ${HALFWILD_SIM:-} ]]; then
     print -r -- "$list" | grep -F -- "$HALFWILD_SIM" | grep -oE "$uuid" | head -1
     return
   fi
-  local booted=$(print -r -- "$list" | grep 'iPhone' | grep '(Booted)' | grep -oE "$uuid" | head -1)
-  if [[ -n $booted ]]; then print -r -- $booted; return; fi
-  # Sections look like "-- iOS 27.3 --"; take the iPhones under the newest one that is 27 or later.
+  # Sections look like "-- iOS 27.3 --"; take the iPhones under those that are 27 or later.
   print -r -- "$list" | awk -v uuid="$uuid" '
     /^-- iOS [0-9]+/ { split($3, v, "."); ok = (v[1] >= 27); if (ok) { sec++ } next }
     /^-- / { ok = 0; next }
-    ok && /iPhone/ { if (match($0, uuid)) last[sec] = substr($0, RSTART, RLENGTH) }
-    END { if (sec) print last[sec] }'
+    ok && /iPhone/ && match($0, uuid) { last[sec] = substr($0, RSTART, RLENGTH); if (/\(Booted\)/ && !booted) booted = last[sec] }
+    END { if (booted) print booted; else if (sec) print last[sec] }'
 }
 sim_name() { xcrun simctl list devices 2>/dev/null | grep -F "$1" | head -1 | sed -E 's/^ *//; s/ \(.*//' }
 sim_booted() { xcrun simctl list devices booted 2>/dev/null | grep -qF "$1" }
@@ -579,10 +578,6 @@ setup() {
   generate_project
   ok "app/Agent.xcodeproj, made from app/project.yml"
 
-  if is_local "$(cfg host)"; then
-    local udid=$(pick_sim)
-    [[ -n $udid ]] && sim_booted $udid && trust_ca $udid
-  fi
   print
   # A new name reaches the app with its next build. ./halfwild sees to anything else that changed.
   if [[ -n $before && $called == $(brand BRAND_NAME) ]]; then

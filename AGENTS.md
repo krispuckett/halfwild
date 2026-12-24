@@ -110,7 +110,7 @@ It reads these from the environment:
 
 - `HALFWILD_MODEL=fake`: the server's free practice replies, for one `./halfwild server`. No key, no cost. It wins over `config.json`, except in the background server.
 - `HALFWILD_ALL_AGENTS=1`: offers the agents nobody has tried on a real account yet, and keeps offering them. `0` turns that off.
-- `HALFWILD_SIM`: which simulator, by name or UDID.
+- `HALFWILD_SIM`: which simulator, by name or UDID. Without it, an iPhone that's already running on iOS 27 or later, else the newest one.
 - `HALFWILD_PHONE`: which iPhone, when more than one is connected.
 - `HALFWILD_DERIVED_DATA`: where Xcode builds (`app/build/DerivedData` by default).
 
@@ -122,7 +122,7 @@ Every failure prints its errors and one next step. Read them; never retry blind.
 ./halfwild verify
 ```
 
-It checks the repo holds no keys or private settings, parses and tests the server on the fake model, builds the app, and runs the app's tests, including its client against a throwaway fake-model server when the simulator trusts the local certificate. It ends with `PASS` or a `FAIL` line and the errors. A change isn't done until it passes. For anything that shows on screen, also run it with `./halfwild sim` and look.
+It checks the repo holds no keys or private settings, parses and tests the server on the fake model, builds the app, and runs the app's tests, including its client against a throwaway fake-model server when the simulator trusts the local certificate (`./halfwild sim --live` has it do that once). It ends with `PASS` or a `FAIL` line and the errors. A change isn't done until it passes. For anything that shows on screen, also run it with `./halfwild sim` and look.
 
 For a change only under `server/`, `./halfwild verify --server` runs the same hygiene check, parse and server tests, skips the app build, and ends with `PASS` too. It's also what plain `./halfwild verify` runs off a Mac. The server's tests take under a minute and the guide's about a minute: wait for them.
 

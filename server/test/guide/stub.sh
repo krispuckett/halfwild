@@ -78,7 +78,7 @@ case $me in
   xcrun)
     case "$*" in
       "simctl list runtimes") echo "== Runtimes =="; [ -f "$S/ios" ] && echo "iOS 27.3 (27.3 - 24D1) - com.apple.CoreSimulator.SimRuntime.iOS-27-3" ;;
-      "simctl list devices"*) echo "-- iOS 27.3 --"; echo "    iPhone 18 (11111111-2222-3333-4444-555555555555) (Booted) " ;;
+      "simctl list devices"*) [ -f "$S/simulators" ] && exec cat "$S/simulators"; echo "-- iOS 27.3 --"; echo "    iPhone 18 (11111111-2222-3333-4444-555555555555) (Booted) " ;;
       "simctl keychain"*) ;;
       "simctl get_app_container"*) [ -f "$S/sim-host" ] && [ "$5" = data ] && echo "$FAKE_MAC" || exit 1 ;;
       "simctl spawn"*"defaults read"*brain.host) cat "$S/sim-host" ;;

@@ -316,7 +316,7 @@ let trust = "";
 if (isLocalHost(config.host)) {
   const cert = ensureCert(file("tls"));
   if (cert.madeServer) changes.push(`The local certificate, good for ${cert.serverDays} days`);
-  // ./halfwild setup and ./halfwild sim --live trust it on the simulator themselves.
+  // ./halfwild sim --live and ./halfwild pair --sim trust it on the simulator they use.
   if (cert.madeAuthority && !process.env.HALFWILD_CLI) trust = `\nTrust the local certificate on the booted simulator once:\n  ${trustLine(file("tls"))}\n`;
 }
 

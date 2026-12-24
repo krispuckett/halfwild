@@ -285,3 +285,33 @@ test("./halfwild doctor knows whose key each agent uses", { skip: process.platfo
     assert.equal(facts({ id: "antigravity", auth: "google" }), "antigravity|||");
   } finally { mac.end(); }
 });
+
+test("a simulator that's already running is used only when it's on iOS 27 or later", { skip: process.platform !== "darwin" && "simulators are a Mac's" }, async () => {
+  const mac = await fakeMac();
+  try {
+    const id = (n: number) => `${n}`.repeat(8) + "-2222-3333-4444-555555555555";
+    const [older, first, second, newest] = [
+      `-- iOS 26.4 --\n    iPhone 16 (${id(1)}) (Booted)`,
+      `-- iOS 27.0 --\n    iPhone 17 (${id(2)}) (Booted)`,
+      `-- iOS 27.0 --\n    iPhone 17 (${id(2)}) (Shutdown)`,
+      `-- iOS 27.3 --\n    iPhone 18 (${id(3)}) (Shutdown)\n    iPad Pro (${id(4)}) (Booted)\n-- watchOS 27.0 --\n    Apple Watch with iPhone (${id(5)}) (Booted)`,
+    ];
+    const picked = (...sections: string[]) => {
+      mac.set({ simulators: `== Devices ==\n${sections.join("\n")}\n` });
+      return spawnSync("/bin/zsh", ["-fc", 'source "$1" help >/dev/null; pick_sim', "zsh", join(mac.kit, "halfwild")], { env: mac.env(), encoding: "utf8" }).stdout.trim();
+    };
+    assert.equal(picked(older, second, newest), id(3), "one on iOS 26 is another project's");
+    assert.equal(picked(older, first, newest), id(2), "one that can run it is used");
+    assert.equal(picked(older), "", "and without one there's nothing to use");
+  } finally { mac.end(); }
+});
+
+test("setup leaves the simulators alone", { skip: process.platform !== "darwin" && "simulators are a Mac's" }, async () => {
+  const mac = await fakeMac({ ready: true });
+  try {
+    const { status, stdout, stderr } = spawnSync("/bin/zsh", ["-f", join(mac.kit, "halfwild"), "setup", "--name", "Robin", "--host", "localhost", "--model", "fake"], { env: mac.env(), encoding: "utf8" });
+    assert.equal(status, 0, stdout + stderr);
+    assert.ok(existsSync(join(mac.kit, "server/tls/ca.crt")), "the certificate is made");
+    assert.deepEqual(mac.calls().filter((c) => c.includes("simctl keychain")), [], "sim --live and pair --sim have it trusted, on the one they use");
+  } finally { mac.end(); }
+});
