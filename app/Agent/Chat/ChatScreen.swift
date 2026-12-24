@@ -1284,6 +1284,7 @@ struct Composer: View {
 }
 
 /// The field under a memo's card: wiped away as the night comes over it, and there again as it goes.
+/// A memo that ends while the night is still coming has both edges on the bar at once.
 private struct UnderTheMemo: ViewModifier {
     let isOn: Bool
     let bar: CGFloat
@@ -1293,12 +1294,15 @@ private struct UnderTheMemo: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .animation(isOn ? TalkCrossing.comes : nil) {
-                $0.clipShape(NightEdge(side: .night, bar: bar, gone: isOn && hasEdge ? 1 : 0))
-            }
-            // Ready for the way back once it's out of sight.
-            .animation(isOn ? .linear(duration: 0.01).delay(TalkCrossing.into) : TalkCrossing.leaves) {
-                $0.clipShape(NightEdge(side: .day, bar: bar, gone: isOn && hasEdge ? 0 : 1))
+            .mask {
+                // Each edge moves by itself: ahead of the one that comes, and behind the one that goes.
+                Color.clear
+                    .animation(isOn ? TalkCrossing.comes : .linear(duration: 0.01).delay(TalkCrossing.gone)) {
+                        $0.overlay { NightEdge(side: .night, bar: bar, gone: isOn && hasEdge ? 1 : 0) }
+                    }
+                    .animation(isOn ? nil : TalkCrossing.leaves) {
+                        $0.overlay { NightEdge(side: .day, bar: bar, gone: isOn && hasEdge ? 0 : 1) }
+                    }
             }
             .animation(reduceMotion ? nil : Theme.spring) { $0.opacity(isOn && !hasEdge ? 0 : 1) }
     }

@@ -89,8 +89,8 @@ struct TalkRoom: LayoutValueKey {
 }
 
 /// The bar's edge between night and day as the animal brings the night and takes it away: where the
-/// scene's own is (TalkCrossing), for what's on the scene. What belongs to the take is cut away as it passes, and
-/// what comes after shows behind it, so the two are never on top of each other.
+/// scene's own is (TalkCrossing), for what's on the scene. What belongs to the take is cut away as it
+/// passes, and what comes after shows behind it, so the two are never on top of each other.
 struct NightEdge: Shape {
     enum Side { case night, day }
     let side: Side
