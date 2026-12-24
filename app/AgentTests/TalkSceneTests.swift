@@ -2,6 +2,7 @@ import Accelerate
 import Foundation
 import Metal
 import simd
+import SwiftUI
 import Testing
 @testable import Agent
 
@@ -79,26 +80,83 @@ struct VoiceTraceTests {
 struct TalkCrossingTests {
     @Test func itCrossesOnceEachWay() {
         let columns = 281, wide = Double(columns) + TalkCrossing.edge
-        #expect(TalkCrossing.at(columns: columns, open: 0, leaving: nil) == (0, 0))
+        #expect(TalkCrossing.at(columns: columns, open: 0, gone: 0) == (0, 0))
         var before = -1.0
         for i in 0...60 {
-            let now = TalkCrossing.at(columns: columns, open: TalkCrossing.into * Double(i) / 60, leaving: nil)
+            let now = TalkCrossing.at(columns: columns, open: TalkCrossing.into * Double(i) / 60, gone: 0)
             #expect(now.opened > before && now.closed == 0)
             before = now.opened
         }
         #expect(before == wide)
-        // The animal goes first, and nothing is left at the end.
-        #expect(TalkCrossing.at(columns: columns, open: 9, leaving: TalkCrossing.after).closed == 0)
-        #expect(TalkCrossing.at(columns: columns, open: 9, leaving: TalkCrossing.gone).closed >= wide - 0.001)
+        // Nothing is left at the end.
+        #expect(TalkCrossing.at(columns: columns, open: 9, gone: 1).closed == wide)
     }
 
     /// Stopped before the scene was all the way in: it goes out behind its own edge, never ahead of it.
     @Test func aShortTakeStillCloses() {
         for i in 0...60 {
             let left = TalkCrossing.gone * Double(i) / 60
-            let now = TalkCrossing.at(columns: 281, open: 0.15 + left, leaving: left)
+            let gone = TalkCrossing.way.value(at: max(left - TalkCrossing.after, 0) / TalkCrossing.out)
+            let now = TalkCrossing.at(columns: 281, open: 0.15 + left, gone: gone)
             #expect(now.closed <= now.opened + 0.001)
         }
+    }
+
+    /// What's on the scene is cut in the middle of the scene's own broken edge, and is whole at both ends.
+    @Test func theWordsAreCutAtTheEdge() {
+        let bar = 370.0, columns = bar / IslandAnimal.art
+        for gone in [0.2, 0.5, 0.8] {
+            let scene = gone * (columns + TalkCrossing.edge) - TalkCrossing.edge / 2
+            #expect(abs(TalkCrossing.edge(gone: gone, across: bar) - scene * IslandAnimal.art) < 0.001)
+        }
+        let rect = CGRect(x: 0, y: 0, width: 300, height: 50)
+        for gone in [0, 0.5, 1] {
+            let night = NightEdge(side: .night, bar: bar, inset: 20, gone: gone).path(in: rect)
+            let day = NightEdge(side: .day, bar: bar, inset: 20, gone: gone).path(in: rect)
+            for x in stride(from: -30.0, through: 340, by: 7.3) {
+                let point = CGPoint(x: x, y: 20)
+                #expect(night.contains(point) != day.contains(point))
+                if gone != 0.5 { #expect(day.contains(point) == (gone == 1)) }
+            }
+        }
+    }
+}
+
+/// The bar's height as a take starts and ends.
+struct TalkRowsTests {
+    /// From the height it had to the height it will have, whatever the rows do on the way.
+    @Test func itMovesOnce() {
+        var move = TalkRows.Move(goal: 1)
+        #expect(move.height(across: 1, goal: 1, rest: 133) == 133)
+        move.placed(at: 133)
+        var last = 133.0
+        for i in 0...20 {
+            // The row of buttons turns up a moment later, and where it's going changes with it.
+            let now = move.height(across: 1 - Double(i) / 20, goal: 0, rest: i < 2 ? 56 : 110)
+            #expect(now <= last + 0.001 || i == 2)
+            #expect(now >= 110)
+            move.placed(at: now)
+            last = now
+        }
+        #expect(last == 110)
+        #expect(move.height(across: 0, goal: 0, rest: 78) == 78)
+    }
+
+    /// Talking again before it has settled: it turns round where it is.
+    @Test func itTurnsRoundWhereItIs() {
+        var move = TalkRows.Move(goal: 1)
+        move.placed(at: 133)
+        let half = move.height(across: 0.5, goal: 0, rest: 56)
+        move.placed(at: half)
+        #expect(move.height(across: 0.5, goal: 1, rest: 133) == half)
+        #expect(move.height(across: 1, goal: 1, rest: 133) == 133)
+    }
+
+    /// With Reduce Motion there's no way between.
+    @Test func withNoAnimationItsThere() {
+        var move = TalkRows.Move(goal: 1)
+        move.placed(at: 133)
+        #expect(move.height(across: 0, goal: 0, rest: 56) == 56)
     }
 }
 
@@ -145,7 +203,7 @@ struct TalkAnimalTests {
         let kind = try Self.kind(id), device = try #require(MTLCreateSystemDefaultDevice())
         let library = try #require(device.makeDefaultLibrary())
         let renderer = try #require(TalkRenderer(device: device, library: library, shader: IslandAnimal.named(id).shader))
-        func lit(_ field: [Float], opened: Float = 1e6, closed: Float = 0) throws -> (bright: Int, solid: Int) {
+        func lit(_ field: [Float], opened: Float = 1e6, closed: Float = 0) throws -> (bright: Int, solid: Int, foot: Int) {
             let width = 281, height = TalkStage.rows
             let sort = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
             sort.usage = [.renderTarget, .shaderRead]
@@ -157,12 +215,15 @@ struct TalkAnimalTests {
             try #require(sent).waitUntilCompleted()
             var pixels = [UInt8](repeating: 0, count: width * height * 4)
             picture.getBytes(&pixels, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
-            var bright = 0, solid = 0
+            var bright = 0, solid = 0, foot = 0
             for i in stride(from: 0, to: pixels.count, by: 4) {
-                if max(pixels[i], pixels[i + 1], pixels[i + 2]) > 110 { bright += 1 }
+                if max(pixels[i], pixels[i + 1], pixels[i + 2]) > 110 {
+                    bright += 1
+                    if i / 4 / width >= height - 3 { foot += 1 }
+                }
                 if pixels[i + 3] == 255 { solid += 1 }
             }
-            return (bright, solid)
+            return (bright, solid, foot)
         }
         func after(_ voice: Float) -> [Float] {
             let runner = kind.talkRunner(size: Self.size)
@@ -174,6 +235,12 @@ struct TalkAnimalTests {
         #expect(loud.bright > quiet.bright * 2)
         #expect(loud.solid == 281 * TalkStage.rows)
         #expect(try lit(kind.still(talkingIn: Self.size, voice: 0.4)).bright > 100)
+        // As loud as it gets, the voice stays off the bar's foot, wherever the animal is in its flight.
+        let runner = kind.talkRunner(size: Self.size)
+        for f in 0...900 {
+            runner.advance(to: Double(f) / 60, open: Float(f) / 60, talk: TalkCues(voice: 1))
+            if f > 60, f % 15 == 0 { #expect(try lit(runner.field).foot == 0, "\(f)") }
+        }
         #expect(try lit(after(0.9), opened: 0).solid == 0)
         #expect(try lit(after(0.9), closed: 1e6).solid == 0)
     }

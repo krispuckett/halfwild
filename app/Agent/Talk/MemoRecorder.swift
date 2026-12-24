@@ -58,6 +58,12 @@ final class MemoRecorder {
     /// the writer counts on the audio thread and isn't observed.
     var seconds: Double { listener?.writer?.seconds ?? 0 }
 
+    /// What the memo's card says.
+    struct Face: Equatable { var seconds: Double, paused: Bool, words: String }
+    var face: Face { ended ?? Face(seconds: seconds, paused: isPaused, words: listener?.transcript ?? "") }
+    /// The card as the memo ended, kept while it leaves: its clock went back to 0:00 on the way out.
+    private var ended: Face?
+
     /// Where a finished memo goes: the thread's conversation, set by the memo card.
     @ObservationIgnored var onSend: ((MemoRecording) -> Void)?
     /// The island and Lock Screen while it records.
@@ -79,6 +85,7 @@ final class MemoRecorder {
     func lock(_ listener: Listener) {
         listener.keepsGoing = true
         listener.onMemoPhase = { [weak self] in self?.listenerMoved() }
+        ended = nil
         self.listener = listener
         // The hold is over as a hold: locked from the open bar, the mic goes
         // with the bar's row mid-touch and never cleared these, so the swipe up to Upcoming stayed
@@ -182,6 +189,7 @@ final class MemoRecorder {
     /// Throws the memo away, audio and words.
     func discard() async {
         guard let listener, !sending else { return }
+        ended = face
         self.listener = nil
         fromIsland = false
         islandThread = nil
@@ -208,6 +216,7 @@ final class MemoRecorder {
         listener.startsAway = true
         listener.onSystemStop = { [weak self] in Task { await self?.send() } }
         listener.onMemoPhase = { [weak self] in self?.listenerMoved() }
+        ended = nil
         self.listener = listener
         // Kept for a rescue from its first word: speech to text can take minutes to be ready.
         keepOnceRecording(listener, in: thread ?? AppModel.messagesThreadID)
@@ -366,6 +375,7 @@ final class MemoRecorder {
     /// Ends the memo and makes the file to send. Nil if nothing was recorded.
     func finish() async -> MemoRecording? {
         guard let listener, !sending else { return nil }
+        ended = face
         sending = true
         defer {
             sending = false

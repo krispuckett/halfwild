@@ -59,6 +59,8 @@ final class Listener {
     /// The take is a locked voice memo: whatever stops the mic (a call, Siri, AirPods
     /// arriving) pauses it and it picks up again when it can, instead of ending it.
     @ObservationIgnored var keepsGoing = false
+    /// Cancelled, and still letting go of the mic: nothing on screen waits for that.
+    private(set) var isThrownAway = false
     /// Started away from the app (the island memo): iOS denies a background app a
     /// session that would interrupt other audio ("Cannot interrupt others", -12985),
     /// so this one ducks what's playing instead of stopping it.
@@ -362,6 +364,8 @@ final class Listener {
     func clearProblem() { problem = nil }
 
     func cancel() async {
+        isThrownAway = true
+        defer { isThrownAway = false }
         comeback?.cancel()
         keepsGoing = false
         writer?.discard()

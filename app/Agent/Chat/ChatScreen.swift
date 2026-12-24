@@ -647,8 +647,9 @@ struct Composer: View {
     /// A tap-to-dictate take is running; send ends it and sends in one tap.
     @State private var dictating = false
     @State private var finishAndSend = 0
-    /// The talk scene is behind the bar's words (TalkBar).
-    @State private var talkScene = false
+    /// The talk scene, for the words and the buttons that are on it (TalkBar).
+    @State private var night = TalkBar.Night()
+    @AppStorage(IslandAnimal.key) private var picked = IslandAnimal.own.id
     @Environment(\.colorScheme) private var scheme
     /// The bar's shape when a take started, held until it ends: the mic moves
     /// between rows as the bar grows, and a moving mic would drop the finger.
@@ -943,8 +944,30 @@ struct Composer: View {
                    memos: model.has(.memos))
     }
 
+    /// You're talking: a take, or a memo until it's been handed over. A memo's mic stops well before
+    /// that, and the bar closed around its card and opened again. One thrown away is over at once.
+    private var talking: Bool {
+        MemoRecorder.shared.isOn || listener.isActive && !listener.isThrownAway
+    }
+
+    /// The bar turns into a scene, with an edge for things to come and go at.
+    private var hasEdge: Bool { !reduceMotion && IslandAnimal.named(picked).talks }
+
+    /// How what's on the bar only while you talk leaves, `inset` from the bar's left.
+    private func goes(inset: CGFloat = 0, comes: AnyTransition = .opacity) -> AnyTransition {
+        talking && hasEdge ? .goesWithNight(bar: width, inset: inset, comes: comes) : comes
+    }
+
+    /// How what the bar has after a take arrives. The rest of the time it fades in.
+    private func arrives(inset: CGFloat = 0) -> AnyTransition {
+        night.up && !talking && hasEdge ? .comesWithDay(bar: width, inset: inset) : .opacity
+    }
+
+    /// The colors of what's on the scene, and kept by what leaves with it.
+    private var onNight: ColorScheme { night.dark ? .dark : scheme }
+
     private var row: some View {
-            VStack(alignment: .leading, spacing: 0) {
+            TalkRows(talking: talking) {
                 if let quote {
                     QuoteStrip(quote: quote, words: quoteWords, cancel: cancelQuote)
                         .transition(.opacity)
@@ -997,6 +1020,8 @@ struct Composer: View {
                                 Text(text).font(.body).foregroundStyle(Theme.ink)
                             }
                             .accessibilityLabel(text)
+                            .environment(\.colorScheme, onNight)
+                            .transition(goes(inset: 20))
                         } else {
                             // The prompt carries the notices too, so it's in the quiet ink: the system's
                             // placeholder grey was too pale to read on the glass.
@@ -1006,6 +1031,8 @@ struct Composer: View {
                                 .focused(focused)
                                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fieldFrame = $0 }
                                 .accessibilityLabel(placeholder)
+                                .environment(\.colorScheme, talking || !hasEdge || text.isEmpty ? onNight : scheme)
+                                .transition(arrives(inset: 20))
                         }
                     }
                     // Under a quote, the words sit close to it.
@@ -1025,9 +1052,13 @@ struct Composer: View {
                             .buttonStyle(.plain)
                             .glassEffect(.regular.tint(Theme.accent.opacity(0.6)).interactive(), in: .circle)
                             .accessibilityLabel("Send")
-                            .transition(.scale.combined(with: .opacity))
+                            .environment(\.colorScheme, onNight)
+                            .transition(goes(inset: width - 6 - 44 - 4 - 40, comes: .scale.combined(with: .opacity)))
                         }
                         mic
+                            .environment(\.colorScheme, onNight)
+                            .animation(reduceMotion ? nil : Theme.content.speed(2).delay(TalkBar.toTheRight), value: night.dark)
+                            .transition(goes(inset: width - 6 - 44))
                     }
                 }
                 .padding(.leading, 20)
@@ -1036,18 +1067,18 @@ struct Composer: View {
                 // corner ran tight).
                 .padding(.trailing, expanded ? 20 : 6)
                 .frame(minHeight: Theme.Composer.height)
-                .opacity(MemoRecorder.shared.isOn ? 0 : 1)
+                .modifier(UnderTheMemo(isOn: MemoRecorder.shared.isOn, bar: width, night: night.up && hasEdge))
                 .accessibilityHidden(MemoRecorder.shared.isOn)
                 if MemoRecorder.shared.isOn {
                     // The recorder's own listener: a memo from the Action Button has none of the composer's.
                     MemoCard(listener: MemoRecorder.shared.listener ?? listener, onSend: onMemo)
-                        .transition(.opacity)
+                        .environment(\.colorScheme, onNight)
+                        .transition(goes())
                 }
                 }
                 // While you talk, the bar grows room under the words and turns into the animal's scene.
                 // A memo from the Action Button has a listener of its own.
-                let talker = MemoRecorder.shared.listener ?? listener
-                TalkBar(talking: talker.isActive, bands: talker.bands, dark: $talkScene)
+                TalkBar(talking: talking, bands: (MemoRecorder.shared.listener ?? listener).bands, night: $night)
                     // Behind the words and the buttons.
                     .zIndex(-1)
                 if expanded && !MemoRecorder.shared.isOn {
@@ -1096,13 +1127,14 @@ struct Composer: View {
                     .padding(.bottom, 10)
                     // The glass takes its new size at once as a take starts and ends. These go with it:
                     // moving there after it, they hung under the bar.
-                    .transaction(value: listener.isActive) { $0.animation = nil }
-                    .transition(.opacity)
+                    .transaction(value: talking) { $0.animation = nil }
+                    .transition(arrives())
                 }
             }
             // The scene is a dark wood day and night, so what's on it is in the night's colors.
-            .environment(\.colorScheme, talkScene ? .dark : scheme)
-            .animation(reduceMotion ? nil : Theme.content.speed(2), value: talkScene)
+            .environment(\.colorScheme, onNight)
+            .animation(reduceMotion ? nil : Theme.content.speed(2), value: night.dark)
+            .animation(reduceMotion ? nil : Theme.spring, value: talking)
             .animation(reduceMotion ? nil : Theme.spring, value: listener.isActive)
             .animation(reduceMotion ? nil : Theme.spring, value: listener.problem)
             .animation(reduceMotion ? nil : Theme.spring, value: said)
@@ -1247,6 +1279,24 @@ struct Composer: View {
     }
 }
 
+/// The field under a memo's card: out of sight while it's on, and there again as the night goes.
+private struct UnderTheMemo: ViewModifier {
+    let isOn: Bool
+    let bar: CGFloat
+    /// The card is on a scene with an edge.
+    let night: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .animation(isOn || !night ? nil : TalkCrossing.leaves) {
+                $0.clipShape(NightEdge(side: .day, bar: bar, gone: isOn && night ? 0 : 1))
+            }
+            // The edge brings it back, all of it there at once behind it.
+            .animation(reduceMotion || night && !isOn ? nil : Theme.spring) { $0.opacity(isOn ? 0 : 1) }
+    }
+}
+
 /// The composer while a voice memo records: the time, the last line heard (only the last
 /// line: the whole transcript would be far too long), and what you can do with it. The voice
 /// bands run in the strip under it, and it keeps going with the screen off.
@@ -1294,7 +1344,7 @@ struct MemoCard: View {
                 // Once a second, a quarter second into each of the recording's own seconds, and
                 // not at all while paused or away from the app: four a second redrew the card
                 // for a clock of whole seconds, in the background too.
-                if memo.isPaused || scenePhase != .active {
+                if memo.face.paused || memo.sending || scenePhase != .active {
                     clockRow
                 } else {
                     TimelineView(.periodic(from: .now.addingTimeInterval(0.25 - memo.seconds.truncatingRemainder(dividingBy: 1)),
@@ -1309,7 +1359,7 @@ struct MemoCard: View {
                         .foregroundStyle(Theme.failure)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text(listener.transcript.isEmpty ? listener.wordless ? "Recording audio only" : " " : listener.transcript)
+                    Text(memo.face.words.isEmpty ? listener.wordless ? "Recording audio only" : " " : memo.face.words)
                         .font(.footnote)
                         .foregroundStyle(Theme.quiet)
                         .lineLimit(1)
@@ -1323,7 +1373,7 @@ struct MemoCard: View {
             Button {
                 if memo.isPaused { memo.resume() } else { Task { await memo.pause() } }
             } label: {
-                Image(systemName: memo.isPaused ? "play.fill" : "pause.fill")
+                Image(systemName: memo.face.paused ? "play.fill" : "pause.fill")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
@@ -1359,11 +1409,11 @@ struct MemoCard: View {
             Circle()
                 .fill(Theme.accent)
                 .frame(width: 7, height: 7)
-                .opacity(memo.isPaused ? 0.3 : 1)
-            Text(Self.clock(memo.seconds))
+                .opacity(memo.face.paused ? 0.3 : 1)
+            Text(Self.clock(memo.face.seconds))
                 .font(.subheadline.monospacedDigit().weight(.semibold))
                 .foregroundStyle(Theme.ink)
-            if memo.isPaused {
+            if memo.face.paused {
                 Text("Paused").font(.subheadline).foregroundStyle(Theme.quiet)
             }
         }

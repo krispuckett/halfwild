@@ -1,6 +1,7 @@
 import Metal
 import os
 import QuartzCore
+import SwiftUI
 
 /// How far the talk scene has come across the bar, and gone again: the night crosses from the
 /// left with the animal in front of it, and leaves the same way. Seconds in, art pixels out.
@@ -13,14 +14,23 @@ struct TalkCrossing: Equatable {
     /// From the end of the talking until nothing of the scene is left.
     static let gone = after + out
 
-    /// `open`: since it began. `leaving`: since the talking ended, nil until then.
-    static func at(columns: Int, open: Double, leaving: Double?) -> (opened: Double, closed: Double) {
+    /// `open`: seconds since it began. `gone`: how much of the way out is done, 0 to 1.
+    static func at(columns: Int, open: Double, gone: Double) -> (opened: Double, closed: Double) {
         let wide = Double(columns) + edge
         // In at once and settling, so the animal, quick off the mark itself, never outruns its night.
         let into = 1 - min(max(open / into, 0), 1)
-        guard let leaving else { return ((1 - into * into) * wide, 0) }
-        let out = min(max((leaving - after) / out, 0), 1)
-        return ((1 - into * into) * wide, out * out * (3 - 2 * out) * wide)
+        return ((1 - into * into) * wide, min(max(gone, 0), 1) * wide)
+    }
+
+    /// The way out. One animation runs it for the scene and for what's on it (NightEdge), so the
+    /// words change where the edge is, however busy the phone.
+    static let leaves = Animation.timingCurve(way, duration: out).delay(after)
+    static let way = UnitCurve.bezier(startControlPoint: .init(x: 1.0 / 3, y: 0), endControlPoint: .init(x: 2.0 / 3, y: 1))
+
+    /// The middle of the broken edge, in points from the bar's left, with `gone` of the way done.
+    static func edge(gone: Double, across bar: CGFloat) -> CGFloat {
+        let broken = edge * IslandAnimal.art
+        return gone * (bar + broken) - broken / 2
     }
 }
 
@@ -35,6 +45,8 @@ final class TalkStage: NSObject, @unchecked Sendable {
         var trace: VoiceTrace?
         var columns = 0
         var leaving = false
+        /// How much of the way out is done (TalkCrossing.leaves).
+        var gone = 0.0
         /// Reduce Motion: a still picture and a calm level.
         var still = false
         var lowPower = false
@@ -64,7 +76,7 @@ final class TalkStage: NSObject, @unchecked Sendable {
     private var renderer: TalkRenderer?
     private var columns = 0
     private var clock = 0.0
-    private var left: Double?
+    private var left = false
     private var last = 0.0
     private var level: Float = 0
 
@@ -134,17 +146,17 @@ final class TalkStage: NSObject, @unchecked Sendable {
         last = link.targetTimestamp
         clock += passed
         if now.leaving {
-            left = (left ?? 0) + passed
-        } else if left != nil {
+            left = true
+        } else if left {
             // Talking again before it had gone: it comes in afresh.
-            (left, clock, runner) = (nil, passed, nil)
+            (left, clock, runner) = (false, passed, nil)
         }
 
         guard let kind = animal.simulation as? any TalkSimulation.Type else { return }
         let size = SIMD2(Float(now.columns), Float(Self.rows)) * Float(IslandAnimal.art)
         let voice = now.trace?.take(passed) ?? 0
         let field: [Float]
-        var cross = TalkCrossing.at(columns: now.columns, open: clock, leaving: left)
+        var cross = TalkCrossing.at(columns: now.columns, open: clock, gone: now.leaving ? now.gone : 0)
         if now.still {
             level += (voice - level) * Float(1 - exp(-passed * 2.5))
             field = kind.still(talkingIn: size, voice: level)
