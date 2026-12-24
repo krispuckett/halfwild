@@ -229,6 +229,12 @@ struct MarkdownTests {
         #expect(height("9. a\n\n10. a", at: size) == height("8. a\n\n9. a", at: size))
     }
 
+    /// At the largest text sizes a point three levels in still has room for a long word.
+    @MainActor @Test(arguments: [DynamicTypeSize.large, .accessibility1, .accessibility3, .accessibility5])
+    func aDeepPointKeepsItsWordsWhole(_ size: DynamicTypeSize) {
+        #expect(height("1. a\n   - b\n     - Dandelions", at: size) == height("1. a\n   - b\n     - c", at: size))
+    }
+
     /// Each number fits its column, and one of a single digit has the column it always had.
     @MainActor @Test func theColumnHoldsItsBiggestNumber() {
         #expect(MarkdownView.columns(for: [step(9, "a"), bullet("b", 1)], size: 20) == [19, 19, 19])

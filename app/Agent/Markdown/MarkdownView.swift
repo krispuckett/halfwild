@@ -31,6 +31,7 @@ struct MarkdownView: View {
     private let parsed: ParsedMarkdown?
 
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// `messageID`: the reply these words are, so its parse is kept rather than made again on
     /// every redraw.
@@ -152,8 +153,9 @@ struct MarkdownView: View {
                                                     enabled: item.checked != true))
                             #endif
                     }
-                    // Under another item, the marker starts where that one's words do.
-                    .padding(.leading, columns.prefix(item.level).reduce(0) { $0 + $1 + 8 })
+                    // Under another item, the marker starts where that one's words do. At the largest
+                    // text sizes that left too little room and split words, so the step in is small.
+                    .padding(.leading, columns.prefix(item.level).reduce(0) { $0 + (typeSize.isAccessibilitySize ? 24 : $1 + 8) })
                     // Written with a blank line between, items stand as far apart as blocks.
                     .padding(.top, item.spaced ? style.blockSpacing - Self.itemSpacing : 0)
                 }
