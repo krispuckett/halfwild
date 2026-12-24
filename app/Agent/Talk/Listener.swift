@@ -663,9 +663,8 @@ final class Listener {
         let format = input.outputFormat(forBus: 0)
         guard Self.isReal(format), let tap else { throw Problem("The microphone didn't come up. Try again.") }
         input.removeTap(onBus: 0)
-        // About 100 ms per buffer, the bottom of the range the tap supports. The
-        // analyzer's converter takes the classic buffer type, so each one is copied.
-        try input.installAudioTap(onBus: 0, bufferSize: 4800, format: format) { buffer, time in
+        // The analyzer's converter takes the classic buffer type, so each one is copied.
+        try input.installAudioTap(onBus: 0, bufferSize: Self.tenth(at: format.sampleRate), format: format) { buffer, time in
             tap.handle(AVAudioPCMBuffer(copying: buffer), time)
         }
         if !engine.isRunning {
@@ -675,6 +674,11 @@ final class Listener {
         if watchers.isEmpty { watchers = Self.watchForStops(of: engine, for: self) }
         return format
     }
+
+    /// A tenth of a second, the bottom of the range the tap supports, at the rate the mic has. A fixed 4,800
+    /// was three times that on a headset's 16,000 a second: more of the voice than the scene keeps
+    /// (VoiceTrace), and more to lose at the end of a take.
+    nonisolated static func tenth(at rate: Double) -> AVAudioFrameCount { AVAudioFrameCount((rate / 10).rounded(.up)) }
 
     private func replaceEngine() {
         if let engine {

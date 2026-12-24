@@ -38,6 +38,36 @@ struct VoiceTraceTests {
         #expect(trace.take(0.02) == 0)
     }
 
+    /// A headset's mic gives far fewer samples a second. In the buffers the mic is asked for, its voice is
+    /// the same picture: none of it is thrown away, and the scene never waits for the next.
+    @Test(arguments: [24_000.0, 16_000])
+    func aHeadsetsVoiceIsWhole(_ rate: Double) {
+        func picture(_ rate: Double) -> [Float] {
+            let trace = VoiceTrace(), buffer = Int(Listener.tenth(at: rate))
+            var said = 0, drawn: [Float] = []
+            for frame in 1...180 {
+                // The mic hands over what's full by now, and the scene takes a sixtieth of a second.
+                while Double(said + buffer) / rate <= Double(frame) / 60 {
+                    let samples = (said..<said + buffer).map { i in
+                        let t = Double(i) / rate
+                        return Float(sin(t * 1400) * (0.02 + 0.3 * pow(sin(t * 12), 2)))
+                    }
+                    samples.withUnsafeBufferPointer { trace.hear($0.baseAddress!, count: $0.count, rate: rate) }
+                    said += buffer
+                }
+                drawn.append(trace.take(1.0 / 60))
+            }
+            return drawn
+        }
+        let far = zip(picture(rate), picture(48_000)).map { abs($0 - $1) }.max() ?? 1
+        #expect(far < 0.1, "\(far) from the phone's own mic")
+    }
+
+    /// A tenth of a second, whatever the rate.
+    @Test func theMicIsAskedForATenthOfASecond() {
+        #expect([48_000.0, 44_100, 24_000, 16_000, 11_025].map(Listener.tenth(at:)) == [4800, 4410, 2400, 1600, 1103])
+    }
+
     /// Half a buffer of a voice, then half of quiet, come out as both.
     @Test func aBufferKeepsItsShape() {
         let trace = VoiceTrace(), rate = 48_000.0
