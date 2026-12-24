@@ -112,6 +112,7 @@ test("search takes punctuation and quotes without breaking, and an empty search 
 
 test("search words: markdown marks and links are left out; each word is a quoted prefix", () => {
   assert.equal(plainWords("It opens at **8**. [Map](https://example.com)\n\n```card\n{}\n```"), "It opens at 8. Map");
+  assert.equal(plainWords("[Wren](https://example.com/Wren_(bird)) sings (at dawn), and [so](https://example.com) (do) finches"), "Wren sings (at dawn), and so (do) finches", "an address may have brackets in it");
   assert.deepEqual(searchWords('den "tist'), { match: '"den"* "tist"*', inside: [] });
   assert.deepEqual(searchWords("   "), { match: "", inside: [] });
 });
