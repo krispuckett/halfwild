@@ -3,12 +3,13 @@ import Foundation
 /// Markdown down to plain words: a quote's, and the thinking island's reply.
 enum PlainReply {
     static func from(_ markdown: String) -> String {
-        var text = markdown
+        // Code fenced on one line is part of the words, as the thread shows it. A block of it goes.
+        let unfenced = markdown.replacingOccurrences(of: "`{3,}([^`\\n]+)`{3,}", with: "`$1`", options: .regularExpression)
+            .replacingOccurrences(of: "```[\\s\\S]*?```", with: "", options: .regularExpression)
+        var text = InlineMarkdown.plainWikilinks(unfenced)
         for (pattern, replacement) in [
-            ("```[\\s\\S]*?```", ""),
             ("!\\[[^\\]]*\\]\\([^)]*\\)", ""),
             ("\\[([^\\]]+)\\]\\([^)]*\\)", "$1"),
-            ("\\[\\[([^\\]|]+)(\\|[^\\]]+)?\\]\\]", "$1"),
             ("(?m)^#{1,6}\\s+", ""),
             ("\\*\\*([^*]+)\\*\\*", "$1"),
             ("(?<![*\\w])\\*([^*]+)\\*(?![*\\w])", "$1"),

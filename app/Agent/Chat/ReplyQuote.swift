@@ -18,7 +18,7 @@ extension MessageQuote {
     /// At most `max` characters of plain words; with no words, what it carried.
     static func excerpt(_ message: Message, max: Int = 160) -> String {
         var words = message.audio != nil ? VoiceMemoText.words(message.body) : PlainReply.from(message.body)
-        for (pattern, replacement) in [("(?m)^[ \\t]{0,3}(>\\s?|[-*+]\\s+|\\d+\\.\\s+)", ""), ("[*_`~|]", ""), ("\\s+", " ")] {
+        for (pattern, replacement) in [("(?m)^[ \\t]*(>\\s?|[-*+]\\s+|\\d{1,3}[.)]\\s+)", ""), ("[*_`~|]", ""), ("\\s+", " ")] {
             words = words.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
         }
         words = words.trimmingCharacters(in: .whitespaces)
@@ -50,7 +50,7 @@ extension MessageQuote {
 
     private static func wholeWords(_ message: Message) -> String {
         var words = message.audio != nil ? VoiceMemoText.words(message.body) : PlainReply.from(message.body)
-        for (pattern, replacement) in [("(?m)^[ \\t]{0,3}(>\\s?|[-*+]\\s+|\\d+\\.\\s+)", ""), ("[*_`~|]", ""),
+        for (pattern, replacement) in [("(?m)^[ \\t]*(>\\s?|[-*+]\\s+|\\d{1,3}[.)]\\s+)", ""), ("[*_`~|]", ""),
                                        ("[ \\t]+", " "), ("\\s*\\n\\s*", "\n")] {
             words = words.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
         }
@@ -62,7 +62,7 @@ extension MessageQuote {
     /// its code, which a quote leaves out. Not kept: a reply still coming in is new at every word.
     static func spoken(_ message: Message) -> String {
         var message = message
-        message.markdown = message.markdown?.replacingOccurrences(of: "(?m)^[ \\t]*(```.*|[ \\t|:-]*-{2,}[ \\t|:-]*)$", with: "",
+        message.markdown = message.markdown?.replacingOccurrences(of: "(?m)^[ \\t]*(`{3,}[^`\\n]*|[ \\t|:-]*-{2,}[ \\t|:-]*)$", with: "",
                                                                   options: .regularExpression)
         return wholeWords(message)
     }

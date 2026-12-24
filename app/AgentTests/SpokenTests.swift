@@ -18,6 +18,31 @@ struct SpokenTests {
         #expect(spoken("Run this:\n\n```sh\n./halfwild doctor\n```") == "Run this:\n./halfwild doctor")
     }
 
+    /// A command fenced on one line shows as words, so it's read and quoted too, and what's around it stays.
+    @Test func aCommandOnOneLineIsRead() {
+        #expect(spoken("Run this:\n```npm install```\nThen open it.") == "Run this:\nnpm install\nThen open it.")
+        #expect(spoken("```npm install``` first, then:\n```sh\nnpm test\n```\nDone.") == "npm install first, then:\nnpm test\nDone.")
+        #expect(PlainReply.from("```npm install```") == "npm install")
+        #expect(PlainReply.from("Use ```npm install``` then\n```npm test``` here") == "Use npm install then\nnpm test here")
+        // A block of code is still left out of a quote.
+        #expect(PlainReply.from("Run this:\n```sh\nnpm install\n```\nDone.") == "Run this:\n\nDone.")
+    }
+
+    /// Double brackets are read as they show: a link's own words, and a shell's test left alone in code.
+    @Test func doubleBracketsAreReadAsTheyShow() {
+        #expect(PlainReply.from("See [[Garden plan|the plan]] and [[Beans]].") == "See the plan and Beans.")
+        #expect(PlainReply.from("Try `[[ -f a || -f b ]]` first.") == "Try [[ -f a || -f b ]] first.")
+    }
+
+    /// Points three levels in, and numbers with a bracket, lose their marks like the rest.
+    @Test func deepPointsAreReadWithoutTheirMarks() {
+        #expect(spoken("1. Soil\n    - Sieve it\n    - Water it\n2. Seeds") == "Soil\nSieve it\nWater it\nSeeds")
+        #expect(spoken("- a\n   - b\n     - c") == "a\nb\nc")
+        #expect(spoken("1) a\n2) b") == "a\nb")
+        // A year isn't a number in a list.
+        #expect(spoken("It was in\n2026. Then it rained.") == "It was in\n2026. Then it rained.")
+    }
+
     /// Where a message was branched or moved from is said, as it shows: yours in its own words, and the
     /// agent's with how long it took.
     @MainActor @Test func whereAMessageCameFromIsSaid() {
