@@ -53,6 +53,7 @@ struct MessagePhoto: View {
             image = found
             failed = found == nil
         }
+        .putAwayFromOutside { showsFull = false }
         .fullScreenCover(isPresented: $showsFull) {
             if let image { PhotoViewer(image: image) }
         }

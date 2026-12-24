@@ -206,6 +206,11 @@ struct ChatScreen: View {
             todosFull = false
             attachMode = .closed
         }
+        .putAwayFromOutside {
+            upcomingOpen = false
+            todosFull = false
+            attachMode = .closed
+        }
         // The to-dos went (the server answered 404): the card and the page go with them.
         .onChange(of: model.showsTodos) { _, shows in
             if !shows {
@@ -799,6 +804,10 @@ struct Composer: View {
         .onChange(of: model.currentThreadID) {
             photoSelection = []
             for index in attachments.indices { attachments[index].pickerID = nil }
+        }
+        .putAwayFromOutside {
+            showsCamera = false
+            showsFiles = false
         }
         .fullScreenCover(isPresented: $showsCamera) {
             CameraPicker { image in

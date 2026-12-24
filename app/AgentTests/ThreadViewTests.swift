@@ -251,6 +251,51 @@ struct ThreadViewTests {
         #expect(await asked() == 2)
     }
 
+    /// A sheet or a full screen photo left open.
+    private struct Covered: View {
+        let sheet: Bool
+        @State private var up = true
+
+        var body: some View {
+            Color.clear
+                .putAwayFromOutside { up = false }
+                .sheet(isPresented: Binding { sheet && up } set: { up = $0 }) { Text("Transcript") }
+                .fullScreenCover(isPresented: Binding { !sheet && up } set: { up = $0 }) { Text("Photo") }
+        }
+    }
+
+    /// Opened from outside the app (a notification, an island, a link), a thread or a to-do is there to be
+    /// seen: a photo or a memo's transcript stood over it. What's opened from inside leaves them, and so does
+    /// a link to nowhere.
+    @Test(arguments: [true, false]) func whatCoversTheChatGoesForTheOutside(sheet: Bool) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let model = AppModel(client: StandInClient()), inboxs = IntentInbox.model
+        IntentInbox.model = model
+        defer { IntentInbox.model = inboxs }
+        let asks: [() throws -> Void] = [
+            { IntentInbox.post(.openThread(AppModel.messagesThreadID)) },
+            { IntentInbox.post(.openTodo("r_1")) },
+            { model.handle(try #require(URL(string: "\(Brand.scheme)://thread/t_garden"))) },
+            { model.handle(try #require(URL(string: "\(Brand.scheme)://reminder/r_1"))) },
+        ]
+        for ask in asks {
+            let window = UIWindow(windowScene: scene)
+            let host = UIHostingController(rootView: Covered(sheet: sheet).environment(model))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            await until { host.presentedViewController?.isBeingPresented == false }
+            try #require(host.presentedViewController != nil)
+            model.perform(.openThread(AppModel.messagesThreadID))
+            model.handle(try #require(URL(string: "\(Brand.scheme)://thread/..%2Fsettings")))
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(host.presentedViewController?.isBeingDismissed == false)
+            try ask()
+            await until { host.presentedViewController == nil }
+            #expect(host.presentedViewController == nil)
+        }
+    }
+
     /// What only showed on screen is said too: a notice, a reply that failed, the same reason again, and
     /// the Mac going out of reach. Another thread coming on screen says nothing.
     @Test func voiceOverHearsWhatWentWrong() async throws {

@@ -1124,7 +1124,16 @@ final class AppModel {
 
     // MARK: Requests from outside the app
 
-    /// A request from a notification or a Live Activity (Intents.swift).
+    /// Each time something was opened from outside the app: a notification, an island, a link. What covers
+    /// the chat goes then (`putAwayFromOutside`); a request from inside the app leaves it.
+    private(set) var outsideRequests = 0
+
+    func performFromOutside(_ action: IntentAction) {
+        outsideRequests += 1
+        perform(action)
+    }
+
+    /// A request from a notification or a Live Activity (Intents.swift), or from inside the app.
     func perform(_ action: IntentAction) {
         showsThreads = false
         switch action {
@@ -1155,17 +1164,18 @@ final class AppModel {
         guard url.scheme == Brand.scheme else { return }
         switch url.host() {
         case "pair":
-            // Never moves a paired app to another host without asking (pair).
+            // Never moves a paired app to another host without asking (pair), which can't come up under a photo.
+            outsideRequests += 1
             pair(link: url.absoluteString)
         case "thread":
             // Through perform, so the panel closes first.
-            if let id = opens(url.lastPathComponent) { perform(.openThread(id)) }
+            if let id = opens(url.lastPathComponent) { performFromOutside(.openThread(id)) }
         case "reminder":
             // A to-do's link (reminder/<id>?thread=<id>): the thread its card is in, or the home
             // thread when the link names none.
             let thread = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first { $0.name == "thread" }?.value
-            perform(.openThread(thread.flatMap(opens) ?? Self.messagesThreadID))
+            performFromOutside(.openThread(thread.flatMap(opens) ?? Self.messagesThreadID))
         default:
             break
         }

@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// What a notification or a Live Activity asked of the app. The tap opens the app and leaves
 /// the request here, and the app's model picks it up (at once if it's running, else on launch).
@@ -32,7 +32,22 @@ enum IntentInbox {
     private static func deliver() {
         guard let model, let action = pending else { return }
         pending = nil
-        model.perform(action)
+        model.performFromOutside(action)
+    }
+}
+
+extension View {
+    /// What this puts over the chat goes when something is opened from outside the app: left up, a photo,
+    /// the camera or a card hid the thread a notification had just opened.
+    func putAwayFromOutside(_ putAway: @escaping () -> Void) -> some View { modifier(PutAwayFromOutside(putAway: putAway)) }
+}
+
+private struct PutAwayFromOutside: ViewModifier {
+    @Environment(AppModel.self) private var model: AppModel?
+    let putAway: () -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: model?.outsideRequests) { putAway() }
     }
 }
 #endif

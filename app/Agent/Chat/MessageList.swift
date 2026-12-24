@@ -734,6 +734,7 @@ struct MemoGist: View {
             }
             .animation(reduceMotion ? nil : Theme.spring, value: gist)
         }
+        .putAwayFromOutside { reading = false }
         .sheet(isPresented: $reading) {
             MemoTranscript(title: gist ?? "Voice memo", words: words)
         }
