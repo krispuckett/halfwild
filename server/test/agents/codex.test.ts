@@ -325,6 +325,8 @@ test("only what Codex means as the answer is kept", async () => {
   assert.equal(shown(await hear(message("1", "Let me see.", "commentary"), message("2", "It's open.", "final_answer"))), "It's open.");
   assert.equal(shown(await hear(message("1", "Let me see.", null), message("2", "It's open.", null))), "It's open.", "with no phase, the last one is the answer");
   assert.equal(shown(await hear(message("1", "It's open.", "partial_answer"), message("2", "Checking parking.", "commentary"), message("3", "Parking is free.", "final_answer"))), "It's open.\n\nParking is free.");
+  // turn.ts may keep an opening that's set aside, so a part of the answer is never set aside and said again.
+  assert.ok(!(await hear(message("1", "It's open.", "partial_answer"), message("2", "Adding that.", "commentary"), message("3", "Done.", "final_answer"))).some((e) => e.type === "restart"));
   const delta = (d: string): [string, object] => ["item/agentMessage/delta", { itemId: "1", delta: d }];
   assert.equal(shown(await hear(delta("It's "), delta("opne."), message("1", "It's open.", "final_answer"))), "It's open.", "the finished message is the true one");
 });

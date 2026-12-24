@@ -18,7 +18,7 @@ import { agentSettings, file, type Config, DEFAULT_REPLIES } from "./config.ts";
 import { HELLO, cut, plainWords, type Quote, type Store, type Row } from "./store.ts";
 import { AgentError, SessionLost, onStop, type Agent, type AgentEvent, type AgentTool, type Code, type Turn, type Variant } from "./agents/agent.ts";
 import { agentKey, makeAgent } from "./agents/index.ts";
-import { failure, OUT_OF_STEPS } from "./agents/words.ts";
+import { failure, OUT_OF_STEPS, steps } from "./agents/words.ts";
 import type { ToolServer } from "./agents/tool-server.ts";
 import { CARD_RULES, cardNotes, cards, visible } from "./cards.ts";
 import { firstWords, nameIn, NAME_NOTE, ONLY_A_NAME } from "./names.ts";
@@ -466,7 +466,7 @@ export class Turns {
     let raw = "";
     let preamble = ""; // what was said before a tool, kept in case nothing comes after it
     let answers: string[] = []; // answers said before a to-do was added or changed, which stay
-    let onlyTodos: boolean | undefined; // whether each step since these words began was a to-do's; undefined before the first
+    let onlyTodos: boolean | undefined; // whether each tool used since these words began was a to-do's; undefined before the first
     const words = () => [...answers, raw].map(visible).reduce(together);
     let session: string | undefined;
     let lastSent = 0;
@@ -487,7 +487,11 @@ export class Turns {
     const hear = (event: AgentEvent) => {
       switch (event.type) {
         case "text": case "say":
-          if (!raw) onlyTodos = undefined;
+          if (!raw) {
+            // Another tool ran since, so those were on the way to these words too.
+            if (onlyTodos === false) { preamble = [...answers, preamble].join("\n\n"); answers = []; }
+            onlyTodos = undefined;
+          }
           raw = event.type === "say" ? event.text : raw + event.text;
           return show();
         case "restart":
@@ -500,7 +504,8 @@ export class Turns {
         case "step":
           // A step can take a minute, so what was said before it goes first.
           if (held) flush();
-          onlyTodos = onlyTodos !== false && tools.some((t) => t.group === event.tool && t.status === event.words);
+          // Trying again isn't a tool, so an answer said before it stays one.
+          if (event.words !== steps.retry().words) onlyTodos = onlyTodos !== false && tools.some((t) => t.group === event.tool && t.status === event.words);
           job.status = { text: event.words, ...(event.tool ? { tool: event.tool } : {}) };
           job.broadcast("status", job.status);
           this.tell("status", job, event.words);

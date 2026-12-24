@@ -290,10 +290,8 @@ export class Hearing {
     if (before.phase === "partial_answer" || before.phase === "final_answer") {
       this.kept += before.text + "\n\n";
       this.events.add({ type: "text", text: "\n\n" });
-    } else {
-      this.events.add({ type: "restart" });
-      if (this.kept) this.events.add({ type: "text", text: this.kept });
-    }
+    } else if (this.kept) this.events.add({ type: "say", text: this.kept }); // back to what's already the answer
+    else this.events.add({ type: "restart" });
   }
 
   private finished(item: any) {

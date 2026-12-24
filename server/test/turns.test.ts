@@ -114,6 +114,22 @@ test("a short opening, or one before a search, is still only on the way to the a
   assert.equal(stored(store), "It opens at 8.");
 });
 
+test("a kept opening goes when another tool runs after it, and stays when the agent only tried again", async () => {
+  const { send, store } = bench(async function* (turn, n) {
+    yield { type: "text", text: ANSWER };
+    yield steps.halfwild(turn.tools.find((t) => t.name === "todo_list")!);
+    if (n === 2) yield steps.retry();
+    yield { type: "restart" };
+    if (n === 1) yield steps.search();
+    if (n < 4) yield { type: "text", text: "It opens at 8." };
+    if (n === 3) { yield steps.search(); yield { type: "restart" }; yield { type: "text", text: "It opens at 9." }; }
+    if (n === 4) { yield steps.search(); throw new AgentError("too_many_steps"); }
+  });
+  const kept: string[] = [];
+  for (const n of [1, 2, 3, 4]) { await send(`when? ${n}`); kept.push(stored(store)); }
+  assert.deepEqual(kept, ["It opens at 8.", `${ANSWER}\n\nIt opens at 8.`, "It opens at 9.", `${ANSWER}\n\n${OUT_OF_STEPS}`]);
+});
+
 test("a kept opening brings its card along, once", async () => {
   const block = "\n```card\n" + JSON.stringify({ type: "checklist", title: "Swap", items: ["Milk", "Lemon"] }) + "\n```";
   const { send, store } = bench((turn) => around(turn, ANSWER + block, ["todo_add"], "Milk is on your list." + block));
