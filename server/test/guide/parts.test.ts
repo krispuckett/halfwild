@@ -243,21 +243,28 @@ test("a job is never lost between ending and being looked at, and another progra
   } finally { mac.end(); }
 });
 
-test("Control-C in the middle of a look at a job isn't taken for the job's end", async () => {
+test("a look at a job that ps can't answer isn't taken for the job's end", async () => {
   const mac = await fakeMac();
   const path = process.env.PATH;
   try {
     const jobs = await import(join(mac.kit, "server/guide/jobs.ts"));
     jobs.start("long", ["/bin/sleep", "30"]);
-    // A terminal's Control-C and its closing reach every program in the window, so ps goes with the guide.
-    const bin = join(mac.root, "interrupted");
+    const bin = join(mac.root, "asked");
     mkdirSync(bin);
-    for (const signal of ["INT", "HUP"]) {
-      writeFileSync(join(bin, "ps"), `#!/bin/sh\nkill -${signal} $$\n`, { mode: 0o755 });
+    const answers = (words: string) => {
+      writeFileSync(join(bin, "ps"), `#!/bin/sh\n${words}\n`, { mode: 0o755 });
       process.env.PATH = `${bin}:${path}`;
-      assert.equal(jobs.look("long").state, "running", signal);
+      const { state } = jobs.look("long");
       process.env.PATH = path;
-    }
+      return state;
+    };
+    // A terminal's Control-C and its closing reach every program in the window, so ps goes with the guide.
+    assert.equal(answers("kill -INT $$"), "running");
+    assert.equal(answers("kill -HUP $$"), "running");
+    assert.equal(answers("echo '(sh)'"), "running", "what ps says of one that's still starting, on a busy Mac");
+    assert.equal(answers("echo '<defunct>'"), "none");
+    assert.equal(answers("echo /bin/sh -c other"), "none", "another program has its number now");
+    assert.equal(answers("exit 1"), "none");
     assert.equal(jobs.look("long").state, "running");
     jobs.endMine();
     while (jobs.look("long").state === "running") await new Promise((r) => setTimeout(r, 5));

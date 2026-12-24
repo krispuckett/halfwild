@@ -20,11 +20,12 @@ export type State = { state: "none" | "running" | "done" | "failed"; log: string
 
 /**
  * Still this job's own process. After a restart its number may be anyone's, so its command line has to name the job.
- * Control-C and a closed window end the ps that's asking too. That's no answer, so the job counts as going.
+ * Two answers say nothing yet, so the job counts as going and is asked about again: none at all, when Control-C or a
+ * closed window ended ps too, and "(sh)", when a busy Mac is still starting the job and ps can't read its command line.
  */
 const alive = (pid: number, name: string) => {
   const { status, stdout } = spawnSync("ps", ["-ww", "-o", "command=", "-p", String(pid)], { encoding: "utf8" });
-  return status === null || stdout.includes(path(name, "exit"));
+  return status === null || /^\(.+\)\s*$/.test(stdout) || stdout.includes(path(name, "exit"));
 };
 const text = (file: string) => { try { return readFileSync(file, "utf8"); } catch { return ""; } };
 
