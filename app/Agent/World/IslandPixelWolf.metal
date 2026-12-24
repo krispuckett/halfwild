@@ -1,4 +1,5 @@
 #include "WorldKit.h"
+#include "TalkKit.h"
 
 /// Pixel wolf (IslandPixelWolfSim): a grey wolf that tracks something we never see through the snow
 /// at night. First its drawings, then the world it goes through, then the scene.
@@ -1067,3 +1068,5 @@ static inline float3 wo_coat(int code, bool gust, bool snowy, WWLight W, int2 ce
     if (c.x < 0.02 && !(home && wolf)) return black;
     return half4(half3(saturate(sk_linear_to_srgb(sk_oklab_to_linear(c)))), 1.0h);
 }
+
+TALK_SCENE(islandPixelWolfTalk, islandPixelWolf)

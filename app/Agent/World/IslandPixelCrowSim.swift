@@ -35,7 +35,7 @@ import simd
 ///          (0 the near wing's, 1 the far wing's, 2 and 3 its feathers'), plus its light across the
 ///          stream times 4 (0 inner, 1 the lit top edge, 2 the deep lowest row), plus its heat (0
 ///          to 3.9); 256 and up a spark (PixelCrowCosmos)
-final class IslandPixelCrowSim: IslandSimulation {
+final class IslandPixelCrowSim: TalkSimulation {
     static let rate: Double = 120
 
     /// One art pixel, points: four pixels of a 3x screen, which every phone with an island has.
@@ -366,10 +366,34 @@ final class IslandPixelCrowSim: IslandSimulation {
 
     private let cosmos: PixelCrowCosmos
 
-    init(size: SIMD2<Float>) {
-        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), 300)
+    // The message bar (TalkSimulation): your voice is starlight off its wings.
+    var talk: TalkCues?
+    /// Across the bar, more of it behind than ahead: the voice needs the room.
+    private static let talkingAt: Float = 0.66
+    /// Art pixels a second, always the same, so a word is as long whenever you say it.
+    private static let talkingSpeed: Float = 84
+    /// How far the voice reaches over and under its middle at its loudest, art pixels.
+    private static let voiceReach: Float = 15
+    /// The clear rows it leaves at the bar's foot.
+    private static let voiceFoot = 4
+    private var voice = TalkTrail()
+    /// Since it was told to leave.
+    private var going: Float = 0
+
+    convenience init(size: SIMD2<Float>) { self.init(size: size, columns: 300, floats: 16384) }
+
+    /// In the message bar, flying in.
+    convenience init(talkingIn size: SIMD2<Float>) {
+        self.init(size: size, columns: 640, floats: 65536)
+        talk = TalkCues()
+        cosmos.near = false
+    }
+
+    /// `most` columns, and as many rows as `floats` numbers have room for.
+    private init(size: SIMD2<Float>, columns most: Int, floats: Int) {
+        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), most)
         // The field is at most 16384 floats, so a bigger frame than the island's gives up rows.
-        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (16384 - Self.header) / columns)
+        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (floats - Self.header) / columns)
         cosmos = PixelCrowCosmos(columns: columns, rows: rows)
         let n = Self.streams * Self.capacity * Self.stride
         points = .allocate(capacity: n)
@@ -409,9 +433,9 @@ final class IslandPixelCrowSim: IslandSimulation {
     // MARK: Where things sit
 
     /// Where the raven holds while flying, before it wanders.
-    private var home: SIMD2<Float> { SIMD2((Float(columns) * 0.56).rounded(), Float(rows) - 19) }
+    private var home: SIMD2<Float> { SIMD2((Float(columns) * (talk == nil ? 0.56 : Self.talkingAt)).rounded(), Float(rows) - 19) }
     /// Where its toes come down: low, left of the middle, so the star has the open side.
-    private var perchAt: SIMD2<Float> { SIMD2((Float(columns) * 0.42).rounded(), Float(rows) - 10) }
+    private var perchAt: SIMD2<Float> { SIMD2((Float(columns) * (talk == nil ? 0.42 : Self.talkingAt)).rounded(), Float(rows) - 10) }
     private var perchBody: SIMD2<Float> { perchAt - SIMD2(0, Self.feet) }
     /// Where the star it lets go sets itself, from the perched body.
     private static let starAt = SIMD2<Float>(39, 0)
@@ -447,7 +471,8 @@ final class IslandPixelCrowSim: IslandSimulation {
             cruise = min(cruise + 34 * min(burst, 1), 215)
             // The opening: the world is already going by as it comes in.
             cruise *= 0.35 + 0.65 * smooth(0, 0.8, open)
-            speed += (cruise - speed) * (1 - exp(-dt * 7))
+            if talk != nil { cruise = Self.talkingSpeed }
+            speed += (cruise - speed) * (1 - exp(-dt * (talk == nil ? 7 : 12)))
             scroll += Double(speed * dt)
         }
         shiftWorld()
@@ -461,7 +486,12 @@ final class IslandPixelCrowSim: IslandSimulation {
 
         let hook = shown + point(Self.bill, frame)
         if !landing { catching() }
-        feed(dt: dt, open: open)
+        if let talk {
+            // It leaves the raven under its wings, and rises and falls with it by half.
+            voice.lay(talk.voice, row: home.y + (shown.y - home.y) * 0.4, to: Int(shown.x) - 4 + whole)
+        } else {
+            feed(dt: dt, open: open)
+        }
         move(dt: dt)
         for r in 0..<Self.streams where live[r] > 0 { burnDown(r) }
 
@@ -579,7 +609,7 @@ final class IslandPixelCrowSim: IslandSimulation {
         if waiting > 0 {
             waiting -= 1
             beginBig()
-        } else if open > 2.6, clock - lastCatch > 5.2 - 2.4 * min(warm, 1) {
+        } else if talk == nil, open > 2.6, clock - lastCatch > 5.2 - 2.4 * min(warm, 1) {
             lastCatch = clock
             ownCount += 1
             haste = 1
@@ -728,7 +758,9 @@ final class IslandPixelCrowSim: IslandSimulation {
         }
         target.x = clamp(target.x, -30, Float(columns) - 30)
         let k: Float = open < 1.5 ? 16 : act == .fly ? 20 : 26
-        pos.x += (target.x - pos.x) * (1 - exp(-dt * (open < 1.5 ? 16 : act == .fly || act == .glide || act == .look ? 5 : 20)))
+        if let talk {
+            flyThroughBar(dt: dt, open: open, across: ahead + 6 * sin(0.31 * clock + 0.4), leaving: talk.leaving)
+        } else { pos.x += (target.x - pos.x) * (1 - exp(-dt * (open < 1.5 ? 16 : act == .fly || act == .glide || act == .look ? 5 : 20))) }
         pos.y += (target.y - pos.y) * (1 - exp(-dt * k))
         if dt > 0 { climb += ((wander - wandered) / dt - climb) * (1 - exp(-dt * 6)) }
         // Nose up on a climb, down on a fall, with a little hold so it never flickers.
@@ -737,6 +769,19 @@ final class IslandPixelCrowSim: IslandSimulation {
         } else if abs(climb) < 0.5 {
             pitch = 1
         }
+    }
+
+    /// In the message bar: in from the left as the bar opens, a place to hold, and off to the right
+    /// when the talking is over.
+    private func flyThroughBar(dt: Float, open: Float, across: Float, leaving: Bool) {
+        if leaving {
+            going += dt
+            pos.x += (90 + 1500 * going) * dt
+            return
+        }
+        let u = min(open / 0.85, 1)
+        let to = home.x + across * 0.6 * smooth(0.6, 2, open)
+        pos.x = u < 1 ? -24 + (to + 24) * (1 - pow(1 - u, 3)) : pos.x + (to - pos.x) * (1 - exp(-dt * 4))
     }
 
     // MARK: Drawing choices
@@ -1048,7 +1093,59 @@ final class IslandPixelCrowSim: IslandSimulation {
             lay(r)
             draw(r, cols: cols, rows: rws)
         }
+        if talk != nil { drawVoice() }
         storage.withUnsafeMutableBufferPointer { cosmos.paintNear($0.baseAddress! + Self.header) }
+    }
+
+    /// The voice in the message bar. It leaves the wings as upright strokes of light, each as long as
+    /// you were loud, and further back they come apart into stars: the middles go first, and the
+    /// star at either end of a stroke goes last, so a word is drawn in stars before it's gone.
+    private func drawVoice() {
+        storage.withUnsafeMutableBufferPointer { f in
+            let out = f.baseAddress! + Self.header
+            func put(_ x: Int, _ y: Int, _ value: Float) {
+                guard x >= 0, x < columns, y >= 0, y < rows - 1 else { return }
+                let i = y * columns + x
+                if painted[i] == 0 {
+                    painted[i] = 1
+                    touched[touchedCount] = Int32(i)
+                    touchedCount += 1
+                }
+                out[i] = value
+            }
+            func spark(_ hue: Int, _ step: Int, _ x: Int) -> Float {
+                PixelCrowCosmos.middle + Float(hue * 8 + min(max(step, 0), 7, max(min(x, columns - 1 - x) / 2, 0)))
+            }
+            let front = max(shown.x, 1)
+            for x in 0..<columns {
+                guard let laid = voice.soft(x + whole) else { continue }
+                let away = front - 4 - Float(x), old = clamp(away / front, 0, 1)
+                let middle = Int(laid.row.rounded()), number = x + whole
+                // Every third column of the world has a stroke, so they go by with it and never crawl.
+                guard number % 3 == 0 else {
+                    // Between them only the thread they stand on, until it breaks up too.
+                    if Self.hash(number, 23) % 100 > Int(old * 150) - 20 { put(x, middle, max(0.60 - 0.45 * old, 0.1)) }
+                    continue
+                }
+                // No two quite alike, as feathers are, so a loud word has no flat top.
+                let own = 0.70 + 0.30 * Float(Self.hash(number, 19) % 100) / 100
+                let n = Int((laid.said * own * clamp(away / 9, 0, 1) * Self.voiceReach).rounded())
+                let under = max(min(n, rows - Self.voiceFoot - 2 - middle), 0)
+                for dy in -n...(under + 1) {
+                    let end = n > 1 && (dy == -n || dy == under + 1)
+                    let along = n == 0 ? 0 : abs(Float(dy) - 0.5) / (Float(dy > 0 ? under : n) + 0.5)
+                    // How long this pixel lasts: its own luck, and longer toward the ends.
+                    let lasts = 0.16 + 0.5 * Float(Self.hash(number &* 31 &+ dy, 29) % 100) / 100
+                    if end {
+                        put(x, middle + dy, spark(old < 0.45 ? 5 : 4, (own > 0.86 ? 7 : 5) - Int(old * 4), x))
+                    } else if old < lasts {
+                        put(x, middle + dy, clamp((1.14 - 0.62 * along) * (0.74 + 0.26 * laid.said) * (1 - 0.7 * old), 0.1, 3.9))
+                    } else if Self.hash(number &* 17 &+ dy, 37) % 9 == 0 {
+                        put(x, middle + dy, spark(Self.hash(number, dy + 40) % 3 == 0 ? 4 : 2, 5 - Int(old * 4), x))
+                    }
+                }
+            }
+        }
     }
 
     /// Gathers stream `r`'s points into columns, then smooths the center line. These loops run for
@@ -1234,12 +1331,21 @@ final class IslandPixelCrowSim: IslandSimulation {
         dirty = true
     }
 
-    static func settled(size: SIMD2<Float>) -> [Float] {
-        let sim = IslandPixelCrowSim(size: size)
+    static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float] {
+        let sim = IslandPixelCrowSim(talkingIn: size)
+        sim.voice = .level(voice, row: sim.home.y, from: 12, to: Int(sim.perchBody.x) - 20)
+        return sim.perched()
+    }
+
+    static func settled(size: SIMD2<Float>) -> [Float] { IslandPixelCrowSim(size: size).perched() }
+
+    /// Its one still picture.
+    private func perched() -> [Float] {
+        let sim = self
         sim.frame = Pose.stand
         sim.act = .land
         sim.shown = sim.perchBody
-        sim.cosmos.settle(raven: sim.shown, star: sim.shown + starAt,
+        sim.cosmos.settle(raven: sim.shown, star: sim.shown + Self.starAt,
                           perch: SIMD3(PixelCrowCosmos.Piece.horn + 1, Int(sim.perchAt.x) - PixelCrowCosmos.hornHold.x, Int(sim.perchAt.y) - PixelCrowCosmos.hornHold.y))
         sim.write()
         return sim.field
@@ -1356,6 +1462,8 @@ final class PixelCrowCosmos {
     private var crowded = false
     /// Where the world was when the answer came: nothing new comes up after it.
     var closed: Double = .infinity
+    /// Whether anything goes by close in front: not where your voice is behind it.
+    var near = true
     private var rest: Float = 1
     /// The perch: the piece plus 1 (0 for none), its top left corner.
     var perch = SIMD3<Int>(0, 0, 0)
@@ -1808,8 +1916,10 @@ final class PixelCrowCosmos {
         layer(4, 1, pace: 0.52, gap: 210, start: 190, depth: 1) { i in
             (i % 2 == 0 ? Piece.longDust : Piece.thinDust, i % 2 == 0 ? 52 : 34, i % 3 == 1)
         }
-        layer(7, 1, pace: 1.9, gap: 900, start: 640, depth: 2) { i in
-            i % 2 == 0 ? (Piece.nearBoulder, 58, false) : (Piece.nearRock, 56, i % 4 == 1)
+        if near {
+            layer(7, 1, pace: 1.9, gap: 900, start: 640, depth: 2) { i in
+                i % 2 == 0 ? (Piece.nearBoulder, 58, false) : (Piece.nearRock, 56, i % 4 == 1)
+            }
         }
         if comet.z >= 0 { set(5, Piece.comet, Int(comet.x.rounded()), Int(comet.y.rounded()), 1, false) }
         if perch.x > 0 { set(Self.slots - 2, perch.x - 1, perch.y, perch.z, 3, false) }

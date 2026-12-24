@@ -31,7 +31,7 @@ import simd
 ///   10, 11 the bough's snow on its back, from here to here along it from its middle (99, 99 for none)
 ///   12-51  the world's lights and pieces (PixelWolfWorld)
 ///   52...  the grid, row by row from the top (PixelWolfWorld, ww_spark)
-final class IslandPixelWolfSim: IslandSimulation {
+final class IslandPixelWolfSim: TalkSimulation {
     static let rate: Double = 120
 
     /// One art pixel, points: four pixels of a 3x screen, which every phone with an island has.
@@ -256,9 +256,44 @@ final class IslandPixelWolfSim: IslandSimulation {
     /// The snow on its back: seconds since it began to land, and since it began to be shaken off.
     private var snowed: Float = -1, shaken: Float = -1
 
-    init(size: SIMD2<Float>) {
+    // The message bar (TalkSimulation): your voice is the sky's light, standing over the snow it has crossed.
+    var talk: TalkCues?
+    static var lift: Int { 4 }
+    /// Across the bar, more of it behind than ahead: the voice needs the room.
+    private static let talkingAt: Float = 0.66
+    /// Where it starts, off the frame, and how long it is on its way in.
+    private static let outside: Float = -34, entering: Float = 1.0
+    private var voice = TalkTrail()
+    /// Since it was told to leave.
+    private var going: Float = 0
+    /// How far it still is from its place across the bar, or past it.
+    private var astray: Float = 0
+    /// Still on its way in: its prints are laid as its paws come down.
+    private var arriving = false
+
+    convenience init(size: SIMD2<Float>) { self.init(size: size, floats: 16384) }
+
+    /// In the message bar, trotting in.
+    convenience init(talkingIn size: SIMD2<Float>) {
+        self.init(size: SIMD2(min(size.x, 640 * Self.art), size.y), floats: 65536)
+        talk = TalkCues()
+        arriving = true
+        trotting = true
+        lost = true
+        x = Int(Self.outside)
+        astray = Self.outside - Float(place)
+        clear()
+        world.crossing(from: SIMD2(Float(x), Float(Self.ground) - 18))
+        line()
+    }
+
+    /// Where it holds in the message bar.
+    private var place: Int { Int((Float(columns) * Self.talkingAt).rounded()) }
+
+    /// As many rows as `floats` numbers have room for.
+    private init(size: SIMD2<Float>, floats: Int) {
         columns = max(Int((size.x / Self.art).rounded(.up)), 8)
-        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (16384 - Self.header) / columns)
+        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (floats - Self.header) / columns)
         storage = [Float](repeating: 0, count: Self.header + columns * rows)
         storage[0] = 1
         storage[1] = Float(columns)
@@ -516,20 +551,24 @@ final class IslandPixelWolfSim: IslandSimulation {
         at += dx
         if dx > 0 { pan(moving: true) }
         // How fast this frame's gait goes, pixels a second, and how many it is drawn for.
-        let walk = 23 + 7 * warm, trot = 47 + 24 * warm
+        let walk = 23 + 7 * warm, trot = talk == nil ? 47 + 24 * warm : Self.talkingSpeed * hurry
         let gait = b < Body.trot ? (walk, Float(1)) : b < Body.point ? (trot, 2) : (max(trot * 0.75, 30), 2)
         let ticks = now.ticks > 0 ? now.ticks : -now.ticks * 60 * gait.1 / gait.0
         left = max(ticks + over, 0.2)
-        going = Float(dx) * 60 / max(ticks, 0.5)
+        pace = Float(dx) * 60 / max(ticks, 0.5)
         land(b)
         happen(now.event)
     }
-    private var going: Float = 0
+    private var pace: Float = 0
 
     /// Each paw that has just come down sets off the print under it.
     private func land(_ b: Int) {
         let i = b * 4
         let down = (Self.paws[i].y >= 0, Self.paws[i + 1].y >= -1, Self.paws[i + 2].y >= 0, Self.paws[i + 3].y >= -1)
+        if arriving {
+            if down.0, !stood.0 { world.mark(at: at + Int(Self.paws[i].x), near: true, cooled: 0) }
+            if down.1, !stood.1 { world.mark(at: at + Int(Self.paws[i + 1].x), near: false, cooled: 0) }
+        }
         if Self.lays(b), !now.flip, !ended {
             if down.0, !stood.0 { world.press(at + Int(Self.paws[i].x), near: true, speed: speed) }
             if down.1, !stood.1 { world.press(at + Int(Self.paws[i + 1].x), near: false, speed: speed) }
@@ -581,6 +620,7 @@ final class IslandPixelWolfSim: IslandSimulation {
     /// The frame follows it a whole pixel at a time, and only as the wolf's own frame changes, or by
     /// itself while the wolf stands.
     private func pan(moving: Bool) {
+        guard talk == nil else { return }
         let d = wanted - x
         guard d != 0 else { return }
         if moving {
@@ -591,6 +631,33 @@ final class IslandPixelWolfSim: IslandSimulation {
         }
         x += d > 0 ? 1 : -1
         panned = 0
+    }
+
+    /// Art pixels a second in the message bar, always the same, so a word is as long whenever you say it.
+    private static let talkingSpeed: Float = 72
+    /// How much quicker its legs go on the way in and out.
+    private var hurry: Float { going > 0 ? 2.1 : 1 + 1.1 * min(abs(astray) / 60, 1) }
+
+    /// In the message bar: in from the left as the bar opens, a place to hold, and off to the right
+    /// when the talking is over. The snow goes by as ever; it covers more ground than its steps do,
+    /// too quickly to see, and once it's in its place no paw slips.
+    private func crossBar(dt: Float, open: Float, leaving: Bool) {
+        if leaving {
+            going += dt
+            astray += (70 + 1500 * going) * dt
+        } else {
+            let u = min(open / Self.entering, 1)
+            astray = (Self.outside - Float(place)) * (1 - u) * (1 - u)
+        }
+        let on = place + Int(astray.rounded()) - x
+        x += on
+        at += on
+        planAt += on
+        if arriving, astray == 0 {
+            arriving = false
+            lost = false
+            replan()
+        }
     }
 
     // MARK: The head
@@ -657,7 +724,7 @@ final class IslandPixelWolfSim: IslandSimulation {
         }
         if life.landed >= 0 {
             if !ended { finish() }
-        } else if !ended, act == .none {
+        } else if !ended, act == .none, talk == nil {
             if asked > 0 {
                 asked -= 1
                 begin(Act(rawValue: met % 5)!)
@@ -675,7 +742,9 @@ final class IslandPixelWolfSim: IslandSimulation {
 
         left -= dt * 60
         var n = 0
+        if let talk { crossBar(dt: dt, open: open, leaving: talk.leaving) }
         while left <= 0, n < 8 { next(over: left); n += 1 }
+        if let talk { voice.lay(talk.voice, row: 0, to: at - 19) }
         if now.dx == 0 { pan(moving: false) }
         if now.head >= 0 { wary = false }
         if !ended, act == .none || waiting < 80 { line() }
@@ -693,7 +762,7 @@ final class IslandPixelWolfSim: IslandSimulation {
         if snowed >= 0 { snowed = min(snowed + dt, 9) }
         if shaken >= 0 { shaken += dt; if shaken > 0.3 { snowed = -1; shaken = -1 } }
 
-        speed += (going - speed) * (1 - exp(-dt * 10))
+        speed += (pace - speed) * (1 - exp(-dt * 10))
         let b = Int(now.body)
         let nose = point(Self.nose, head: head)
         let answered = life.landed
@@ -711,7 +780,7 @@ final class IslandPixelWolfSim: IslandSimulation {
         world.step(dt: dt, scroll: Double(at - x), nose: nose, mouth: point(Self.mouth, head: head),
                    heart: SIMD2(Float(x), Float(Self.ground) - 18 - lift), speed: speed, thinking: warm,
                    alert: act == .point && now.dx == 0 ? 1 : 0)
-        if lost, !ended, act == .none { lost = false; replan() }
+        if lost, !ended, act == .none, !arriving { lost = false; replan() }
     }
 
     // MARK: The field
@@ -724,7 +793,7 @@ final class IslandPixelWolfSim: IslandSimulation {
     private func write() {
         storage.withUnsafeMutableBufferPointer { s in
             let f = s.baseAddress!
-            world.paint(f + Self.header)
+            world.paint(f + Self.header, voice: talk == nil ? nil : voice, from: x - 19)
             world.write(f + Self.worldAt, scroll: Double(at - x))
             let b = Int(now.body)
             f[4] = Float(x + (now.flip ? -1 : 1) * Self.shift[b])
@@ -740,14 +809,24 @@ final class IslandPixelWolfSim: IslandSimulation {
         }
     }
 
-    static func settled(size: SIMD2<Float>) -> [Float] {
-        let s = IslandPixelWolfSim(size: size)
+    static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float] {
+        let s = IslandPixelWolfSim(talkingIn: size)
+        s.voice = .level(voice, row: 0, from: 12, to: s.place - 22)
+        return s.sitting(at: s.place)
+    }
+
+    static func settled(size: SIMD2<Float>) -> [Float] { IslandPixelWolfSim(size: size).sitting(at: home) }
+
+    /// Its one still picture.
+    private func sitting(at home: Int) -> [Float] {
+        let s = self
         s.now = Cue(body: Int16(Body.sit), head: Int16(Head.situs), ticks: 1)
         s.head = Head.situs
         s.x = home
         s.at = home
         s.gust = 99
-        s.world.settle(wolf: SIMD2(Float(home), Float(ground) - 18), mouth: s.point(Self.mouth, head: Head.howlwide) + SIMD2(1, 0), print: home + 26)
+        s.world.settle(wolf: SIMD2(Float(home), Float(Self.ground) - 18), mouth: s.point(Self.mouth, head: Head.howlwide) + SIMD2(1, 0), print: home + 26,
+                       howled: s.talk == nil)
         s.dirty = true
         return s.field
     }
@@ -806,7 +885,7 @@ final class PixelWolfWorld {
     /// The cells painted last time.
     private let touched: UnsafeMutablePointer<Int32>
     private var touchedCount = 0
-    private let touchedMost = 4000
+    private let touchedMost: Int
 
     /// One print: where its middle is in the world, which side, seconds since it woke (-1 while it is
     /// dark), how far it has cooled, seconds since a paw was in it.
@@ -868,6 +947,8 @@ final class PixelWolfWorld {
     init(columns: Int, rows: Int) {
         self.columns = columns
         self.rows = rows
+        // The message bar's frame is wider, and your voice is in it.
+        touchedMost = columns > 180 ? columns * 60 : 4000
         touched = .allocate(capacity: touchedMost)
         prints = .allocate(capacity: Self.printMost)
         prints.initialize(repeating: Print(), count: Self.printMost)
@@ -903,6 +984,13 @@ final class PixelWolfWorld {
             prints[i].woke = 1
             prints[i].cooled = cooled
         }
+    }
+
+    /// In the message bar: it comes in from off the frame, its light with it.
+    func crossing(from heart: SIMD2<Float>) {
+        light = heart + SIMD2(6, 0)
+        nose = heart + SIMD2(26, 5)
+        prints.update(repeating: Print(), count: Self.printMost)
     }
 
     /// Whatever is still dark is taken up: the wolf has changed its mind about where it goes.
@@ -1027,15 +1115,15 @@ final class PixelWolfWorld {
     func hush() { if howling >= 0, hushed < 0 { hushed = 0 } }
 
     /// The still for Reduce Motion: the curtains open over it, the last print at its feet.
-    func settle(wolf: SIMD2<Float>, mouth at: SIMD2<Float>, print x: Int) {
+    func settle(wolf: SIMD2<Float>, mouth at: SIMD2<Float>, print x: Int, howled: Bool = true) {
         light = wolf
         strength = 1
         rest = 0
         ending = 9
         clock = 4
         mouth = SIMD2(at.x.rounded(), at.y.rounded())
-        howling = 9
-        hushed = 9
+        howling = howled ? 9 : -1
+        hushed = howled ? 9 : -1
         sway = 2.2
         prints.update(repeating: Print(), count: Self.printMost)
         prints[0] = Print(x: x, side: 0, woke: 9, last: true, there: true)
@@ -1185,13 +1273,14 @@ final class PixelWolfWorld {
 
     /// Everything that glows, painted into the grid at `f`: call it once a frame. It clears what it
     /// painted the frame before.
-    func paint(_ f: UnsafeMutablePointer<Float>) {
+    func paint(_ f: UnsafeMutablePointer<Float>, voice: TalkTrail? = nil, from tail: Int = 0) {
         for n in 0..<touchedCount { f[Int(touched[n])] = 0 }
         touchedCount = 0
         if howling >= 0 { paintCurtains(f) }
         paintSnow(f, 0)
         paintTrail(f)
         if hole.age >= 0 { paintHole(f) }
+        if let voice { paintVoice(f, voice, from: tail) }
         paintSnow(f, 1)
         paintBreath(f)
         paintBits(f)
@@ -1409,6 +1498,38 @@ final class PixelWolfWorld {
             }
         }
     }
+
+    /// The voice in the message bar: a curtain of the sky's light over the snow the wolf has crossed,
+    /// hanging where each word was said and as tall as it was loud. It's the howl's: a bright hem,
+    /// folds that turn slowly, tops that go to the hour's last color. Between words only the hem is left.
+    private func paintVoice(_ f: UnsafeMutablePointer<Float>, _ voice: TalkTrail, from tail: Int) {
+        for x in 0..<max(min(tail, columns), 0) {
+            guard let laid = voice.soft(x + gone) else { continue }
+            let w = Float(x + gone), away = Float(tail - x), old = away / Float(max(tail, 1))
+            let hem = 59.0 + 1.3 * sin(w * 0.11 - clock * 0.9) + 0.7 * sin(w * 0.29 + clock * 0.6)
+            let lean = 1.7 * sin(w * 0.115 + clock * 0.5)
+            let fold = 0.5 + 0.5 * sin(w * 0.44 + lean - clock * 1.1)
+            let ray = sin(w * 1.27 + 2.1 * lean - clock * 0.8)
+            let bright = fold > 0.72 ? 0 : fold > 0.36 ? (ray > 0.62 ? 0 : 1) : (ray > 0.70 ? 1 : 2)
+            let tall = laid.said * min(away / 10, 1) * Self.voiceReach * (0.74 + 0.20 * fold + 0.06 * ray)
+            let foot = Int(hem.rounded()), top = Int(tall.rounded())
+            // It fades as it goes back, a step at a time.
+            let down = bright + Int(old * 2.6)
+            if top < 2 {
+                dot(f, x, foot, Self.middle, old < 0.4 ? 2 : 3, max(4 - Int(old * 3), 1))
+                continue
+            }
+            for j in 0..<top {
+                let v = Float(j) / Float(top)
+                var (band, step) = j == 0 ? (7, 4) : v < 0.16 ? (bright == 0 ? 0 : 1, 7) : v < 0.38 ? (1, 6) : v < 0.60 ? (2, 5) : v < 0.82 ? (3, 4) : (4, 3)
+                step = max(step - down, 1)
+                if bright == 2 && band == 0 { band = 1 }
+                dot(f, x, foot - j, Self.middle, band, step)
+            }
+        }
+    }
+    /// How far up the voice reaches at its loudest, art pixels.
+    private static let voiceReach: Float = 27
 
     // MARK: The field
 

@@ -99,6 +99,9 @@ protocol TalkSimulation: IslandSimulation {
     init(talkingIn size: SIMD2<Float>)
     /// Nil in the island, where the turn alone drives it.
     var talk: TalkCues? { get set }
+    /// How many rows the bar holds its frame up. An animal whose ground is at the frame's foot asks
+    /// for a few, so the bar's edge never cuts it.
+    static var lift: Int { get }
     /// The still picture for Reduce Motion, with your voice at `voice`.
     static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float]
 }
@@ -123,6 +126,7 @@ final class TalkSimRunner<Simulation: TalkSimulation>: TalkRunning {
 }
 
 extension TalkSimulation {
+    static var lift: Int { 0 }
     static func talkRunner(size: SIMD2<Float>) -> any TalkRunning { TalkSimRunner<Self>(size: size) }
 }
 

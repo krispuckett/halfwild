@@ -180,7 +180,7 @@ final class TalkStage: NSObject, @unchecked Sendable {
             let numbers = TalkRenderer.Numbers(
                 sun: SIMD4(Float(sky.elevation), sky.morning ? -1 : 1, sky.morning ? 1 : 0, 0),
                 moon: SIMD4(Float(sky.moonCycle), Float(sky.moonAltitude), sky.moonRising ? -1 : 1, sky.south ? 1 : 0),
-                top: Float(Self.over), opened: Float(min(cross.opened, 1e6)), closed: Float(min(cross.closed, 1e6)),
+                top: Float(Self.over - kind.lift), opened: Float(min(cross.opened, 1e6)), closed: Float(min(cross.closed, 1e6)),
                 edge: Float(TalkCrossing.edge))
             renderer?.draw(field, numbers, into: drawable.texture) { $0.present(drawable) }
         }

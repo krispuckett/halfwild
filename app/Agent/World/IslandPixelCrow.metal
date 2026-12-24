@@ -13,6 +13,7 @@
 // The raven is drawn frames, below as codes for what each pixel asks of the light.
 
 #include "WorldKit.h"
+#include "TalkKit.h"
 
 // BEGIN SPRITES
 /// Every frame of the raven: 193 drawings in 5550 rows. A row is runs of one code, a byte
@@ -2258,3 +2259,5 @@ static inline float3 pc_raven(int code, int f, int2 q, ICCosmos C, int2 cell, fl
     if (c.x < 0.02 && !(home && isBird)) return black;
     return half4(half3(saturate(sk_linear_to_srgb(sk_oklab_to_linear(c)))), 1.0h);
 }
+
+TALK_SCENE(islandPixelCrowTalk, islandPixelCrow)
