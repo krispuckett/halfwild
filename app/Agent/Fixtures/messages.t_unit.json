@@ -1,0 +1,31 @@
+{
+ "messages": [
+  {
+   "id": "m_00223",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-19T19:00:00-07:00",
+   "text": "Plan the river field trip. Keep it to what the kids asked for in their exit tickets."
+  },
+  {
+   "id": "m_00224",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-19T19:03:00-07:00",
+   "markdown": "Three exit tickets said the same thing: more time at the water, less on the bus. So the morning is mostly at the river.\n\n## The river trip\n\n1. **8:15** the bus leaves school\n2. **9:00** nets and jars at the shallow bend\n3. **10:30** water tests: temperature, clarity and pH\n4. **11:45** lunch on the bank, back by 1\n\nPermission slips go home Monday.",
+   "cards": [
+    {
+     "type": "checklist",
+     "title": "Before the trip",
+     "items": [
+      "Send the permission slips home",
+      "Count the nets and jars",
+      "Ask two parents to come along",
+      "Charge the water test kit"
+     ]
+    }
+   ]
+  }
+ ],
+ "before": null
+}

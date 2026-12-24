@@ -1,0 +1,66 @@
+{
+ "messages": [
+  {
+   "id": "m_00215",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-20T17:00:00-07:00",
+   "text": "I want an autumn reading list. Five books, nothing I've read, one of them old."
+  },
+  {
+   "id": "m_00216",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-20T17:02:00-07:00",
+   "markdown": "Five, weighted toward what you've actually finished this year: mysteries, the outdoors, and one long one.\n\n1. **The Moonstone**, Wilkie Collins. A stolen diamond and a houseful of narrators. The old one.\n2. **The Sea Around Us**, Rachel Carson. Short chapters, easy to read between grading.\n3. **Braiding Sweetgrass**, Robin Wall Kimmerer. You've meant to read it all year.\n4. **Lonesome Dove**, Larry McMurtry. Long; save it for winter break.\n5. **Station Eleven**, Emily St. John Mandel. The fast one.\n\nCollins first. It's the closest to the Sherlock Holmes stories, which you finished in July.",
+   "cards": [
+    {
+     "type": "link",
+     "url": "https://bookshop.org/search?keywords=the+moonstone",
+     "title": "The Moonstone",
+     "summary": "Wilkie Collins, 1868. A stolen diamond, told by the people who chased it."
+    },
+    {
+     "type": "checklist",
+     "title": "Autumn list",
+     "items": [
+      "The Moonstone",
+      "The Sea Around Us",
+      "Braiding Sweetgrass",
+      "Lonesome Dove",
+      "Station Eleven"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "m_00217",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-20T18:00:00-07:00",
+   "text": "Which one fits the bus rides best?"
+  },
+  {
+   "id": "m_00218",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-20T18:01:00-07:00",
+   "markdown": "The Sea Around Us. Short chapters, and each one stands on its own."
+  },
+  {
+   "id": "m_filed_1",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-21T13:00:00-07:00",
+   "text": "Started The Moonstone on the bus back from the river. The old butler telling the story is so funny"
+  },
+  {
+   "id": "m_filed_2",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-21T13:01:00-07:00",
+   "text": "That's the part people remember. Collins lets him ramble about his favorite book, and it works. Want his best lines?"
+  }
+ ],
+ "before": null
+}

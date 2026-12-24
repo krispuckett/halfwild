@@ -1,0 +1,154 @@
+Halfwild puts your own AI agent on your iPhone.
+Your Mac runs it, and your phone talks to it.
+
+There's about 12 GB to download, mostly Apple's free tools: about 15 minutes on fast internet, an hour or more on slow.
+
+You'll need your iPhone, on iOS 27 or newer, and its cable.
+On the iPhone: Settings, General, About says which iOS it has.
+Press Return if you have them, or s for a pretend iPhone:
+
+First, Xcode: Apple's free app for making apps.
+
+I've opened it in the App Store. Click Get, then Install.
+It may ask for your Apple Account's password. We can go on while it downloads.
+Press Return once it's on its way:
+
+Which AI should answer you?
+
+  1  Claude, with your Claude plan, like Pro or Max
+  2  OpenAI
+  3  Gemini, from Google
+  4  Practice replies, free, to see it work first
+  5  An agent I already have, in a folder
+
+2 and 3 bill each reply. A ChatGPT or Gemini subscription doesn't cover that.
+No Claude plan? Type key for Claude on a pay as you go account.
+Type a number, or press Return for 1:
+
+Claude Code is on this Mac, and signed in with your plan.
+
+What should your agent be called?
+
+It's the app's name on your phone too.
+Name, or press Return for Halfwild: Robin
+
+And what's your first name?
+Name, or press Return for Sam:
+
+One line Robin should know about you.
+
+Like: I teach fourth grade, and I run in the mornings.
+Press Return to skip it.
+About you: I teach fourth grade
+
+Next, Robin says one short hello to this Mac, and one to your phone.
+Replies use your Claude plan's limits, the same ones Claude itself uses.
+If you've turned on usage credits, going past a limit costs money: claude.ai/settings/usage
+Replies stop at 200 a day. To change that: ~/halfwild/halfwild limit 50
+Press Return when you're ready:
+
+Asking Robin to say hello.
+
+Robin answered in 1 second.
+
+Your phone needs a private way to reach this Mac, from anywhere.
+Tailscale makes one, and it's free.
+
+  1  On this Mac: I've opened it in the App Store. Click Get, then open it and sign in.
+  2  On your iPhone: get Tailscale from the App Store, and sign in with the same account.
+
+I'll go on once this Mac has it.
+
+Tailscale is here, and it isn't connected yet.
+
+I've opened it. Sign in, and say yes when macOS asks to add a VPN.
+I'll go on once this Mac is connected.
+
+This Mac is connected.
+
+Now your iPhone.
+Get Tailscale from the App Store there, and sign in with the same account.
+
+I'll go on once it's connected. If it is already, press Return.
+
+Your iPhone is connected to this Mac.
+
+One thing to know first.
+
+Secure addresses are listed publicly, and this one has your Mac's name in it: sams-macbook-air
+Only your own devices can open it.
+
+To rename it first: login.tailscale.com, Machines, the three dots by this Mac, Edit machine name.
+Press Control-C to go and do that, then run ~/halfwild/halfwild again.
+Press Return to go on:
+
+Making a secure address for this Mac.
+
+One page to approve.
+
+It's Tailscale's, and it's open in your browser. I'll go on after that.
+
+https://login.tailscale.com/f/serve?node=abc123
+
+Checking that your Mac answers at its new address. The first time takes up to a minute.
+
+Your Mac's address works.
+
+Xcode is here, and needs you once. I've opened it.
+
+  1  Agree to its license. It may ask for your Mac's password.
+  2  If it offers to add iOS, leave that ticked and go on.
+  3  In the Xcode menu: Settings, Apple Accounts. Sign in. A free account works.
+
+I'll go on by myself after that.
+Still waiting for its license and your Apple Account.
+
+Getting Xcode's iPhone part, about 8 GB.
+
+I'll make a sound when I need you. If you close this window, it goes on.
+Starting
+
+One last part of Xcode. It draws the app's sky.
+Starting
+
+Plug your iPhone into this Mac and unlock it.
+
+If it asks whether to trust this Mac, tap Trust and type its passcode.
+
+No iPhone handy? Press s for a pretend one on this Mac.
+
+Your iPhone has a switch for apps you make yourself.
+
+  1  On the iPhone: Settings, Privacy & Security, then Developer Mode, near the end.
+  2  Turn it on. The iPhone restarts.
+  3  Unlock it, say yes when it asks again, and type its passcode.
+
+Keep it plugged in. I'll go on once it's on.
+
+Developer Mode is on.
+
+Building Robin for Sam's iPhone.
+
+A few minutes the first time. Keep it plugged in.
+
+Putting Robin on Sam's iPhone.
+
+Robin is on Sam's iPhone.
+
+Keep Robin running all the time?
+
+It starts when you log in, and ~/halfwild/halfwild server --stop ends it. If you say no, it stops when this window closes.
+macOS may say that a background item was added. That's this.
+Press Return for yes, or type n:
+
+Opening Robin on Sam's iPhone and connecting it.
+
+Leave your iPhone unlocked.
+
+Robin is on your iPhone. Say something to it.
+
+It answers while this Mac is on and awake. To keep it awake: System Settings, Battery, Options, then "Prevent automatic sleeping on power adapter when the display is off". Leave it plugged in, with the lid open.
+
+With a free Apple Account, Robin stops opening on Monday, January 7, and it can't notify you while it's closed. To renew it, plug in your iPhone and run ~/halfwild/halfwild phone
+
+To see how it's doing, or change something: ~/halfwild/halfwild

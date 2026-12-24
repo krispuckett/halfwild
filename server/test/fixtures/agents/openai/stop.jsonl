@@ -1,0 +1,16 @@
+{"made": "from published types", "of": "openai 7.80.0, and its error codes guide"}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "msg_1", "type": "message", "status": "in_progress", "role": "assistant", "content": []}}}
+{"say": {"type": "response.output_text.delta", "sequence_number": 2, "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": "One, two", "logprobs": []}}
+{"wait": 5000}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": ""}}}
+{"say": {"type": "response.output_item.done", "sequence_number": 2, "output_index": 0, "item": {"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": "gAAAAsealed"}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 3, "output_index": 1, "item": {"id": "msg_1", "type": "message", "status": "in_progress", "role": "assistant", "content": [], "phase": "final_answer"}}}
+{"say": {"type": "response.output_text.delta", "sequence_number": 4, "item_id": "msg_1", "output_index": 1, "content_index": 0, "delta": "It opens at 8 ", "logprobs": []}}
+{"say": {"type": "response.output_text.delta", "sequence_number": 5, "item_id": "msg_1", "output_index": 1, "content_index": 0, "delta": "and runs ", "logprobs": []}}
+{"say": {"type": "response.output_text.delta", "sequence_number": 6, "item_id": "msg_1", "output_index": 1, "content_index": 0, "delta": "until noon.", "logprobs": []}}
+{"say": {"type": "response.output_item.done", "sequence_number": 7, "output_index": 1, "item": {"id": "msg_1", "type": "message", "status": "completed", "role": "assistant", "content": [{"type": "output_text", "text": "It opens at 8 and runs until noon.", "annotations": [], "logprobs": []}], "phase": "final_answer"}}}
+{"say": {"type": "response.completed", "sequence_number": 8, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": "gAAAAsealed"}, {"id": "msg_1", "type": "message", "status": "completed", "role": "assistant", "content": [{"type": "output_text", "text": "It opens at 8 and runs until noon.", "annotations": [], "logprobs": []}], "phase": "final_answer"}]}}}

@@ -1,0 +1,3 @@
+{"made": "from published types", "of": "@google/genai 3.12.0, and its streaming and errors guides"}
+{"on": "POST /v1beta/interactions"}
+{"answer": {"status": 400, "body": {"error": {"code": "invalid_request", "message": "The request payload is malformed."}}}}

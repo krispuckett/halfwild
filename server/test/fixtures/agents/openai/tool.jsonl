@@ -1,0 +1,15 @@
+{"made": "from published types", "of": "openai 7.80.0, and its error codes guide"}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": ""}}}
+{"say": {"type": "response.output_item.done", "sequence_number": 2, "output_index": 0, "item": {"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": "gAAAAsealed"}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 3, "output_index": 1, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_1", "name": "todo_add", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 4, "item_id": "fc_1", "output_index": 1, "arguments": "{\"title\": \"Buy bread\"}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 5, "output_index": 1, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_1", "name": "todo_add", "arguments": "{\"title\": \"Buy bread\"}"}}}
+{"say": {"type": "response.completed", "sequence_number": 6, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": "gAAAAsealed"}, {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_1", "name": "todo_add", "arguments": "{\"title\": \"Buy bread\"}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "msg_1", "type": "message", "status": "in_progress", "role": "assistant", "content": []}}}
+{"say": {"type": "response.output_text.delta", "sequence_number": 2, "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": "Added.", "logprobs": []}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "msg_1", "type": "message", "status": "completed", "role": "assistant", "content": [{"type": "output_text", "text": "Added.", "annotations": [], "logprobs": []}]}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "msg_1", "type": "message", "status": "completed", "role": "assistant", "content": [{"type": "output_text", "text": "Added.", "annotations": [], "logprobs": []}]}]}}}

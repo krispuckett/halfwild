@@ -1,0 +1,83 @@
+Halfwild puts your own AI agent on your iPhone.
+Your Mac runs it, and your phone talks to it.
+
+You'll need your iPhone, on iOS 27 or newer, and its cable.
+On the iPhone: Settings, General, About says which iOS it has.
+Press Return if you have them, or s for a pretend iPhone:
+
+Found your agent in ~/robin: AGENTS.md, 2 skills and 2 tool servers.
+It runs on Codex 0.179.0.
+
+What may it do there, from your phone?
+
+  1  Read only. It reads the folder and uses its tools. Skills that run scripts won't work.
+     Tools you've already allowed can still change things outside this folder.
+  2  Full. It can also change files and run commands.
+
+Either way, these start by themselves when it answers: linear (mcp.linear.app) and calendar.
+Type a number, or press Return for 1:
+
+linear needs LINEAR_API_KEY. I found it in your shell.
+
+Let your agent's tools use it from your phone too?
+Press Return for yes, or type n:
+
+Codex needs an OpenAI key: a private code that lets this Mac use your account.
+Your Codex login stays as it is.
+
+I found one in your shell, ending 9c1d.
+Press Return to use it, or paste another: Got it, ending 9c1d.
+
+OpenAI knows this key.
+
+What should your agent be called?
+
+It's the app's name on your phone too.
+Name, or press Return for Robin:
+
+Next, Robin says one short hello to this Mac, and one to your phone.
+Both are billed to your OpenAI account, like every reply after them: usually a few cents, more for a long task.
+There's no limit on one reply, only on how many a day: 200. To change that: ~/halfwild/halfwild limit 50
+Press Return when you're ready:
+
+Asking Robin to say hello.
+
+Robin answered in 1 second.
+
+Your iPhone is connected to this Mac.
+
+Making a secure address for this Mac.
+
+Checking that your Mac answers at its new address. The first time takes up to a minute.
+
+Your Mac's address works.
+
+Plug your iPhone into this Mac and unlock it.
+
+If it asks whether to trust this Mac, tap Trust and type its passcode.
+
+No iPhone handy? Press s for a pretend one on this Mac.
+
+Building Robin for Sam's iPhone.
+
+A few minutes the first time. Keep it plugged in.
+
+Putting Robin on Sam's iPhone.
+
+Robin is on Sam's iPhone.
+
+Keep Robin running all the time?
+
+It starts when you log in, and ~/halfwild/halfwild server --stop ends it. If you say no, it stops when this window closes.
+macOS may say that a background item was added. That's this.
+Press Return for yes, or type n:
+
+Opening Robin on Sam's iPhone and connecting it.
+
+Leave your iPhone unlocked.
+
+Robin is on your iPhone. Say something to it.
+
+It answers while this Mac is on and awake. To keep it awake: System Settings, Battery, Options, then "Prevent automatic sleeping on power adapter when the display is off". Leave it plugged in, with the lid open.
+
+To see how it's doing, or change something: ~/halfwild/halfwild

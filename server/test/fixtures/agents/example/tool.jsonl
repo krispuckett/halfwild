@@ -1,0 +1,8 @@
+{"made": "for a made-up program", "of": "example 1.0"}
+{"on": "open"}
+{"answer": {"session": "s1"}}
+{"on": "ask"}
+{"say": {"method": "using", "params": {"name": "todo_add"}}}
+{"tool": "todo_add", "with": {"title": "Buy bread"}}
+{"say": {"method": "words", "params": {"text": "Added."}}}
+{"answer": {}}

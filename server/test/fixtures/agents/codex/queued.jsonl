@@ -1,0 +1,29 @@
+{"made": "from published types", "of": "codex app-server 0.179.0"}
+{"on": "initialize"}
+{"answer": {"userAgent": "{{server}}/0.179.0 (Mac OS 27.2.0; arm64) unknown ({{server}}; 1.0.0)", "codexHome": "/Users/sam/.codex", "platformFamily": "unix", "platformOs": "macos"}}
+{"on": "thread/start"}
+{"answer": {"thread": {"id": "thr_1", "sessionId": "thr_1", "preview": "", "ephemeral": false, "modelProvider": "{{server}}", "createdAt": 1797800000, "turns": []}, "model": "gpt-6.2-sol", "modelProvider": "{{server}}", "serviceTier": null, "cwd": "{{folder}}", "runtimeWorkspaceRoots": ["{{folder}}"], "instructionSources": [], "approvalPolicy": "never", "approvalsReviewer": "user", "sandbox": {"type": "readOnly", "networkAccess": false}, "activePermissionProfile": {"id": "{{profile}}", "extends": null}, "reasoningEffort": "medium"}}
+{"on": "experimentalFeature/list"}
+{"answer": {"data": [{"name": "shell_tool", "stage": "stable", "displayName": null, "description": null, "announcement": null, "enabled": false, "defaultEnabled": true}], "nextCursor": null}}
+{"on": "turn/start"}
+{"answer": {"turn": {"id": "turn_1", "items": [], "status": "inProgress", "error": null}}}
+{"say": {"method": "turn/started", "params": {"threadId": "thr_1", "turn": {"id": "turn_1", "items": [], "status": "inProgress", "error": null}}}}
+{"say": {"method": "item/started", "params": {"item": {"type": "agentMessage", "id": "msg_turn_1_1", "text": "", "phase": "final_answer"}, "threadId": "thr_1", "turnId": "turn_1", "startedAtMs": 1797800000000}}}
+{"say": {"method": "item/agentMessage/delta", "params": {"threadId": "thr_1", "turnId": "turn_1", "itemId": "msg_turn_1_1", "delta": "It opens at 8 "}}}
+{"say": {"method": "item/agentMessage/delta", "params": {"threadId": "thr_1", "turnId": "turn_1", "itemId": "msg_turn_1_1", "delta": "and runs "}}}
+{"say": {"method": "item/agentMessage/delta", "params": {"threadId": "thr_1", "turnId": "turn_1", "itemId": "msg_turn_1_1", "delta": "until noon."}}}
+{"say": {"method": "item/completed", "params": {"item": {"type": "agentMessage", "id": "msg_turn_1_1", "text": "It opens at 8 and runs until noon.", "phase": "final_answer"}, "threadId": "thr_1", "turnId": "turn_1", "completedAtMs": 1797800000000}}}
+{"say": {"method": "turn/completed", "params": {"threadId": "thr_1", "turn": {"id": "turn_1", "items": [], "status": "completed", "error": null}}}}
+{"on": "thread/resume"}
+{"answer": {"thread": {"id": "thr_1", "sessionId": "thr_1", "preview": "", "ephemeral": false, "modelProvider": "{{server}}", "createdAt": 1797800000, "turns": []}, "model": "gpt-6.2-sol", "modelProvider": "{{server}}", "serviceTier": null, "cwd": "{{folder}}", "runtimeWorkspaceRoots": ["{{folder}}"], "instructionSources": [], "approvalPolicy": "never", "approvalsReviewer": "user", "sandbox": {"type": "readOnly", "networkAccess": false}, "activePermissionProfile": {"id": "{{profile}}", "extends": null}, "reasoningEffort": "medium"}}
+{"on": "experimentalFeature/list"}
+{"answer": {"data": [{"name": "shell_tool", "stage": "stable", "displayName": null, "description": null, "announcement": null, "enabled": false, "defaultEnabled": true}], "nextCursor": null}}
+{"on": "turn/start"}
+{"answer": {"turn": {"id": "turn_2", "items": [], "status": "inProgress", "error": null}}}
+{"say": {"method": "turn/started", "params": {"threadId": "thr_1", "turn": {"id": "turn_2", "items": [], "status": "inProgress", "error": null}}}}
+{"say": {"method": "item/started", "params": {"item": {"type": "agentMessage", "id": "msg_turn_2_1", "text": "", "phase": "final_answer"}, "threadId": "thr_1", "turnId": "turn_2", "startedAtMs": 1797800000000}}}
+{"say": {"method": "item/agentMessage/delta", "params": {"threadId": "thr_1", "turnId": "turn_2", "itemId": "msg_turn_2_1", "delta": "It opens at 8 "}}}
+{"say": {"method": "item/agentMessage/delta", "params": {"threadId": "thr_1", "turnId": "turn_2", "itemId": "msg_turn_2_1", "delta": "and runs "}}}
+{"say": {"method": "item/agentMessage/delta", "params": {"threadId": "thr_1", "turnId": "turn_2", "itemId": "msg_turn_2_1", "delta": "until noon."}}}
+{"say": {"method": "item/completed", "params": {"item": {"type": "agentMessage", "id": "msg_turn_2_1", "text": "It opens at 8 and runs until noon.", "phase": "final_answer"}, "threadId": "thr_1", "turnId": "turn_2", "completedAtMs": 1797800000000}}}
+{"say": {"method": "turn/completed", "params": {"threadId": "thr_1", "turn": {"id": "turn_2", "items": [], "status": "completed", "error": null}}}}

@@ -1,0 +1,12 @@
+{
+  "Simulator Target Bundle": "com.example.agent",
+  "aps": {
+    "alert": {
+      "title": "Halfwild",
+      "body": "Found it. The hardware store on Main has the hinges, open until 7."
+    },
+    "category": "AGENT_REPLY",
+    "thread-id": "messages"
+  },
+  "threadId": "messages"
+}

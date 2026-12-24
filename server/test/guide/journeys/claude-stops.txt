@@ -1,0 +1,49 @@
+= missing
+
+Claude Code isn't on this Mac.
+
+It's Claude's own program, and a paid Claude plan covers it. Get it here, and sign in to it with your plan:
+
+  https://code.claude.com/docs/en/setup
+
+Once that's done, type ~/halfwild/halfwild and press Return.
+
+= old
+
+The Claude Code on this Mac is too old for this.
+
+Update it. Type this in Terminal, and press Return:
+
+  claude update
+
+Once that's done, type ~/halfwild/halfwild and press Return.
+
+= signed out
+
+Claude Code on this Mac is signed out.
+
+Sign in with your Claude plan. Type this in Terminal, and press Return:
+
+  claude auth login
+
+Once that's done, type ~/halfwild/halfwild and press Return.
+
+= run out
+
+Claude Code's sign-in on this Mac has run out.
+
+That happens now and then. Sign in again with your Claude plan. Type this in Terminal, and press Return:
+
+  claude auth login
+
+Once that's done, type ~/halfwild/halfwild and press Return.
+
+= a Console account
+
+Claude Code on this Mac isn't signed in with a plan, so each reply would be billed.
+
+Sign in again with your Claude plan. Type this in Terminal, and press Return:
+
+  claude auth login
+
+Once that's done, type ~/halfwild/halfwild and press Return.

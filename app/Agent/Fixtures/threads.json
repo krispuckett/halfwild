@@ -1,0 +1,58 @@
+{
+ "threads": [
+  {
+   "id": "messages",
+   "kind": "home",
+   "title": "Messages",
+   "updatedAt": "2026-09-22T18:54:00-07:00",
+   "preview": "Due tomorrow: buy the rain barrels.",
+   "unread": 2
+  },
+  {
+   "id": "t_capture",
+   "kind": "work",
+   "title": "Rain garden",
+   "updatedAt": "2026-09-22T18:21:00-07:00",
+   "preview": "Here's the list. Tick them off as they land.",
+   "unread": 0,
+   "pinned": true
+  },
+  {
+   "id": "t_saturday",
+   "kind": "work",
+   "title": "Slow Saturday",
+   "updatedAt": "2026-09-21T14:31:00-07:00",
+   "preview": "Done. 75 easy, still out the door at 7, so coffee lands at 8:30.",
+   "unread": 0,
+   "pinned": false
+  },
+  {
+   "id": "t_reading",
+   "kind": "work",
+   "title": "Autumn reading",
+   "updatedAt": "2026-09-20T18:01:00-07:00",
+   "preview": "That's the part people remember. Collins lets him ramble about his favorite book, and it works.",
+   "unread": 1,
+   "pinned": false
+  },
+  {
+   "id": "t_unit",
+   "kind": "work",
+   "title": "River trip",
+   "updatedAt": "2026-09-19T19:03:00-07:00",
+   "preview": "Three exit tickets said the same thing: more time at the water, less on the bus.",
+   "unread": 0,
+   "pinned": false
+  },
+  {
+   "id": "t_heater",
+   "kind": "work",
+   "title": "Water heater",
+   "updatedAt": "2026-09-13T19:02:00-07:00",
+   "preview": "Not yet. The plumber gave it a few more years.",
+   "unread": 0,
+   "pinned": false,
+   "archived": true
+  }
+ ]
+}

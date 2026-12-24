@@ -1,0 +1,26 @@
+// The values that make this app yours. Change them, then run ./halfwild sim or ./halfwild phone
+// to build.
+
+// The name on your Home Screen, in Siri and in every permission prompt.
+BRAND_NAME = Halfwild
+
+// A reverse-domain prefix you own, like com.yourname. Every id in the app starts with it.
+BRAND_BUNDLE_PREFIX = com.example
+
+// Your Apple Developer Team ID: developer.apple.com, Account, Membership details.
+// Leave it empty for the simulator. A phone build needs it.
+BRAND_TEAM =
+
+// The link your pairing QR code opens. Lowercase letters only.
+BRAND_URL_SCHEME = halfwild
+
+// Pushes (replies and pings while the app is closed) need a paid Apple Developer Program team.
+// Set NO to put the app on your own phone with a free Apple Account: it builds without push,
+// and you see new replies when you open it.
+BRAND_PUSH = YES
+
+// Built from the values above. Leave these as they are.
+BRAND_AGENT_ENTITLEMENTS_YES = Agent/Agent.entitlements
+BRAND_AGENT_ENTITLEMENTS_NO = Agent/AgentNoPush.entitlements
+BRAND_APP_ID = $(BRAND_BUNDLE_PREFIX).agent
+DEVELOPMENT_TEAM = $(BRAND_TEAM)

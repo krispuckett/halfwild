@@ -1,0 +1,70 @@
+{
+ "messages": [
+  {
+   "id": "m_00219",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-21T13:00:00-07:00",
+   "text": "Plan a slow Saturday. Walk early, coffee, nothing after 2."
+  },
+  {
+   "id": "m_00220",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-21T13:01:00-07:00",
+   "markdown": "Here's the shape of it:\n\n- **7:00** out the door, 90 minutes easy\n- **8:45** coffee at the turnaround\n- **10:00** home, shower, read\n- **after 2** nothing planned, and I've kept it that way\n\nWind picks up in the afternoon, so the early start does double duty.",
+   "cards": [
+    {
+     "type": "place",
+     "name": "Riverside Coffee",
+     "address": "418 Main St, Springfield, OR",
+     "note": "Opens 7am. Benches out front.",
+     "url": "https://example.com/riverside-coffee"
+    },
+    {
+     "type": "choice",
+     "question": "Want a reminder?",
+     "options": [
+      "Friday night",
+      "Saturday 6:30am",
+      "No reminder"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "m_00221",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-21T14:00:00-07:00",
+   "text": "Friday night"
+  },
+  {
+   "id": "m_00222",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-21T14:01:00-07:00",
+   "markdown": "Friday at 9pm: \"early walk tomorrow, shoes by the door.\""
+  },
+  {
+   "id": "m_00223",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-21T14:30:00-07:00",
+   "text": "Make the walk 75 minutes. Legs are still heavy from Thursday's run.",
+   "quote": {
+    "id": "m_00220",
+    "role": "agent",
+    "excerpt": "Here's the shape of it: 7:00 out the door, 90 minutes easy 8:45 coffee at the turnaround 10:00 home, shower, read after 2 nothing planned, and I've kept it tha…"
+   }
+  },
+  {
+   "id": "m_00224",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-21T14:31:00-07:00",
+   "markdown": "Done. **75 easy**, still out the door at 7, so coffee lands at 8:30 and you're home by 9:45. The rest of the day stays empty."
+  }
+ ],
+ "before": null
+}

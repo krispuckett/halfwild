@@ -1,0 +1,42 @@
+Halfwild
+Copyright (c) 2026 Kris Puckett. Released under the MIT License (see LICENSE).
+
+This repo builds on other people's work. Their terms stay with their work.
+
+The world and the animals (app/Agent/World)
+  - Hash without Sine, by Dave Hoskins (2014). MIT License. sk_hash in ShapeKit.h.
+  - OKLAB, by Björn Ottosson (2020). Public domain, also offered under the MIT License.
+    The color matrices in ShapeKit.h.
+  The full notices, and the well-known techniques used there, are in
+  app/Agent/World/CREDITS.md.
+
+The server's packages (installed by npm into node_modules folders, not part of this repo)
+  - @anthropic-ai/claude-agent-sdk, by Anthropic. Installed only when Claude runs
+    on an API key, into server/agents/claude/node_modules. Not under the MIT License: it has its own
+    terms, in the package's README and LICENSE.md, and using it is subject to Anthropic's
+    legal agreements. Those replies use your own Anthropic API key.
+  - qrcode, by Ryan Day and contributors. MIT License.
+  - zod, by Colin McDonnell and contributors. MIT License.
+
+Tools ./halfwild downloads when a Mac doesn't have them (into .tools, not part of this repo)
+  - Node.js, from nodejs.org. Its own license covers it and what it's built with, and comes
+    in the download.
+  - XcodeGen, by Yonas Kolb, from github.com/yonaskolb/XcodeGen. MIT License.
+
+Agents and services you may connect (none are part of this repo, and ./halfwild installs none of them)
+  - Claude Code, by Anthropic, with your own sign-in and your own Claude plan, under
+    Anthropic's terms: code.claude.com/docs/en/legal-and-compliance. It runs unchanged, and
+    Halfwild never reads or keeps its sign-in.
+  - OpenAI's API and Codex. Codex is under the Apache License 2.0. Replies use your own OpenAI
+    API key, under OpenAI's terms.
+  - Google's Gemini API, with your own key, and Antigravity, with your own Google sign-in. Each
+    is under Google's terms, and Antigravity runs unchanged.
+  - Models on your Mac, through Ollama, LM Studio or llama.cpp. Each app and model has its own
+    license.
+  - Tailscale, which carries your iPhone's calls to your Mac, under Tailscale's terms.
+  Halfwild isn't made or endorsed by any of these companies. Their names belong to them.
+
+Apple
+  - The app's icons are SF Symbols, drawn by iOS at run time. SF Symbols belong to Apple and
+    are used under Apple's terms for apps on Apple platforms. They are not covered by this
+    repo's license.

@@ -1,0 +1,19 @@
+{
+ "messages": [
+  {
+   "id": "m_00225",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-13T19:00:00-07:00",
+   "text": "Should we replace the water heater before winter?"
+  },
+  {
+   "id": "m_00226",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-13T19:02:00-07:00",
+   "markdown": "Not yet. The plumber gave it a few more years, the new anode went in this spring, and the price the plumber gave you holds until the holidays anyway. Revisit in the spring."
+  }
+ ],
+ "before": null
+}

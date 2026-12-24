@@ -1,0 +1,11 @@
+node_modules
+data.db*
+persona.md
+config.json
+tls
+workspace
+pair-qr.png
+*.p8
+.env
+logs
+persona.md.bak*

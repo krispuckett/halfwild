@@ -1,0 +1,3 @@
+{"made": "from published types", "of": "@google/genai 3.12.0, and its streaming and errors guides"}
+{"on": "POST /v1beta/interactions"}
+{"answer": {"status": 401, "body": {"error": {"code": "authentication", "message": "The API key is missing, invalid, or expired."}}}}

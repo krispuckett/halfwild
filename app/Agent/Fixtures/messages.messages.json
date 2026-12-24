@@ -1,0 +1,1478 @@
+{
+ "messages": [
+  {
+   "id": "m_00001",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-01T19:00:00-07:00",
+   "text": "what's on my to-dos tomorrow"
+  },
+  {
+   "id": "m_00002",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-01T19:02:00-07:00",
+   "text": "Two: parent conferences at 3:30 and picking up the car at 5."
+  },
+  {
+   "id": "m_00003",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-01T20:32:00-07:00",
+   "text": "remind me to call the garage at 9"
+  },
+  {
+   "id": "m_00004",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-01T20:34:00-07:00",
+   "text": "Done. 9am tomorrow, \"call the garage about the brakes.\""
+  },
+  {
+   "id": "m_00005",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-01T22:41:00-07:00",
+   "text": "what changed on the new field trip form"
+  },
+  {
+   "id": "m_00006",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-01T22:43:00-07:00",
+   "text": "Two things. It needs a second signature now, and it's due a week earlier, on the 7th."
+  },
+  {
+   "id": "m_00007",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-02T01:27:00-07:00",
+   "text": "we're low on oat milk"
+  },
+  {
+   "id": "m_00008",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-02T01:29:00-07:00",
+   "text": "Noted. I'll bring it up when you plan the week."
+  },
+  {
+   "id": "m_00009",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-02T04:50:00-07:00",
+   "text": "Conferences start at 3:30. You wanted to bring the reading logs."
+  },
+  {
+   "id": "m_00010",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-02T05:50:00-07:00",
+   "text": "what did I say about the rain garden last week"
+  },
+  {
+   "id": "m_00011",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-02T05:52:00-07:00",
+   "text": "You said the real problem is the path flooding by the portable, and that you'd rather lose a planter than lose the path."
+  },
+  {
+   "id": "m_00012",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-02T09:50:00-07:00",
+   "text": "summarize the outdoor classroom article in two lines"
+  },
+  {
+   "id": "m_00013",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-02T09:52:00-07:00",
+   "text": "Kids remember a class held outside longer than the same one in the room. The catch is planning, and the planning is the price of it sticking."
+  },
+  {
+   "id": "m_00014",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-02T14:27:00-07:00",
+   "text": "move the grading reminder to 4"
+  },
+  {
+   "id": "m_00015",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-02T14:29:00-07:00",
+   "text": "Moved to 4. Want a nudge at 3:45 too?"
+  },
+  {
+   "id": "m_00016",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-02T16:21:00-07:00",
+   "text": "no leave it"
+  },
+  {
+   "id": "m_00017",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-02T16:23:00-07:00",
+   "text": "Left it at 4."
+  },
+  {
+   "id": "m_00018",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-02T18:52:00-07:00",
+   "text": "how many to-dos did I finish this week"
+  },
+  {
+   "id": "m_00019",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-02T18:54:00-07:00",
+   "text": "Eleven. Most of them on Sunday."
+  },
+  {
+   "id": "m_00020",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-02T22:00:00-07:00",
+   "text": "remind me to read this tonight https://example.com/outdoor-classroom"
+  },
+  {
+   "id": "m_00021",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-02T22:02:00-07:00",
+   "text": "Tonight at 8: read the outdoor classroom article."
+  },
+  {
+   "id": "m_00022",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-03T01:45:00-07:00",
+   "text": "anything I'm forgetting today"
+  },
+  {
+   "id": "m_00023",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-03T01:47:00-07:00",
+   "text": "The package at the front office, and you told Sam you'd send the field trip forms by 5."
+  },
+  {
+   "id": "m_00024",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-03T06:07:00-07:00",
+   "text": "Three to-dos today. The first is at 9."
+  },
+  {
+   "id": "m_00025",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-03T07:07:00-07:00",
+   "text": "thanks"
+  },
+  {
+   "id": "m_00026",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-03T07:09:00-07:00",
+   "text": "Anytime."
+  },
+  {
+   "id": "m_00027",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-03T08:46:00-07:00",
+   "text": "what time is sunset"
+  },
+  {
+   "id": "m_00028",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-03T08:48:00-07:00",
+   "text": "7:04pm."
+  },
+  {
+   "id": "m_00029",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-03T11:02:00-07:00",
+   "text": "book club is thursday right"
+  },
+  {
+   "id": "m_00030",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-03T11:04:00-07:00",
+   "text": "Thursday at 7, at Priya's. You said you still had two chapters to go."
+  },
+  {
+   "id": "m_00031",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-03T13:55:00-07:00",
+   "text": "ugh ok"
+  },
+  {
+   "id": "m_00032",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-03T13:57:00-07:00",
+   "text": "Two chapters is about forty minutes. Tonight would do it."
+  },
+  {
+   "id": "m_00033",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-03T17:25:00-07:00",
+   "text": "set a timer for 25 min"
+  },
+  {
+   "id": "m_00034",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-03T17:27:00-07:00",
+   "text": "I can't run timers from here; the Clock app can. Want a reminder at 3:05 instead?"
+  },
+  {
+   "id": "m_00035",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-03T21:32:00-07:00",
+   "text": "what do I need for the river trip"
+  },
+  {
+   "id": "m_00036",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-03T21:34:00-07:00",
+   "text": "Waders for you, and the permission slips back by Monday."
+  },
+  {
+   "id": "m_00037",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-04T02:16:00-07:00",
+   "text": "did I pay the electric bill"
+  },
+  {
+   "id": "m_00038",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-04T02:18:00-07:00",
+   "text": "You haven't said so here. Want a reminder?"
+  },
+  {
+   "id": "m_00039",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-04T04:17:00-07:00",
+   "text": "Reminder: pick up the car at 5."
+  },
+  {
+   "id": "m_00040",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-04T05:17:00-07:00",
+   "text": "remind me friday"
+  },
+  {
+   "id": "m_00041",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-04T05:19:00-07:00",
+   "text": "Friday at 9am, \"pay the electric bill.\""
+  },
+  {
+   "id": "m_00042",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-04T07:55:00-07:00",
+   "text": "what was that podcast about soil and rain"
+  },
+  {
+   "id": "m_00043",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-04T07:57:00-07:00",
+   "text": "You sent it on the 3rd but didn't name it. Want me to look it up?"
+  },
+  {
+   "id": "m_00044",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-04T11:10:00-07:00",
+   "text": "yes"
+  },
+  {
+   "id": "m_00045",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-04T11:12:00-07:00",
+   "text": "Found it: Soil Stories, the episode on rain gardens. Want a reminder to listen on the drive?"
+  },
+  {
+   "id": "m_00046",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-04T15:02:00-07:00",
+   "text": "what's still open"
+  },
+  {
+   "id": "m_00047",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-04T15:04:00-07:00",
+   "text": "Four to-dos. The oldest is buying the rain barrels, due yesterday."
+  },
+  {
+   "id": "m_00048",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-04T19:31:00-07:00",
+   "text": "mark the bake sale one done"
+  },
+  {
+   "id": "m_00049",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-04T19:33:00-07:00",
+   "text": "Done: \"reply about the bake sale.\" Three left."
+  },
+  {
+   "id": "m_00050",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-04T21:17:00-07:00",
+   "text": "morning"
+  },
+  {
+   "id": "m_00051",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-04T21:19:00-07:00",
+   "text": "Morning. Three to-dos today, the first at 9."
+  },
+  {
+   "id": "m_00052",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-04T23:40:00-07:00",
+   "text": "what's on my to-dos tomorrow"
+  },
+  {
+   "id": "m_00053",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-04T23:42:00-07:00",
+   "text": "Two: parent conferences at 3:30 and picking up the car at 5."
+  },
+  {
+   "id": "m_00054",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-05T02:40:00-07:00",
+   "text": "Due tomorrow: buy the rain barrels."
+  },
+  {
+   "id": "m_00055",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-05T03:40:00-07:00",
+   "text": "remind me to call the garage at 9"
+  },
+  {
+   "id": "m_00056",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-05T03:42:00-07:00",
+   "text": "Done. 9am tomorrow, \"call the garage about the brakes.\""
+  },
+  {
+   "id": "m_00057",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-05T07:17:00-07:00",
+   "text": "what changed on the new field trip form"
+  },
+  {
+   "id": "m_00058",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-05T07:19:00-07:00",
+   "text": "Two things. It needs a second signature now, and it's due a week earlier, on the 7th."
+  },
+  {
+   "id": "m_00059",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-05T11:31:00-07:00",
+   "text": "we're low on oat milk"
+  },
+  {
+   "id": "m_00060",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-05T11:33:00-07:00",
+   "text": "Noted. I'll bring it up when you plan the week."
+  },
+  {
+   "id": "m_00061",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-05T16:22:00-07:00",
+   "text": "what did I say about the rain garden last week"
+  },
+  {
+   "id": "m_00062",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-05T16:24:00-07:00",
+   "text": "You said the real problem is the path flooding by the portable, and that you'd rather lose a planter than lose the path."
+  },
+  {
+   "id": "m_00063",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-05T18:30:00-07:00",
+   "text": "summarize the outdoor classroom article in two lines"
+  },
+  {
+   "id": "m_00064",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-05T18:32:00-07:00",
+   "text": "Kids remember a class held outside longer than the same one in the room. The catch is planning, and the planning is the price of it sticking."
+  },
+  {
+   "id": "m_00065",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-05T21:15:00-07:00",
+   "text": "move the grading reminder to 4"
+  },
+  {
+   "id": "m_00066",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-05T21:17:00-07:00",
+   "text": "Moved to 4. Want a nudge at 3:45 too?"
+  },
+  {
+   "id": "m_00067",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-06T00:37:00-07:00",
+   "text": "no leave it"
+  },
+  {
+   "id": "m_00068",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-06T00:39:00-07:00",
+   "text": "Left it at 4."
+  },
+  {
+   "id": "m_00069",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-06T04:36:00-07:00",
+   "text": "The garden timer has been off since the 12th. Want a to-do to reset it?"
+  },
+  {
+   "id": "m_00070",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-06T05:36:00-07:00",
+   "text": "how many to-dos did I finish this week"
+  },
+  {
+   "id": "m_00071",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-06T05:38:00-07:00",
+   "text": "Eleven. Most of them on Sunday."
+  },
+  {
+   "id": "m_00072",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-06T10:12:00-07:00",
+   "text": "remind me to read this tonight https://example.com/outdoor-classroom"
+  },
+  {
+   "id": "m_00073",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-06T10:14:00-07:00",
+   "text": "Tonight at 8: read the outdoor classroom article."
+  },
+  {
+   "id": "m_00074",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-06T12:05:00-07:00",
+   "text": "anything I'm forgetting today"
+  },
+  {
+   "id": "m_00075",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-06T12:07:00-07:00",
+   "text": "The package at the front office, and you told Sam you'd send the field trip forms by 5."
+  },
+  {
+   "id": "m_00076",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-06T14:35:00-07:00",
+   "text": "thanks"
+  },
+  {
+   "id": "m_00077",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-06T14:37:00-07:00",
+   "text": "Anytime."
+  },
+  {
+   "id": "m_00078",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-06T17:42:00-07:00",
+   "text": "what time is sunset"
+  },
+  {
+   "id": "m_00079",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-06T17:44:00-07:00",
+   "text": "7:04pm."
+  },
+  {
+   "id": "m_00080",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-06T21:26:00-07:00",
+   "text": "book club is thursday right"
+  },
+  {
+   "id": "m_00081",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-06T21:28:00-07:00",
+   "text": "Thursday at 7, at Priya's. You said you still had two chapters to go."
+  },
+  {
+   "id": "m_00082",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-07T01:47:00-07:00",
+   "text": "ugh ok"
+  },
+  {
+   "id": "m_00083",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-07T01:49:00-07:00",
+   "text": "Two chapters is about forty minutes. Tonight would do it."
+  },
+  {
+   "id": "m_00084",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-07T03:25:00-07:00",
+   "text": "Conferences start at 3:30. You wanted to bring the reading logs."
+  },
+  {
+   "id": "m_00085",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-07T04:25:00-07:00",
+   "text": "set a timer for 25 min"
+  },
+  {
+   "id": "m_00086",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-07T04:27:00-07:00",
+   "text": "I can't run timers from here; the Clock app can. Want a reminder at 3:05 instead?"
+  },
+  {
+   "id": "m_00087",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-07T06:40:00-07:00",
+   "text": "what do I need for the river trip"
+  },
+  {
+   "id": "m_00088",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-07T06:42:00-07:00",
+   "text": "Waders for you, and the permission slips back by Monday."
+  },
+  {
+   "id": "m_00089",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-07T09:32:00-07:00",
+   "text": "did I pay the electric bill"
+  },
+  {
+   "id": "m_00090",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-07T09:34:00-07:00",
+   "text": "You haven't said so here. Want a reminder?"
+  },
+  {
+   "id": "m_00091",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-07T13:01:00-07:00",
+   "text": "remind me friday"
+  },
+  {
+   "id": "m_00092",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-07T13:03:00-07:00",
+   "text": "Friday at 9am, \"pay the electric bill.\""
+  },
+  {
+   "id": "m_00093",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-07T17:07:00-07:00",
+   "text": "what was that podcast about soil and rain"
+  },
+  {
+   "id": "m_00094",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-07T17:09:00-07:00",
+   "text": "You sent it on the 3rd but didn't name it. Want me to look it up?"
+  },
+  {
+   "id": "m_00095",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-07T21:50:00-07:00",
+   "text": "yes"
+  },
+  {
+   "id": "m_00096",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-07T21:52:00-07:00",
+   "text": "Found it: Soil Stories, the episode on rain gardens. Want a reminder to listen on the drive?"
+  },
+  {
+   "id": "m_00097",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-07T23:50:00-07:00",
+   "text": "what's still open"
+  },
+  {
+   "id": "m_00098",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-07T23:52:00-07:00",
+   "text": "Four to-dos. The oldest is buying the rain barrels, due yesterday."
+  },
+  {
+   "id": "m_00099",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-08T02:27:00-07:00",
+   "text": "Three to-dos today. The first is at 9."
+  },
+  {
+   "id": "m_00100",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-08T03:27:00-07:00",
+   "text": "mark the bake sale one done"
+  },
+  {
+   "id": "m_00101",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-08T03:29:00-07:00",
+   "text": "Done: \"reply about the bake sale.\" Three left."
+  },
+  {
+   "id": "m_00102",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-08T06:41:00-07:00",
+   "text": "morning"
+  },
+  {
+   "id": "m_00103",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-08T06:43:00-07:00",
+   "text": "Morning. Three to-dos today, the first at 9."
+  },
+  {
+   "id": "m_00104",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-08T10:32:00-07:00",
+   "text": "what's on my to-dos tomorrow"
+  },
+  {
+   "id": "m_00105",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-08T10:34:00-07:00",
+   "text": "Two: parent conferences at 3:30 and picking up the car at 5."
+  },
+  {
+   "id": "m_00106",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-08T15:00:00-07:00",
+   "text": "remind me to call the garage at 9"
+  },
+  {
+   "id": "m_00107",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-08T15:02:00-07:00",
+   "text": "Done. 9am tomorrow, \"call the garage about the brakes.\""
+  },
+  {
+   "id": "m_00108",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-08T16:45:00-07:00",
+   "text": "what changed on the new field trip form"
+  },
+  {
+   "id": "m_00109",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-08T16:47:00-07:00",
+   "text": "Two things. It needs a second signature now, and it's due a week earlier, on the 7th."
+  },
+  {
+   "id": "m_00110",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-08T19:07:00-07:00",
+   "text": "we're low on oat milk"
+  },
+  {
+   "id": "m_00111",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-08T19:09:00-07:00",
+   "text": "Noted. I'll bring it up when you plan the week."
+  },
+  {
+   "id": "m_00112",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-08T22:06:00-07:00",
+   "text": "what did I say about the rain garden last week"
+  },
+  {
+   "id": "m_00113",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-08T22:08:00-07:00",
+   "text": "You said the real problem is the path flooding by the portable, and that you'd rather lose a planter than lose the path."
+  },
+  {
+   "id": "m_00114",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-09T01:42:00-07:00",
+   "text": "Reminder: pick up the car at 5."
+  },
+  {
+   "id": "m_00115",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-09T02:42:00-07:00",
+   "text": "summarize the outdoor classroom article in two lines"
+  },
+  {
+   "id": "m_00116",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-09T02:44:00-07:00",
+   "text": "Kids remember a class held outside longer than the same one in the room. The catch is planning, and the planning is the price of it sticking."
+  },
+  {
+   "id": "m_00117",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-09T06:55:00-07:00",
+   "text": "move the grading reminder to 4"
+  },
+  {
+   "id": "m_00118",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-09T06:57:00-07:00",
+   "text": "Moved to 4. Want a nudge at 3:45 too?"
+  },
+  {
+   "id": "m_00119",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-09T11:45:00-07:00",
+   "text": "no leave it"
+  },
+  {
+   "id": "m_00120",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-09T11:47:00-07:00",
+   "text": "Left it at 4."
+  },
+  {
+   "id": "m_00121",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-09T13:52:00-07:00",
+   "text": "how many to-dos did I finish this week"
+  },
+  {
+   "id": "m_00122",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-09T13:54:00-07:00",
+   "text": "Eleven. Most of them on Sunday."
+  },
+  {
+   "id": "m_00123",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-09T16:36:00-07:00",
+   "text": "remind me to read this tonight https://example.com/outdoor-classroom"
+  },
+  {
+   "id": "m_00124",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-09T16:38:00-07:00",
+   "text": "Tonight at 8: read the outdoor classroom article."
+  },
+  {
+   "id": "m_00125",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-09T19:57:00-07:00",
+   "text": "anything I'm forgetting today"
+  },
+  {
+   "id": "m_00126",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-09T19:59:00-07:00",
+   "text": "The package at the front office, and you told Sam you'd send the field trip forms by 5."
+  },
+  {
+   "id": "m_00127",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-09T23:55:00-07:00",
+   "text": "thanks"
+  },
+  {
+   "id": "m_00128",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-09T23:57:00-07:00",
+   "text": "Anytime."
+  },
+  {
+   "id": "m_00129",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-10T04:30:00-07:00",
+   "text": "Due tomorrow: buy the rain barrels."
+  },
+  {
+   "id": "m_00130",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-10T05:30:00-07:00",
+   "text": "what time is sunset"
+  },
+  {
+   "id": "m_00131",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-10T05:32:00-07:00",
+   "text": "7:04pm."
+  },
+  {
+   "id": "m_00132",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-10T07:22:00-07:00",
+   "text": "book club is thursday right"
+  },
+  {
+   "id": "m_00133",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-10T07:24:00-07:00",
+   "text": "Thursday at 7, at Priya's. You said you still had two chapters to go."
+  },
+  {
+   "id": "m_00134",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-10T09:51:00-07:00",
+   "text": "ugh ok"
+  },
+  {
+   "id": "m_00135",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-10T09:53:00-07:00",
+   "text": "Two chapters is about forty minutes. Tonight would do it."
+  },
+  {
+   "id": "m_00136",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-10T12:57:00-07:00",
+   "text": "set a timer for 25 min"
+  },
+  {
+   "id": "m_00137",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-10T12:59:00-07:00",
+   "text": "I can't run timers from here; the Clock app can. Want a reminder at 3:05 instead?"
+  },
+  {
+   "id": "m_00138",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-10T16:40:00-07:00",
+   "text": "what do I need for the river trip"
+  },
+  {
+   "id": "m_00139",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-10T16:42:00-07:00",
+   "text": "Waders for you, and the permission slips back by Monday."
+  },
+  {
+   "id": "m_00140",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-10T21:00:00-07:00",
+   "text": "did I pay the electric bill"
+  },
+  {
+   "id": "m_00141",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-10T21:02:00-07:00",
+   "text": "You haven't said so here. Want a reminder?"
+  },
+  {
+   "id": "m_00142",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-10T22:37:00-07:00",
+   "text": "remind me friday"
+  },
+  {
+   "id": "m_00143",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-10T22:39:00-07:00",
+   "text": "Friday at 9am, \"pay the electric bill.\""
+  },
+  {
+   "id": "m_00144",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-11T00:51:00-07:00",
+   "text": "The garden timer has been off since the 12th. Want a to-do to reset it?"
+  },
+  {
+   "id": "m_00145",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-11T01:51:00-07:00",
+   "text": "what was that podcast about soil and rain"
+  },
+  {
+   "id": "m_00146",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-11T01:53:00-07:00",
+   "text": "You sent it on the 3rd but didn't name it. Want me to look it up?"
+  },
+  {
+   "id": "m_00147",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-11T04:42:00-07:00",
+   "text": "yes"
+  },
+  {
+   "id": "m_00148",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-11T04:44:00-07:00",
+   "text": "Found it: Soil Stories, the episode on rain gardens. Want a reminder to listen on the drive?"
+  },
+  {
+   "id": "m_00149",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-11T08:10:00-07:00",
+   "text": "what's still open"
+  },
+  {
+   "id": "m_00150",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-11T08:12:00-07:00",
+   "text": "Four to-dos. The oldest is buying the rain barrels, due yesterday."
+  },
+  {
+   "id": "m_00151",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-11T12:15:00-07:00",
+   "text": "mark the bake sale one done"
+  },
+  {
+   "id": "m_00152",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-11T12:17:00-07:00",
+   "text": "Done: \"reply about the bake sale.\" Three left."
+  },
+  {
+   "id": "m_00153",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-11T16:57:00-07:00",
+   "text": "morning"
+  },
+  {
+   "id": "m_00154",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-11T16:59:00-07:00",
+   "text": "Morning. Three to-dos today, the first at 9."
+  },
+  {
+   "id": "m_00155",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-11T18:56:00-07:00",
+   "text": "what's on my to-dos tomorrow"
+  },
+  {
+   "id": "m_00156",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-11T18:58:00-07:00",
+   "text": "Two: parent conferences at 3:30 and picking up the car at 5."
+  },
+  {
+   "id": "m_00157",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-11T21:32:00-07:00",
+   "text": "remind me to call the garage at 9"
+  },
+  {
+   "id": "m_00158",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-11T21:34:00-07:00",
+   "text": "Done. 9am tomorrow, \"call the garage about the brakes.\""
+  },
+  {
+   "id": "m_00159",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-12T00:45:00-07:00",
+   "text": "Conferences start at 3:30. You wanted to bring the reading logs."
+  },
+  {
+   "id": "m_00160",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-12T01:45:00-07:00",
+   "text": "what changed on the new field trip form"
+  },
+  {
+   "id": "m_00161",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-12T01:47:00-07:00",
+   "text": "Two things. It needs a second signature now, and it's due a week earlier, on the 7th."
+  },
+  {
+   "id": "m_00162",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-12T05:35:00-07:00",
+   "text": "we're low on oat milk"
+  },
+  {
+   "id": "m_00163",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-12T05:37:00-07:00",
+   "text": "Noted. I'll bring it up when you plan the week."
+  },
+  {
+   "id": "m_00164",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-12T10:02:00-07:00",
+   "text": "what did I say about the rain garden last week"
+  },
+  {
+   "id": "m_00165",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-12T10:04:00-07:00",
+   "text": "You said the real problem is the path flooding by the portable, and that you'd rather lose a planter than lose the path."
+  },
+  {
+   "id": "m_00166",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-12T11:46:00-07:00",
+   "text": "summarize the outdoor classroom article in two lines"
+  },
+  {
+   "id": "m_00167",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-12T11:48:00-07:00",
+   "text": "Kids remember a class held outside longer than the same one in the room. The catch is planning, and the planning is the price of it sticking."
+  },
+  {
+   "id": "m_00168",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-12T14:07:00-07:00",
+   "text": "move the grading reminder to 4"
+  },
+  {
+   "id": "m_00169",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-12T14:09:00-07:00",
+   "text": "Moved to 4. Want a nudge at 3:45 too?"
+  },
+  {
+   "id": "m_00170",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-12T17:05:00-07:00",
+   "text": "no leave it"
+  },
+  {
+   "id": "m_00171",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-12T17:07:00-07:00",
+   "text": "Left it at 4."
+  },
+  {
+   "id": "m_00172",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-12T20:40:00-07:00",
+   "text": "how many to-dos did I finish this week"
+  },
+  {
+   "id": "m_00173",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-12T20:42:00-07:00",
+   "text": "Eleven. Most of them on Sunday."
+  },
+  {
+   "id": "m_00174",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-13T00:52:00-07:00",
+   "text": "Three to-dos today. The first is at 9."
+  },
+  {
+   "id": "m_00175",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-13T01:52:00-07:00",
+   "text": "remind me to read this tonight https://example.com/outdoor-classroom"
+  },
+  {
+   "id": "m_00176",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-13T01:54:00-07:00",
+   "text": "Tonight at 8: read the outdoor classroom article."
+  },
+  {
+   "id": "m_00177",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-13T06:41:00-07:00",
+   "text": "anything I'm forgetting today"
+  },
+  {
+   "id": "m_00178",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-13T06:43:00-07:00",
+   "text": "The package at the front office, and you told Sam you'd send the field trip forms by 5."
+  },
+  {
+   "id": "m_00179",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-13T08:47:00-07:00",
+   "text": "thanks"
+  },
+  {
+   "id": "m_00180",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-13T08:49:00-07:00",
+   "text": "Anytime."
+  },
+  {
+   "id": "m_00181",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-13T11:30:00-07:00",
+   "text": "what time is sunset"
+  },
+  {
+   "id": "m_00182",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-13T11:32:00-07:00",
+   "text": "7:04pm."
+  },
+  {
+   "id": "m_00183",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-13T14:50:00-07:00",
+   "text": "book club is thursday right"
+  },
+  {
+   "id": "m_00184",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-13T14:52:00-07:00",
+   "text": "Thursday at 7, at Priya's. You said you still had two chapters to go."
+  },
+  {
+   "id": "m_00185",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-13T18:47:00-07:00",
+   "text": "ugh ok"
+  },
+  {
+   "id": "m_00186",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-13T18:49:00-07:00",
+   "text": "Two chapters is about forty minutes. Tonight would do it."
+  },
+  {
+   "id": "m_00187",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-22T08:55:00-07:00",
+   "text": "Three to-dos today. The first is at 9."
+  },
+  {
+   "id": "m_00188",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T10:00:00-07:00",
+   "text": "morning. push the haircut reminder to thursday?"
+  },
+  {
+   "id": "m_00189",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T10:01:00-07:00",
+   "text": "Thursday at 9? Want me to move it?"
+  },
+  {
+   "id": "m_00190",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T10:02:00-07:00",
+   "text": "yes"
+  },
+  {
+   "id": "m_00191",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T10:03:00-07:00",
+   "text": "Moved to Thursday at 9."
+  },
+  {
+   "id": "m_00192",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-22T12:00:00-07:00",
+   "text": "Read the outdoor classroom article you sent last night. Two parts are worth your time."
+  },
+  {
+   "id": "m_00193",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T14:00:00-07:00",
+   "text": "what's left today"
+  },
+  {
+   "id": "m_00194",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T14:01:00-07:00",
+   "text": "Parent conferences at 3, then nothing. You wanted to finish two chapters before book club."
+  },
+  {
+   "id": "m_00195",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T16:58:00-07:00",
+   "text": "what changed on the new field trip form"
+  },
+  {
+   "id": "m_00196",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T16:59:00-07:00",
+   "text": "Two things. A second signature, and it's due on the 7th."
+  },
+  {
+   "id": "m_00197",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T17:56:00-07:00",
+   "text": "Can you pull together this week's threads? Just the good stuff."
+  },
+  {
+   "id": "m_00198",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T17:57:00-07:00",
+   "markdown": "Four threads moved this week, and one needs you.\n\n- **Rain garden**: the barrels and the low bed are decided\n- **River trip**: permission slips go home Monday\n- **Autumn reading**: you started The Moonstone\n- **Water heater**: nothing to do until spring\n\nThe river trip is the one that needs you."
+  },
+  {
+   "id": "m_00199",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-22T16:30:00-07:00",
+   "text": "Two places can fix the crown this week. Main Street Dental has Thursday at 3 and takes your plan; Riverside Dental is closer but can't see you until Monday. Want Thursday?",
+   "cards": [
+    {
+     "type": "decision",
+     "question": "Which one for the crown?",
+     "options": [
+      {
+       "label": "Main Street Dental",
+       "detail": "Thursday 3pm, takes your plan",
+       "url": "https://example.com/main-street-dental"
+      },
+      {
+       "label": "Riverside Dental",
+       "detail": "Closer, first opening Monday"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "m_00201",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T18:20:00-07:00",
+   "text": "Voice memo: can we push the run to Sunday if the cold hangs on",
+   "audio": "/app/v1/attachments/fixture-voice-person"
+  },
+  {
+   "id": "m_00202",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-22T18:22:00-07:00",
+   "text": "Voice memo",
+   "audio": "/app/v1/attachments/fixture-voice-agent"
+  },
+  {
+   "id": "m_00203",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T18:40:00-07:00",
+   "text": "nice. remind me to read it tonight"
+  },
+  {
+   "id": "m_00204",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T18:41:00-07:00",
+   "text": "Reminder for tonight at 8: read the rain barrel guide.",
+   "cards": [
+    {
+     "type": "reminder",
+     "id": "read-the-rain-barrel-guide",
+     "title": "Read the rain barrel guide",
+     "due": "2026-09-22T20:00",
+     "notes": "From the link you sent Tuesday"
+    }
+   ]
+  },
+  {
+   "id": "m_00205",
+   "role": "agent",
+   "via": "system",
+   "at": "2026-09-22T18:54:00-07:00",
+   "text": "Due tomorrow: buy the rain barrels."
+  },
+  {
+   "id": "m_00206",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T18:56:00-07:00",
+   "text": "You said tonight is for grading, so I moved the rain barrel guide to tomorrow morning.",
+   "cards": [
+    {
+     "type": "reminder-update",
+     "match": "rain barrel guide",
+     "id": "read-the-rain-barrel-guide",
+     "action": "move",
+     "due": "2026-09-23T09:00",
+     "why": "You said tonight is for grading; tomorrow at 9 is open."
+    }
+   ]
+  }
+ ],
+ "before": null
+}

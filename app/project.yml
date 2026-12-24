@@ -1,0 +1,316 @@
+name: Agent
+# Your name, ids and team live in Brand.xcconfig. ./halfwild makes Agent.xcodeproj from this file.
+configFiles:
+  Debug: Brand.xcconfig
+  Release: Brand.xcconfig
+options:
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "27.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # The version, and the build number to raise for each upload: the app and its extensions share them.
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+  configs:
+    # Debug is the build you run on your phone, so the app's own code and its extensions' compile
+    # optimized, as a Release build's does.
+    Debug:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+
+targets:
+  Agent:
+    type: application
+    platform: iOS
+    sources:
+      - Agent
+      # The notification service's steps, which -demoVoiceNote runs in the simulator.
+      - AgentNotificationService/VoiceNote.swift
+    dependencies:
+      - target: AgentShare
+      - target: AgentWidgets
+      - target: AgentNotificationService
+      - target: AgentVoiceNotification
+    # The commit, branch and time of this build, written into the built Info.plist. Settings
+    # shows them. Runs after the plist is processed and before signing.
+    postBuildScripts:
+      - name: Stamp the build
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        script: |
+          plist="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
+          commit=$(git -C "${SRCROOT}" rev-parse --short HEAD 2>/dev/null || echo unknown)
+          branch=$(git -C "${SRCROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
+          built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          plutil -replace BuildCommit -string "$commit" "$plist"
+          plutil -replace BuildBranch -string "$branch" "$plist"
+          plutil -replace BuiltAt -string "$built" "$plist"
+    # The app's entitlements, picked by BRAND_PUSH in Brand.xcconfig. Agent/Agent.entitlements:
+    # aps-environment for pushes, time-sensitive so urgent lines break through a Focus (turn on
+    # Time Sensitive Notifications for the App ID in Signing & Capabilities), the shared
+    # Keychain group, and the App Group for the world's stills in the thinking island (without
+    # it the island shows a plain sky). Agent/AgentNoPush.entitlements: the same groups without
+    # the two push keys, which a free Apple Account can't sign. Change both files together.
+    # CODE_SIGN_ENTITLEMENTS, under settings, picks one.
+    info:
+      path: Agent/Info.plist
+      properties:
+        BrandName: $(BRAND_NAME)
+        BrandScheme: $(BRAND_URL_SCHEME)
+        BrandAppID: $(BRAND_APP_ID)
+        BrandKeychainGroup: $(AppIdentifierPrefix)$(BRAND_APP_ID).shared
+        BrandAppGroup: group.$(BRAND_APP_ID)
+        BrandPush: $(BRAND_PUSH)
+        # ProMotion: custom motion draws at up to 120 Hz on the phone, not capped at 60.
+        CADisableMinimumFrameDurationOnPhone: true
+        NSCameraUsageDescription: Scan the code that connects $(BRAND_NAME) to your Mac, and take photos to show it.
+        NSSupportsLiveActivities: true
+        # Away from the app, the server sends the reply island a frame a second: the larger
+        # push budget, so iOS shows each instead of throttling them.
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        NSMicrophoneUsageDescription: Talk to $(BRAND_NAME) instead of typing. Your words are turned into text on this phone, and a voice memo sends its recording to $(BRAND_NAME) too.
+        NSSpeechRecognitionUsageDescription: Your voice is turned into text on this phone before it goes to $(BRAND_NAME).
+        # Settings > Location: the world's sky follows the real sun and moon where you are. The
+        # place stays on the phone. Off until turned on.
+        NSLocationWhenInUseUsageDescription: $(BRAND_NAME) draws the sky as it is where you are. Your location stays on this phone.
+        # A silent push wakes the app so a reminder card is added while it's closed. Audio
+        # keeps a spoken reply playing when the phone locks.
+        UIBackgroundModes: [remote-notification, audio]
+        CFBundleURLTypes:
+          - CFBundleURLName: $(BRAND_APP_ID)
+            CFBundleURLSchemes: [$(BRAND_URL_SCHEME)]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_APP_ID)
+        CODE_SIGN_ENTITLEMENTS: $(BRAND_AGENT_ENTITLEMENTS_$(BRAND_PUSH))
+        # The build stamp reads the git checkout, which the script sandbox walls off.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: $(BRAND_NAME)
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  AgentShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - AgentShare
+      - Agent/Brain/Keychain.swift
+      - Agent/Brain/Brand.swift
+      - Agent/Brain/Models.swift
+      - Agent/Brain/Card.swift
+      # The words on a shared picture, read here as the chat reads them.
+      - Agent/Attach/PhotoWords.swift
+      - Agent/Brain/SSEParser.swift
+      - Agent/Brain/BrainClient.swift
+      - Agent/Brain/LiveBrainClient.swift
+      # The app's look: the palette and sizes, so the share sheet wears it.
+      - Agent/Theme/Theme.swift
+      # The world's still in the island, for the send's flight into it (WorldStills renders it).
+      - Agent/World/WorldStill.swift
+      # Where the Dynamic Island sits, for the flight.
+      - Agent/Chat/IslandGeometry.swift
+      - Agent/Theme/FooterWord.swift
+    info:
+      path: AgentShare/Info.plist
+      properties:
+        BrandName: $(BRAND_NAME)
+        BrandScheme: $(BRAND_URL_SCHEME)
+        BrandAppID: $(BRAND_APP_ID)
+        BrandKeychainGroup: $(AppIdentifierPrefix)$(BRAND_APP_ID).shared
+        BrandAppGroup: group.$(BRAND_APP_ID)
+        CFBundleDisplayName: $(BRAND_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+              # Up to thirty photos at once.
+              NSExtensionActivationSupportsImageWithMaxCount: 30
+    entitlements:
+      path: AgentShare/AgentShare.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(BRAND_APP_ID).shared
+        # The world's stills the app renders, for the flight's island.
+        com.apple.security.application-groups:
+          - group.$(BRAND_APP_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_APP_ID).share
+
+  AgentWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - AgentWidgets
+      - Agent/Widgets
+      # The palette, so the island and the widget wear it.
+      - Agent/Theme/Theme.swift
+      - Agent/Brain/Keychain.swift
+      - Agent/Brain/Brand.swift
+      - Agent/Brain/Models.swift
+      - Agent/Brain/Card.swift
+      - Agent/Brain/SSEParser.swift
+      - Agent/Brain/BrainClient.swift
+      - Agent/Brain/LiveBrainClient.swift
+      # The thinking island's still, which the app renders into the App Group (WorldStills).
+      - Agent/World/WorldStill.swift
+    info:
+      path: AgentWidgets/Info.plist
+      properties:
+        BrandName: $(BRAND_NAME)
+        BrandScheme: $(BRAND_URL_SCHEME)
+        BrandAppID: $(BRAND_APP_ID)
+        BrandKeychainGroup: $(AppIdentifierPrefix)$(BRAND_APP_ID).shared
+        BrandAppGroup: group.$(BRAND_APP_ID)
+        CFBundleDisplayName: $(BRAND_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: AgentWidgets/AgentWidgets.entitlements
+      properties:
+        # WidgetKit push needs `aps-environment: development` here, once the widgets'
+        # App ID has Push Notifications (Xcode's Signing & Capabilities).
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(BRAND_APP_ID).shared
+        # The world's stills the app renders for the thinking island's Live Activity.
+        com.apple.security.application-groups:
+          - group.$(BRAND_APP_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_APP_ID).widgets
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET_EXTENSION
+
+  # Voice notes: the service fetches a note's audio and draws its waveform as the banner's
+  # picture; the content extension is the long-press player.
+  AgentNotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - AgentNotificationService
+      - Agent/Brain/Keychain.swift
+      - Agent/Brain/Brand.swift
+      - Agent/Brain/Models.swift
+      - Agent/Brain/Card.swift
+      - Agent/Brain/SSEParser.swift
+      - Agent/Brain/BrainClient.swift
+      - Agent/Brain/LiveBrainClient.swift
+      - Agent/Brain/PracticeVoice.swift
+      # The palette.
+      - Agent/Theme/Theme.swift
+    info:
+      path: AgentNotificationService/Info.plist
+      properties:
+        BrandName: $(BRAND_NAME)
+        BrandScheme: $(BRAND_URL_SCHEME)
+        BrandAppID: $(BRAND_APP_ID)
+        BrandKeychainGroup: $(AppIdentifierPrefix)$(BRAND_APP_ID).shared
+        CFBundleDisplayName: $(BRAND_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    entitlements:
+      path: AgentNotificationService/AgentNotificationService.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(BRAND_APP_ID).shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_APP_ID).NotificationService
+
+  AgentVoiceNotification:
+    type: app-extension
+    platform: iOS
+    sources:
+      - AgentVoiceNotification
+      - AgentNotificationService/VoiceNote.swift
+      - Agent/Brain/Keychain.swift
+      - Agent/Brain/Brand.swift
+      - Agent/Brain/Models.swift
+      - Agent/Brain/Card.swift
+      - Agent/Brain/SSEParser.swift
+      - Agent/Brain/BrainClient.swift
+      - Agent/Brain/LiveBrainClient.swift
+      - Agent/Brain/PracticeVoice.swift
+      # The app's look: the palette.
+      - Agent/Theme/Theme.swift
+      # A reminder's check and struck words, as the To-dos tab draws them.
+      - Agent/Cards/DoneMark.swift
+    dependencies:
+      # Linked outright: the import alone left it out (no symbol of it is called), and the
+      # extension died at launch without the framework its extension point lives in.
+      - sdk: UserNotificationsUI.framework
+    info:
+      path: AgentVoiceNotification/Info.plist
+      properties:
+        BrandName: $(BRAND_NAME)
+        BrandScheme: $(BRAND_URL_SCHEME)
+        BrandAppID: $(BRAND_APP_ID)
+        BrandKeychainGroup: $(AppIdentifierPrefix)$(BRAND_APP_ID).shared
+        CFBundleDisplayName: $(BRAND_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.content-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationViewController
+          NSExtensionAttributes:
+            # A voice note's player, and a reminder from your agent (CONTRACT.md).
+            UNNotificationExtensionCategory: [AGENT_VOICE, AGENT_REMINDER]
+            UNNotificationExtensionDefaultContentHidden: true
+            UNNotificationExtensionInitialContentSizeRatio: 0.5
+            # The play button and the waveform take taps; a tap on the words opens the thread.
+            UNNotificationExtensionUserInteractionEnabled: true
+    entitlements:
+      path: AgentVoiceNotification/AgentVoiceNotification.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(BRAND_APP_ID).shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_APP_ID).VoiceNotification
+
+  # Unit tests for what the app reads off the server and decides from it: decoders, the SSE
+  # parser, dates, the features gate and the phone's voice choice. Run them with
+  # `xcodebuild test -scheme Agent -destination 'platform=iOS Simulator,name=<your simulator>'`.
+  AgentTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - AgentTests
+    dependencies:
+      - target: Agent
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_APP_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Agent.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Agent
+        BUNDLE_LOADER: $(TEST_HOST)
+
+schemes:
+  Agent:
+    build:
+      targets:
+        Agent: all
+        AgentTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - AgentTests

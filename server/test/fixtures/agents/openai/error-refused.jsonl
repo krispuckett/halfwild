@@ -1,0 +1,8 @@
+{"made": "from published types", "of": "openai 7.80.0, and its error codes guide"}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "msg_1", "type": "message", "status": "in_progress", "role": "assistant", "content": []}}}
+{"say": {"type": "response.refusal.delta", "sequence_number": 2, "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": "I can't help with that."}}
+{"say": {"type": "response.refusal.done", "sequence_number": 3, "item_id": "msg_1", "output_index": 0, "content_index": 0, "refusal": "I can't help with that."}}
+{"say": {"type": "response.output_item.done", "sequence_number": 4, "output_index": 0, "item": {"id": "msg_1", "type": "message", "status": "completed", "role": "assistant", "content": [{"type": "refusal", "refusal": "I can't help with that."}]}}}
+{"say": {"type": "response.completed", "sequence_number": 5, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "msg_1", "type": "message", "status": "completed", "role": "assistant", "content": [{"type": "refusal", "refusal": "I can't help with that."}]}]}}}

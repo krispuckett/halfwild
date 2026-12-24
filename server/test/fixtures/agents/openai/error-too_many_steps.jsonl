@@ -1,0 +1,73 @@
+{"made": "from published types", "of": "openai 7.80.0, and its error codes guide"}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_0", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_0", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_0", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_1", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_1", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_1", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_2", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_2", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_2", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_3", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_3", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_3", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_4", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_4", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_4", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_5", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_5", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_5", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_6", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_6", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_6", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_7", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_7", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_7", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_8", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_8", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_8", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_9", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_9", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_9", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_10", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_10", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_10", "name": "todo_list", "arguments": "{}"}]}}}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "in_progress", "call_id": "call_11", "name": "todo_list", "arguments": ""}}}
+{"say": {"type": "response.function_call_arguments.done", "sequence_number": 2, "item_id": "fc_1", "output_index": 0, "arguments": "{}"}}
+{"say": {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_11", "name": "todo_list", "arguments": "{}"}}}
+{"say": {"type": "response.completed", "sequence_number": 4, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "completed", "output": [{"id": "fc_1", "type": "function_call", "status": "completed", "call_id": "call_11", "name": "todo_list", "arguments": "{}"}]}}}

@@ -1,0 +1,12 @@
+{"made": "for a made-up program", "of": "example 1.0"}
+{"on": "open"}
+{"answer": {"session": "s1"}}
+{"on": "ask"}
+{"say": {"method": "words", "params": {"text": "Let me look that up."}}}
+{"say": {"method": "using", "params": {"name": "search"}}}
+{"wait": 60}
+{"say": {"method": "again", "params": {}}}
+{"say": {"method": "words", "params": {"text": "It opens at 8 "}}}
+{"wait": 60}
+{"say": {"method": "words", "params": {"text": "and runs until noon."}}}
+{"answer": {}}

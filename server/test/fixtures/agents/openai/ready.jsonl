@@ -1,0 +1,3 @@
+{"made": "from published types", "of": "openai 7.80.0, and its error codes guide"}
+{"on": "GET /v1/models/gpt-6.2-sol"}
+{"answer": {"body": {"id": "gpt-6.2-sol", "object": "model", "created": 1780272000, "owned_by": "system"}}}

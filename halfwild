@@ -1,0 +1,1232 @@
+#!/bin/zsh
+# The one command for this repo. Run it from anywhere: ./halfwild help
+#
+#   ./halfwild              from a fresh copy to your own agent on your iPhone.
+#                           Run it again any time: it goes on from where things
+#                           are, or says how they are
+#   ./halfwild ~/robin      the same, with an agent you already have in a folder
+#   ./halfwild key          a new key for the agent that answers
+#   ./halfwild agent        another agent (the old one stays until the new works)
+#   ./halfwild access       what an agent in a folder may do there
+#   ./halfwild limit 50     the most replies in a day
+#   ./halfwild phones       phones that can talk to your agent, and removing one
+#   ./halfwild phone        the app on your iPhone again, after a change or 7 days
+#
+# For building and changing the app: ./halfwild help all
+#
+#   ./halfwild sim          the app on the simulator with practice data, no server
+#   ./halfwild sim --live   the app on the simulator, paired with your server
+#   ./halfwild server       starts the server here (Control-C stops it)
+#     --background          keeps it running after you close Terminal
+#     --stop                ends it
+#   ./halfwild pair         the code your phone scans (--sim: opens it there)
+#   ./halfwild push "Hello" sends your phones a test notification
+#   ./halfwild doctor       checks everything in order and says the next step
+#   ./halfwild verify       the check to run after every change
+#     --server              only the server's checks (the only kind off a Mac)
+#   ./halfwild phone        with one of these, builds without the guide:
+#     --free                without push, for a free Apple Account
+#     --prefix com.you      the start of the app's id
+#     --dry-run             says what it would do, and stops
+#   ./halfwild setup        installs and names things without the guide
+#     --name Robin          a new name, in the app and the server
+#     --host <address>      an address of your own for the phone to use
+#     --key                 asks for the key and hides it as you paste
+#     --model fake          the free practice replies (or a model's own id)
+#     --you Sam  --about "..."   writes server/persona.md again
+#     --apns <file.p8>      Apple's push key, checked and saved for you
+#     --new-token           lets every phone go
+#
+# With no keyboard (a coding agent), ./halfwild never asks and never takes over 90 seconds. It ends
+# with one line of JSON: "say" is for the person, "wait" is seconds, "then" is the next command. It
+# leaves with 0 when all is done, 10 when the person is needed, 11 for an answer, 12 for time, 1 when
+# something is broken.
+#
+# Written in zsh so it runs on a Mac before Node is installed. Settings it reads from the
+# environment: HALFWILD_SIM (a simulator's name or UDID), HALFWILD_PHONE (an iPhone's name or UDID),
+# HALFWILD_DERIVED_DATA (where Xcode builds; app/build/DerivedData by default), HALFWILD_MODEL=fake
+# (the free scripted model, for the server; it wins over config.json's "model", except in the
+# background server, which reads config.json only).
+
+emulate -R zsh
+setopt pipe_fail extended_glob
+
+ROOT=${0:A:h}
+APP=$ROOT/app
+SERVER=$ROOT/server
+TOOLS=$ROOT/.tools
+BRAND=$APP/Brand.xcconfig
+CONFIG=$SERVER/config.json
+DD=${HALFWILD_DERIVED_DATA:-$APP/build/DerivedData}
+LOGS=$APP/build/logs
+
+# What someone types for ./halfwild from the folder they're in: its full path anywhere but here,
+# written the way server/mac.ts does.
+HERE=./halfwild
+if [[ ${PWD:A} != $ROOT ]]; then
+  if [[ $ROOT == $HOME/* ]]; then HERE="~${(q)ROOT#$HOME}/halfwild"; else HERE="${(q)ROOT}/halfwild"; fi
+fi
+from_here() { print -r -- "${1//.\/halfwild/$HERE}" }
+
+# MARK: Tools of its own
+
+# Pinned, so what runs here is what was checked: the version and the SHA-256 of each download.
+NODE_VERSION=26.15.1
+typeset -A NODE_SHA=(
+  arm64  61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515
+  x86_64 e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32
+)
+XCODEGEN_VERSION=2.49.1
+XCODEGEN_SHA=85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+
+# This Mac's own Node and XcodeGen come first in line only when they're here because the Mac had none.
+[[ -x $TOOLS/node/bin/node ]] && PATH=$TOOLS/node/bin:$PATH
+[[ -x $TOOLS/xcodegen/bin/xcodegen ]] && PATH=$TOOLS/xcodegen/bin:$PATH
+export PATH
+
+# The Mac may point at Apple's small tools with Xcode right there. Naming Xcode here needs no password.
+if [[ -z ${DEVELOPER_DIR:-} && $(uname -s) == Darwin && $(xcode-select -p 2>/dev/null) != *.app/Contents/Developer ]]; then
+  apps=${HALFWILD_APPLICATIONS:-/Applications}
+  found=($apps/Xcode.app/Contents/Developer(N) $apps/Xcode*.app/Contents/Developer(NOn))
+  (( ${#found} )) && export DEVELOPER_DIR=$found[1]
+  unset apps found
+fi
+
+# Downloads one file, checks it, and unpacks it into .tools/<name>. A download cut off halfway, or
+# one that isn't what was pinned, leaves nothing behind.
+get_tool() {
+  local name=$1 url=$2 sha=$3 part=$TOOLS/$1.part file speed
+  file=$TOOLS/${url:t}
+  mkdir -p "$TOOLS" && rm -rf "$part" "$file" && mkdir "$part" || return 1
+  speed=$(curl -fsSL --retry 2 -o "$file" -w '%{speed_download}' "$url") || { rm -rf "$part" "$file"; return 1 }
+  if [[ $(shasum -a 256 "$file" 2>/dev/null) != $sha\ * ]]; then
+    rm -rf "$part" "$file"
+    GET_WHY="What came for $name isn't the file it should be, so it was thrown away."
+    return 1
+  fi
+  if [[ $file == *.zip ]]; then unzip -q "$file" -d "$part"; else tar -xzf "$file" -C "$part"; fi || { rm -rf "$part" "$file"; return 1 }
+  local inside=($part/*(N))
+  rm -rf "$TOOLS/$name" && mv "$inside[1]" "$TOOLS/$name" && rm -rf "$part" "$file"
+  [[ $name == node ]] && print -r -- "${speed%%.*}" > "$TOOLS/speed"
+  return 0
+}
+get_node() {
+  local arch=$(uname -m) as=arm64
+  [[ $arch == x86_64 ]] && as=x64
+  get_tool node "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-darwin-$as.tar.gz" "${NODE_SHA[$arch]}" && export PATH=$TOOLS/node/bin:$PATH
+}
+get_xcodegen() {
+  get_tool xcodegen "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" "$XCODEGEN_SHA" && export PATH=$TOOLS/xcodegen/bin:$PATH
+}
+
+# MARK: Printing
+
+if [[ -t 1 ]]; then B=$'\e[1m'; D=$'\e[2m'; R=$'\e[31m'; G=$'\e[32m'; N=$'\e[0m'; else B= D= R= G= N=; fi
+ok()    { print -r -- "  ${G}ok${N}    $*" }
+note()  { print -r -- "  ${D}note${N}  $*" }
+step()  { print -r -- "${B}$*${N}" }
+fail()  { print -ru2 -- "${R}$*${N}" }
+# The last lines of every doctor run, and of every command that can't go on: one problem, one step.
+NEXT=""
+WHY=""
+problem() { WHY=$1; NEXT=$2; [[ -n ${3:-} ]] && WHY="$WHY"$'\n'"        $3"; return 1 }
+say_next() {
+  [[ -n $WHY ]] && print -r -- "  ${R}stop${N}  $(from_here "$WHY")"
+  print
+  print -r -- "${B}Next:${N} $(from_here "$NEXT")"
+}
+die() {
+  fail "$(from_here "$1")"
+  [[ -n ${3:-} ]] && print -ru2 -- "$(from_here "$3")"
+  [[ -n ${2:-} ]] && print -ru2 -- "${B}Next:${N} $(from_here "$2")"
+  exit 1
+}
+
+# MARK: Reading settings
+
+# A value from app/Brand.xcconfig.
+brand() { sed -nE "s/^$1[[:space:]]*=[[:space:]]*(.*)$/\\1/p" "$BRAND" 2>/dev/null | tail -1 | sed -E 's/[[:space:]]+$//' }
+# Sets KEY = value in app/Brand.xcconfig.
+set_brand() { sed -i '' -E "s|^$1[[:space:]]*=.*$|$1 = $2|" "$BRAND" }
+# A value from server/config.json (empty when it isn't there).
+cfg() { plutil -extract "$1" raw -o - "$CONFIG" 2>/dev/null }
+is_local() { [[ -z $1 || $1 == localhost(:*|) || $1 == 127.0.0.1(:*|) ]] }
+# The simulator's port: HTTPS, one after the server's own.
+sim_port() { local own=$(cfg httpsPort); print -r -- "${own:-$(( $(cfg port) + 1 ))}" }
+# The address a pairing link carries.
+pair_host() { if is_local "$(cfg host)"; then print -r -- "localhost:$(sim_port)"; else cfg host; fi }
+# A pairing link with a new one time code, which the running server makes.
+pair_link() { (cd "$SERVER" && node --no-warnings pair.ts --link) }
+# The key ./halfwild uses with the server. A setup from before macToken has only the phones' token.
+key() { local mine=$(cfg macToken); print -r -- "${mine:-$(cfg token)}" }
+
+# Who answers: "agent" in config.json, or from before it, Claude unless the model is "fake".
+agent_id() { local id=$(cfg agent.id); [[ -z $id ]] && { [[ $(cfg model) == fake ]] && id=fake || id=claude }; print -r -- $id }
+# Whose key the agent uses: its name in server/.env, whose it is, and how one starts. Nothing for
+# an agent that needs none (guide/choices.ts has the same list).
+key_facts() {
+  local auth=$(cfg agent.auth)
+  [[ -n $auth && $auth != key ]] && return
+  case $(agent_id) in
+    claude) print -r -- "ANTHROPIC_API_KEY Anthropic sk-ant-" ;;
+    codex) print -r -- "OPENAI_API_KEY OpenAI sk-" ;;
+    api) case $(cfg agent.provider) in
+      gemini) print -r -- "GEMINI_API_KEY Google A" ;;
+      local) ;;
+      *) print -r -- "OPENAI_API_KEY OpenAI sk-" ;;
+    esac ;;
+  esac
+}
+# The agent's key in server/.env (empty when there's none).
+env_key() {
+  local facts=(${=$(key_facts)})
+  [[ -n $facts[1] && -f $SERVER/.env ]] && sed -nE "s/^$facts[1]=[\"']?([^\"']*)[\"']?[[:space:]]*\$/\\1/p" "$SERVER/.env" | tail -1
+}
+# The key the server would use: the shell's own wins over server/.env.
+api_key() {
+  local facts=(${=$(key_facts)})
+  [[ -z $facts[1] ]] && return
+  if [[ -n ${(P)facts[1]:-} ]]; then print -r -- "${(P)facts[1]}"; return; fi
+  env_key
+}
+# The model config.json names. Empty when the agent picks its own.
+model() {
+  local own=$(cfg model)
+  [[ -n $(cfg agent.id) ]] && own=$(cfg agent.model)
+  [[ $(agent_id) == fake ]] && own=fake
+  print -r -- "${HALFWILD_MODEL:-$own}"
+}
+# Claude's own program, which only someone who picked Claude needs.
+claude_ready() { [[ -d $SERVER/agents/claude/node_modules/@anthropic-ai/claude-agent-sdk ]] }
+# The one line that names a model, wherever it's shown. An agent that isn't Claude knows its own.
+model_line() {
+  if [[ $1 == fake ]]; then print -r -- "Model: fake (free, no API key used)"
+  elif [[ -n $(cfg agent.id) && -z ${HALFWILD_MODEL:-} ]]; then (cd "$SERVER" && node --no-warnings guide/main.ts line)
+  else print -r -- "Model: $1 (each reply bills your Anthropic key)"; fi
+}
+# The background server's launchd label, and whether it's loaded.
+bg_label() { print -r -- "local.halfwild.$(cfg scheme).server" }
+bg_running() { launchctl print gui/$UID/$(bg_label) >/dev/null 2>&1 }
+
+node_ok() {
+  command -v node >/dev/null || return 1
+  local v=$(node -p 'process.versions.node' 2>/dev/null) || return 1
+  local major=${v%%.*} rest=${v#*.}
+  local minor=${rest%%.*}
+  (( major >= 24 || (major == 23 && minor >= 6) || (major == 22 && minor >= 18) ))
+}
+
+# MARK: Simulator
+
+# Prints the UDID of the simulator to use: HALFWILD_SIM by name or UDID, else a booted iPhone, else
+# the newest available iPhone on iOS 27 or later. Prints nothing when there is none.
+pick_sim() {
+  local list=$(xcrun simctl list devices available 2>/dev/null) uuid='[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}'
+  if [[ -n ${HALFWILD_SIM:-} ]]; then
+    print -r -- "$list" | grep -F -- "$HALFWILD_SIM" | grep -oE "$uuid" | head -1
+    return
+  fi
+  local booted=$(print -r -- "$list" | grep 'iPhone' | grep '(Booted)' | grep -oE "$uuid" | head -1)
+  if [[ -n $booted ]]; then print -r -- $booted; return; fi
+  # Sections look like "-- iOS 27.3 --"; take the iPhones under the newest one that is 27 or later.
+  print -r -- "$list" | awk -v uuid="$uuid" '
+    /^-- iOS [0-9]+/ { split($3, v, "."); ok = (v[1] >= 27); if (ok) { sec++ } next }
+    /^-- / { ok = 0; next }
+    ok && /iPhone/ { if (match($0, uuid)) last[sec] = substr($0, RSTART, RLENGTH) }
+    END { if (sec) print last[sec] }'
+}
+sim_name() { xcrun simctl list devices 2>/dev/null | grep -F "$1" | head -1 | sed -E 's/^ *//; s/ \(.*//' }
+sim_booted() { xcrun simctl list devices booted 2>/dev/null | grep -qF "$1" }
+
+# The certificate authority's SHA-256, as the simulator's trust store keeps it.
+ca_fingerprint() { openssl x509 -in "$SERVER/tls/ca.crt" -noout -fingerprint -sha256 2>/dev/null | sed -E 's/.*=//; s/://g' }
+# True when the simulator trusts server/tls/ca.crt.
+sim_trusts_ca() {
+  local udid=$1 fp=$(ca_fingerprint) data=~/Library/Developer/CoreSimulator/Devices/$1/data store n
+  [[ -z $fp ]] && return 1
+  for store in "$data/private/var/protected/trustd/private/TrustStore.sqlite3" "$data/Library/Keychains/TrustStore.sqlite"; do
+    [[ -s $store ]] || continue
+    n=$(sqlite3 "file:$store?mode=ro" "select count(*) from tsettings where hex(sha256) = '$fp'" 2>/dev/null)
+    [[ ${n:-0} -gt 0 ]] && return 0
+  done
+  return 1
+}
+trust_ca() {
+  local udid=$1
+  sim_trusts_ca $udid && return 0
+  xcrun simctl keychain $udid add-root-cert "$SERVER/tls/ca.crt" || die "The simulator didn't take the local certificate." "xcrun simctl boot $udid, then run this again."
+  print "The simulator trusts your server's local certificate now."
+}
+
+# MARK: Building
+
+# Turns app/project.yml into app/Agent.xcodeproj. Never edit the .xcodeproj by hand.
+generate_project() {
+  command -v xcodegen >/dev/null || get_xcodegen || die "${GET_WHY:-XcodeGen didn't download. It makes the Xcode project from app/project.yml.}" "Check your internet connection, then run this again."
+  (cd "$APP" && xcodegen generate --quiet) || die "XcodeGen couldn't make the project from app/project.yml." "Fix the error above in app/project.yml, then run this again."
+}
+
+# Runs xcodebuild with its output in a log. On failure prints every error line (or the log's end
+# when there are none) and returns 1. Never hides a failed build.
+xcb() {
+  local log=$1; shift
+  mkdir -p "$LOGS"
+  if xcodebuild -project "$APP/Agent.xcodeproj" -scheme Agent -derivedDataPath "$DD" "$@" > "$log" 2>&1; then return 0; fi
+  print -u2
+  if grep -qE '(error|fatal error):' "$log"; then
+    fail "The build failed. Its errors:"
+    grep -E '(error|fatal error):' "$log" | sed -E "s|$ROOT/||" | awk '!seen[$0]++' | head -40 >&2
+  else
+    fail "The build failed. The end of its log:"
+    tail -30 "$log" >&2
+  fi
+  print -u2 -- "The whole log: ${log#$ROOT/}"
+  return 1
+}
+
+boot_sim() {
+  local udid=$(pick_sim)
+  if [[ -z $udid ]]; then
+    [[ -n ${HALFWILD_SIM:-} ]] && die "No simulator matches HALFWILD_SIM=\"$HALFWILD_SIM\"." "xcrun simctl list devices available"
+    die "There's no iPhone simulator on iOS 27 yet." "xcodebuild -downloadPlatform iOS"
+  fi
+  if ! sim_booted $udid; then
+    print "Starting the simulator $(sim_name $udid)..."
+    xcrun simctl boot $udid 2>/dev/null
+    xcrun simctl bootstatus $udid -b >/dev/null 2>&1
+  fi
+  print -r -- $udid
+}
+
+# Shows this simulator on the Mac's screen, and prints the app its window is in: Device Hub, or Simulator
+# in an Xcode that still has it. The devices: link is the one Xcode opens itself. Prints nothing when no
+# window opened.
+show_sim() {
+  local dev=${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null)}
+  if [[ -d ${dev%/Developer}/Applications/DeviceHub.app ]]; then
+    open -a "${dev%/Developer}/Applications/DeviceHub.app" "devices://device/open?id=$1" 2>/dev/null && print "Device Hub"
+  elif [[ -d $dev/Applications/Simulator.app ]]; then
+    open -a "$dev/Applications/Simulator.app" --args -CurrentDeviceUDID $1 2>/dev/null && print Simulator
+  fi
+}
+
+# MARK: Doctor
+
+# Each check returns 1 with WHY and NEXT set at the first problem.
+check_tools() {
+  [[ $(uname -s) == Darwin ]] || problem "The app builds only on a Mac." "Run the server here (cd server && npm install && npm run setup && npm start), and build the app on a Mac." || return 1
+  local mac=$(sw_vers -productVersion 2>/dev/null)
+  ok "macOS $mac"
+
+  local dev=${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null)}
+  # An Xcode that's here but not chosen was already named at the top of this file.
+  if [[ $dev != *.app/Contents/Developer ]]; then
+    problem "Xcode isn't installed." "Install Xcode 27 from the Mac App Store, open it once, then run ./halfwild doctor again."
+    return 1
+  fi
+  local version=$(xcodebuild -version 2>&1)
+  if [[ $version == *license* ]]; then problem "Xcode's license hasn't been accepted." "sudo xcodebuild -license accept"; return 1; fi
+  local xv=$(print -r -- "$version" | sed -nE 's/^Xcode ([0-9.]+).*/\1/p' | head -1)
+  local xmajor=${xv%%.*}
+  (( ${xmajor:-0} >= 27 )) || { problem "This Mac has Xcode ${xv:-unknown}, and the app needs Xcode 27 or later." "Install Xcode 27 from the Mac App Store, then run ./halfwild doctor again."; return 1 }
+  ok "Xcode $xv (${dev%/Contents/Developer})"
+  xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1 || { problem "Xcode hasn't finished installing its parts." "sudo xcodebuild -runFirstLaunch"; return 1 }
+
+  xcrun simctl list runtimes 2>/dev/null | grep -E '^iOS (2[7-9]|[3-9][0-9])' | grep -qv unavailable \
+    || { problem "Xcode has no iOS 27 simulator yet." "xcodebuild -downloadPlatform iOS" "It's a large download (about 8 GB)."; return 1 }
+  ok "iOS simulator $(xcrun simctl list runtimes | sed -nE 's/^iOS ([0-9.]+) .*/\1/p' | tail -1)"
+  xcodebuild -showComponent MetalToolchain 2>/dev/null | grep -q 'Status: installed' \
+    || { problem "Xcode's Metal toolchain isn't installed. The app's sky is drawn with Metal." "xcodebuild -downloadComponent MetalToolchain"; return 1 }
+  ok "Metal toolchain"
+
+  command -v xcodegen >/dev/null \
+    || { problem "XcodeGen isn't here yet. It makes the Xcode project from app/project.yml." "./halfwild setup" "It gets its own copy, about 6 MB."; return 1 }
+  ok "XcodeGen $(xcodegen --version 2>/dev/null | sed -E 's/[^0-9.]//g')"
+
+  if ! node_ok; then
+    local have=$(command -v node >/dev/null && node -v 2>/dev/null)
+    problem "The server needs Node 22.18 or newer${have:+, and this Mac has $have}." "./halfwild setup" "It gets a copy of its own, about 55 MB, and leaves yours alone."
+    return 1
+  fi
+  ok "Node $(node -v)"
+}
+
+check_server_setup() {
+  [[ -d $SERVER/node_modules/qrcode ]] || { problem "The server's packages aren't installed yet." "./halfwild"; return 1 }
+  [[ -f $CONFIG ]] || { problem "Your agent isn't set up yet." "./halfwild"; return 1 }
+  [[ -f $SERVER/persona.md ]] || { problem "server/persona.md, your agent's voice, is missing." "./halfwild" "It asks for the name again and writes a new one."; return 1 }
+  ok "$(cfg name), reached at $(pair_host)"
+  # The daily limit guards the bill, so one the server can't read stops here (config.ts, replyLimit).
+  local replies
+  if replies=$(cfg dailyReplies) && [[ ${replies//[[:space:]]/} != <-> ]]; then
+    problem "\"dailyReplies\" in server/config.json is \"$replies\", which isn't a whole number, so the limit is 200 replies a day." "Set it to one, like \"dailyReplies\": 50, then ./halfwild doctor"
+    return 1
+  fi
+
+  # The model the server uses: HALFWILD_MODEL wins over config.json, except in the background server,
+  # which reads config.json only.
+  local cm=$(HALFWILD_MODEL= model) m=$(model)
+  if [[ -n ${HALFWILD_MODEL:-} && $HALFWILD_MODEL != $cm ]]; then
+    if bg_running; then
+      m=$cm
+      note "HALFWILD_MODEL=$HALFWILD_MODEL in this shell doesn't reach the background server, which uses \"$cm\" from config.json."
+    else
+      note "HALFWILD_MODEL=$HALFWILD_MODEL in this shell wins over \"$cm\" in config.json: ./halfwild server here uses $HALFWILD_MODEL."
+    fi
+  fi
+  DOCTOR_MODEL=$m
+  if [[ $m == fake ]]; then
+    ok "$(model_line fake)"
+  else
+    local key=$(api_key) facts=(${=$(key_facts)})
+    if [[ -n $facts[1] ]]; then
+      [[ -n $key ]] || { problem "There's no $facts[2] API key yet." "./halfwild key" "It opens the page where you make one, and hides the key as you paste. It stays in server/.env on this Mac."; return 1 }
+      [[ $key == $facts[3]* ]] || { problem "The API key in server/.env doesn't look like one from $facts[2] (they start with $facts[3])." "./halfwild key"; return 1 }
+    fi
+    [[ $(agent_id) != claude || $(cfg agent.auth) == plan ]] || claude_ready || { problem "The Claude parts aren't installed yet." "./halfwild" "About 400 MB, once."; return 1 }
+    ok "$(model_line $m)"
+    [[ -z $key ]] || ok "API key ending ${key[-4,-1]}"
+  fi
+
+  [[ $(brand BRAND_NAME) == $(cfg name) && $(brand BRAND_URL_SCHEME) == $(cfg scheme) ]] \
+    || { problem "The app is named $(brand BRAND_NAME) and the server $(cfg name)." "./halfwild setup --name $(cfg name)"; return 1 }
+  ok "The app and the server both say $(cfg name)"
+
+  if is_local "$(cfg host)"; then
+    [[ -f $SERVER/tls/ca.crt && -f $SERVER/tls/server.crt ]] || { problem "There's no local certificate for the simulator yet." "./halfwild setup"; return 1 }
+    openssl x509 -checkend $((7 * 86400)) -noout -in "$SERVER/tls/server.crt" >/dev/null 2>&1 \
+      || { problem "The local certificate runs out within a week." "./halfwild setup" "It makes a new one. Restart the server after."; return 1 }
+    ok "Local certificate"
+  fi
+}
+
+# The Claude Code on this Mac, when replies come from the person's own plan: free, and no sign-in
+# starts from here (server/guide/plan.ts has the words).
+check_plan() {
+  [[ $(cfg agent.auth) == plan && $DOCTOR_MODEL != fake ]] || return 0
+  local lines=("${(@f)$(cd "$SERVER" && node --no-warnings guide/main.ts plan)}")
+  [[ $lines[1] == ok ]] || { problem "${lines[2]:-Claude Code on this Mac couldn't be asked.}" "${lines[3]:-./halfwild}"; return 1 }
+  ok "Claude Code is signed in with your plan"
+  [[ -z ${lines[2]:-} ]] || note "$lines[2]"
+}
+
+# The line that says who's calling, for curl to read from its stdin (-H @-). On curl's own command
+# line, any other account on this Mac could read the key with ps. print is part of zsh, so it isn't
+# a program with a command line.
+auth_header() { print -r -- "Authorization: Bearer $(key)" }
+
+# Answers 200 when the server is up and knows this token.
+health_code() {
+  local url=$1; shift
+  auth_header | curl -s -o /dev/null -w '%{http_code}' --max-time 6 -H @- "$@" "$url" 2>/dev/null
+}
+
+# GET health's answer from the server on this Mac.
+health_body() {
+  auth_header | curl -s --max-time 6 -H @- "http://127.0.0.1:$1/app/v1/health" 2>/dev/null
+}
+
+# How many phones are paired, by the running server's count.
+phones_paired() { auth_header | curl -s --max-time 6 -H @- "http://127.0.0.1:$(cfg port)/app/v1/phones" 2>/dev/null | grep -o '"id":' | wc -l | tr -d ' ' }
+
+check_running() {
+  local host=$(cfg host) port=$(cfg port) code
+  code=$(health_code "http://127.0.0.1:$port/app/v1/health")
+  # How to start the server again so it reads config.json afresh.
+  local restart="Stop the old server (Control-C in its tab), then ./halfwild server"
+  bg_running && restart="./halfwild server --stop, then ./halfwild server --background"
+  case $code in
+    200)
+      ok "The server answers on this Mac"
+      # The running server says its model in GET health, and for Claude who pays. Both have to be what's shown above.
+      local said=$(health_body $port)
+      local running=$(print -r -- "$said" | sed -nE 's/.*"model":"([^"]*)".*/\1/p')
+      if [[ $(agent_id) == claude && ${DOCTOR_MODEL:-} != fake ]]; then
+        local pays=$(print -r -- "$said" | sed -nE 's/.*"auth":"([^"]*)".*/\1/p') want=$(cfg agent.auth)
+        if [[ ${pays:-key} != ${want:-key} && $running != fake ]]; then
+          local -A who=(plan "your Claude plan" key "your Anthropic key")
+          problem "The server that's running uses ${who[${pays:-key}]}, and config.json says ${who[${want:-key}]:-$want}." "./halfwild" "It started before that changed, and ./halfwild starts it again."
+          return 1
+        fi
+      fi
+      if [[ -n $running && -n ${DOCTOR_MODEL:-} && $running != $DOCTOR_MODEL ]]; then
+        problem "The server that's running uses $running, and the model above is $DOCTOR_MODEL." "./halfwild" "It started before the model changed, and ./halfwild starts it again."
+        return 1
+      fi
+      ;;
+    404) problem "Something answers on port $port, but not to this token." "$restart" "config.json changed while it ran." ; return 1 ;;
+    000)
+      if lsof -nP -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1; then
+        problem "Something is running on port $port, but it doesn't answer the way config.json says your agent should." "$restart" "It may have started before ./halfwild setup changed the address."
+      else
+        problem "Your agent's server isn't running." "./halfwild" "It starts it, or says why it can't."
+      fi
+      return 1 ;;
+    *) problem "The server answered $code." "./halfwild" "Its log says more: server/logs/server.log" ; return 1 ;;
+  esac
+
+  if is_local "$host"; then
+    local udid=$(pick_sim)
+    if [[ -n $udid ]] && sim_booted $udid; then
+      sim_trusts_ca $udid || { problem "The simulator $(sim_name $udid) doesn't trust your server's local certificate yet." "./halfwild sim --live" "It trusts the certificate, then pairs."; return 1 }
+      ok "The simulator $(sim_name $udid) trusts the local certificate"
+    fi
+  else
+    code=$(health_code "https://$host/app/v1/health")
+    case $code in
+      200) ok "Your phone's address answers: https://$host" ;;
+      000) problem "Nothing answers at https://$host." "./halfwild" "Tailscale may be off, or the address in config.json may be old. For one of your own: ./halfwild setup --host <address>." ; return 1 ;;
+      *) problem "https://$host answered $code instead of your agent." "Point that address at port $port (SETUP.md, An address of your own), then ./halfwild doctor" ; return 1 ;;
+    esac
+  fi
+}
+
+# The address the app on the simulator is paired with (what ./halfwild sim --live leaves behind), or
+# nothing when it isn't paired. Reads the app's settings, from the running simulator or from its
+# files on disk.
+sim_host() {
+  local udid=$(pick_sim) bundle="$(brand BRAND_BUNDLE_PREFIX).agent" got= plist data
+  [[ -n $udid ]] || return 0
+  if sim_booted $udid; then
+    data=$(xcrun simctl get_app_container $udid $bundle data 2>/dev/null)
+    [[ -n $data ]] || return 0
+    got=$(xcrun simctl spawn $udid defaults read "$data/Library/Preferences/$bundle" brain.host 2>/dev/null)
+  else
+    for plist in ~/Library/Developer/CoreSimulator/Devices/$udid/data/Containers/Data/Application/*/Library/Preferences/$bundle.plist(N); do
+      got=$(/usr/libexec/PlistBuddy -c "Print :brain.host" "$plist" 2>/dev/null) && break
+    done
+  fi
+  print -r -- "$got"
+}
+
+check_phone_ready() {
+  local prefix=$(brand BRAND_BUNDLE_PREFIX) team=$(brand BRAND_TEAM)
+  if [[ $prefix == com.example || -z $team ]]; then
+    # Not on a phone yet. With the server only on this Mac, the simulator comes first.
+    if is_local "$(cfg host)"; then
+      local paired=$(sim_host)
+      if [[ -z $paired ]]; then
+        note "The app on the simulator isn't talking to $(cfg name) yet."
+        WHY="" NEXT="./halfwild sim --live"
+        return 1
+      fi
+      # Paired with an older address: the app asks before it takes a link to another.
+      if [[ $paired != $(pair_host) ]]; then
+        note "The app on the simulator is paired with $paired, and $(cfg name) is at $(pair_host) now."
+        WHY="" NEXT="./halfwild sim --live, then tap Connect when the app asks about another Mac"
+        return 1
+      fi
+      ok "The app on the simulator talks to $(cfg name)"
+      if [[ -n $(find_phone) ]]; then
+        WHY="" NEXT="./halfwild --iphone yes, to put $(cfg name) on the iPhone that's plugged in"
+      else
+        WHY="" NEXT="To put $(cfg name) on your iPhone: plug it into this Mac with a cable, unlock it, then ./halfwild --iphone yes"
+      fi
+      return 1
+    fi
+    problem "The app isn't on your iPhone yet (no team and bundle prefix in app/Brand.xcconfig)." "./halfwild phone" "Plug in your iPhone first. It finds your team and picks a prefix."
+    return 1
+  fi
+  local push_note=""
+  [[ $(brand BRAND_PUSH) == NO ]] && push_note=", without push (free account)"
+  ok "Signed as $prefix.agent, team $team$push_note"
+  is_local "$(cfg host)" && { problem "Your agent is only reachable from this Mac, so your phone can't reach it." "./halfwild --iphone yes"; return 1 }
+  if [[ $(brand BRAND_PUSH) == YES ]]; then
+    plutil -extract apns.keyFile raw -o - "$CONFIG" >/dev/null 2>&1 && ok "Push key $(cfg apns.keyFile)" || note "Push isn't set up (optional: SETUP.md, Notifications)."
+  fi
+}
+
+doctor() {
+  step "$(brand BRAND_NAME) doctor"
+  { check_tools && check_server_setup && check_plan && check_running && check_phone_ready } || { say_next; return 1 }
+  print
+  print -r -- "All good. ${B}Next:${N} $HERE pair, and scan the code with your iPhone's Camera."
+}
+
+# MARK: Setup
+
+setup() {
+  step "Checking the tools"
+  if ! node_ok; then
+    print "Getting Node, which runs the server. About 55 MB, once."
+    get_node || die "${GET_WHY:-Node didn't download.}" "Check your internet connection, then ./halfwild setup"
+  fi
+  if ! command -v xcodegen >/dev/null; then
+    print "Getting XcodeGen, which makes the Xcode project. About 6 MB, once."
+    get_xcodegen || die "${GET_WHY:-XcodeGen didn't download.}" "Check your internet connection, then ./halfwild setup"
+  fi
+  check_tools || { say_next; exit 1 }
+
+  step "Installing the server's packages"
+  if [[ ! -d $SERVER/node_modules/qrcode || $SERVER/package-lock.json -nt $SERVER/node_modules/.package-lock.json ]]; then
+    (cd "$SERVER" && npm install --no-audit --no-fund) || die "npm couldn't install the server's packages." "Check your internet connection, then ./halfwild setup"
+  else
+    ok "Already installed"
+  fi
+
+  step "Your agent"
+  local before=$(cfg scheme) called=$(brand BRAND_NAME) was=$([[ -f $CONFIG ]] && cksum < "$CONFIG")
+  (cd "$SERVER" && HALFWILD_CLI=1 node --no-warnings setup.ts "$@") || exit 1
+  # The background service goes by the name, so a new name moves it.
+  if [[ -n $before && $before != $(cfg scheme) ]] && launchctl bootout gui/$UID/local.halfwild.$before.server 2>/dev/null; then
+    rm -f ~/Library/LaunchAgents/local.halfwild.$before.server.plist
+    server --background
+  elif [[ -n $before && $(cksum < "$CONFIG") != $was ]] && bg_running; then
+    launchctl kickstart -k gui/$UID/$(bg_label) && print "$(cfg name) started again with that."
+  fi
+
+  step "The Xcode project"
+  generate_project
+  ok "app/Agent.xcodeproj, made from app/project.yml"
+
+  if is_local "$(cfg host)"; then
+    local udid=$(pick_sim)
+    [[ -n $udid ]] && sim_booted $udid && trust_ca $udid
+  fi
+  print
+  # A new name reaches the app with its next build. ./halfwild sees to anything else that changed.
+  if [[ -n $before && $called == $(brand BRAND_NAME) ]]; then
+    print -r -- "${B}Next:${N} $HERE"
+  elif is_local "$(cfg host)" && [[ -n $(sim_host) ]]; then
+    print -r -- "${B}Next:${N} $HERE sim --live, to put it on the pretend iPhone again."
+  elif [[ -f $TOOLS/jobs/iphone.note ]]; then
+    print -r -- "${B}Next:${N} $HERE phone, to put it on your iPhone again."
+  else
+    print -r -- "${B}Next:${N} $HERE, to put it on your iPhone. $HERE sim shows the app with practice data."
+  fi
+}
+
+# MARK: Simulator
+
+# The app keeps the person's last pick between practice data and the server, and that pick wins
+# over the launch environment. ./halfwild sim and ./halfwild sim --live are picks too, so the old one goes.
+forget_source_choice() {
+  local data=$(xcrun simctl get_app_container $1 $2 data 2>/dev/null)
+  local plist=$data/Library/Preferences/$2.plist
+  [[ -n $data && -f $plist ]] || return 0
+  # Through the simulator's own defaults, which owns the file while it runs.
+  xcrun simctl spawn $1 defaults delete "${plist%.plist}" brain.source >/dev/null 2>&1
+  xcrun simctl spawn $1 defaults delete "${plist%.plist}" brain.sourceChosen >/dev/null 2>&1
+  return 0
+}
+
+sim() {
+  local live=0 args=()
+  for a in "$@"; do [[ $a == --live ]] && live=1 || args+=$a; done
+  # iOS takes anything that begins with a minus for the name of the next argument.
+  for a in $args; do [[ $a == -[0-9.]* ]] && die "The app would never see $a: iOS reads a value that begins with a minus as a new argument." "Use a value without one. For a night sky, ./halfwild sim -worldSky night"; done
+  check_tools >/dev/null || { say_next; exit 1 }
+  if (( live )); then
+    check_server_setup >/dev/null && check_running >/dev/null 2>&1
+    [[ $WHY == *"doesn't trust"* ]] && WHY="" NEXT=""
+    [[ -n $WHY ]] && { say_next; exit 1 }
+    is_local "$(cfg host)" || note "Your agent's address is $(cfg host). The simulator reaches it through the tunnel."
+  fi
+
+  local udid
+  udid=$(boot_sim) || exit 1
+  udid=${udid##*$'\n'}
+  local name=$(sim_name $udid)
+  generate_project
+  print "Building for $name..."
+  xcb "$LOGS/sim-build.log" -configuration Debug -destination "id=$udid" build || exit 1
+
+  local app=$DD/Build/Products/Debug-iphonesimulator/Agent.app
+  local bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
+  # Every copy of this repo has the same id until it's given a prefix, so one replaces another here.
+  local there=$(xcrun simctl get_app_container $udid $bundle app 2>/dev/null) was="" mine=$(brand BRAND_NAME)
+  [[ -n $there ]] && was=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$there/Info.plist" 2>/dev/null)
+  [[ -z $was || $was == $mine ]] || note "$mine takes the place of $was on $name, since both are $bundle, and keeps its animal, settings and pairing. To start clean: xcrun simctl uninstall $udid $bundle, then this again."
+  xcrun simctl terminate $udid $bundle 2>/dev/null
+  xcrun simctl install $udid "$app" || die "The simulator didn't take the app." "./halfwild sim again. If it keeps failing, xcrun simctl shutdown $udid and try once more."
+  forget_source_choice $udid $bundle
+  local window=$(show_sim $udid)
+  if [[ -n $window ]]; then print "$name is in $window, an app that came with Xcode."
+  else note "The window with $name didn't open. It's in Xcode's menu: Xcode, Open Developer Tool, Device Hub."; fi
+
+  if (( live )); then
+    is_local "$(cfg host)" && trust_ca $udid
+    xcrun simctl launch $udid $bundle $args >/dev/null || exit 1
+    sleep 2
+    # The app pairs from this link the way it does from the QR code. Paired already, it changes nothing.
+    local link
+    link=$(pair_link) || exit 1
+    xcrun simctl openurl $udid "$link" 2>/dev/null
+    print "Running $(cfg name) on $name and opened its pairing link. If iOS asks to open it in $(cfg name), tap Open: the app pairs once the link opens."
+  else
+    SIMCTL_CHILD_AGENT_SOURCE=fixtures xcrun simctl launch $udid $bundle $args >/dev/null || exit 1
+    print "Running $(brand BRAND_NAME) on $name with practice data."
+    print -r -- "${B}Next:${N} $HERE server in another tab, then $HERE sim --live to talk to your own agent."
+  fi
+}
+
+# MARK: Server
+
+# Stops the server on this port, however it was started, if it answers to this Mac's key.
+stop_answering() {
+  [[ $(health_code "http://127.0.0.1:$1/app/v1/health") == 200 ]] && kill $(lsof -nP -iTCP:$1 -sTCP:LISTEN -t) 2>/dev/null
+}
+
+server() {
+  # The server needs Node and nothing of Xcode's.
+  node_ok || check_tools >/dev/null || { say_next; exit 1 }
+  check_server_setup >/dev/null || { say_next; exit 1 }
+  local label=$(bg_label)
+  local plist=~/Library/LaunchAgents/$label.plist
+  case ${1:-} in
+    --background)
+      # The background service doesn't get this shell's variables. Its model is the one in
+      # config.json, so it's the same one ./halfwild doctor shows from any Terminal window.
+      local cm=$(HALFWILD_MODEL= model)
+      if [[ -n ${HALFWILD_MODEL:-} && $HALFWILD_MODEL != $cm ]]; then
+        die "The background server uses the model in config.json ($cm), and this shell says HALFWILD_MODEL=$HALFWILD_MODEL." "./halfwild setup --model $HALFWILD_MODEL, then ./halfwild server --background"
+      fi
+      # The key has to be in server/.env for the same reason.
+      if [[ $cm != fake && -n $(key_facts) && -z $(env_key) ]]; then
+        die "Your API key is only in this shell (${${=$(key_facts)}[1]}), and the background server can't see it." "./halfwild setup --key, then paste the key: it goes in server/.env, where the background server reads it"
+      fi
+      # Two can't share the port, and macOS would start the second one over and over. So whatever
+      # answers to this Mac's key stops first, and anything else keeps the port.
+      if [[ ${HALFWILD_DRY_RUN:-} != 1 ]]; then
+        local port=$(cfg port)
+        launchctl bootout gui/$UID/$label 2>/dev/null
+        stop_answering $port && print "Stopped the one that was running."
+        repeat 20; do lsof -nP -iTCP:$port -sTCP:LISTEN -t >/dev/null 2>&1 || break; sleep 0.25; done
+        [[ -z $(lsof -nP -iTCP:$port -sTCP:LISTEN -t 2>/dev/null) ]] \
+          || die "Another program is using port $port, so $(cfg name) can't run in the background." "./halfwild, which moves it to a free port"
+      fi
+      # The log is for this account only.
+      mkdir -p "$SERVER/logs" ~/Library/LaunchAgents && chmod 700 "$SERVER/logs"
+      local envs="<key>PATH</key><string>${PATH}</string>"
+      cat > "$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array><string>$(command -v node)</string><string>--no-warnings</string><string>server.ts</string></array>
+  <key>WorkingDirectory</key><string>$SERVER</string>
+  <key>EnvironmentVariables</key><dict>$envs</dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$SERVER/logs/server.log</string>
+  <key>StandardErrorPath</key><string>$SERVER/logs/server.log</string>
+</dict></plist>
+PLIST
+      plutil -lint -s "$plist" || die "The background service file didn't come out right." "./halfwild server (in a Terminal tab) instead"
+      [[ ${HALFWILD_DRY_RUN:-} == 1 ]] && { print "Wrote $plist (dry run: not started)."; return }
+      launchctl bootstrap gui/$UID "$plist" || die "macOS didn't start the background service." "./halfwild server (in a Terminal tab) instead"
+      print "$(cfg name) runs in the background now and starts again when you log in."
+      print -r -- "$(model_line $cm)"
+      print "Its log: server/logs/server.log. To stop it: $HERE server --stop"
+      ;;
+    --stop)
+      local stopped= port=$(cfg port)
+      launchctl bootout gui/$UID/$label 2>/dev/null && stopped=1
+      rm -f "$plist"
+      # One the guide started, or one in another tab: only if it answers to this Mac's key.
+      [[ -z $stopped ]] && stop_answering $port && stopped=1
+      [[ -n $stopped ]] && print "Stopped." || print "It wasn't running."
+      ;;
+    "")
+      if launchctl print gui/$UID/$label >/dev/null 2>&1; then
+        die "$(cfg name) already runs in the background (server/logs/server.log)." "./halfwild server --stop, if you want it in this tab instead"
+      fi
+      cd "$SERVER" && exec node --no-warnings server.ts
+      ;;
+    *) die "./halfwild server takes --background, --stop or nothing." ;;
+  esac
+}
+
+# MARK: Pair
+
+pair() {
+  check_server_setup >/dev/null || { say_next; exit 1 }
+  if [[ ${1:-} != --sim ]]; then
+    (cd "$SERVER" && node --no-warnings pair.ts) || exit 1
+  else
+    local udid=$(pick_sim)
+    [[ -n $udid ]] && sim_booted $udid || die "No simulator is running." "./halfwild sim --live"
+    is_local "$(cfg host)" && trust_ca $udid
+    local link
+    link=$(pair_link) || exit 1
+    xcrun simctl openurl $udid "$link" && print "Opened the link on $(sim_name $udid)."
+  fi
+}
+
+# A test notification to every phone that has paired, with these words.
+push() {
+  check_server_setup >/dev/null || { say_next; exit 1 }
+  (cd "$SERVER" && node --no-warnings push.ts "$@")
+}
+
+# MARK: Verify
+
+# Generic checks for a public repo: no keys and no private settings in tracked files.
+hygiene() {
+  cd "$ROOT"
+  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then note "Not a git repository, so the tracked-file checks are skipped."; return 0; fi
+  local bad=$(git ls-files | grep -E '(^|/)(config\.json|chatgpt\.json|\.env(\..*)?|data\.db(-journal|-wal|-shm)?|pair-qr\.png|persona\.md)$|\.(p8|p12|key|pem|mobileprovision)$' | grep -v '\.env\.example$')
+  [[ -z $bad ]] || { fail "These files hold private settings or keys and are tracked by git:"; print -r -- "$bad" >&2; print -r -- "${B}Next:${N} git rm --cached <file> for each, and keep them in .gitignore." ; return 1 }
+  local secrets=$(git grep -nIE 'sk-ant-[A-Za-z0-9_-]{80,}|sk-(proj|svcacct|admin)-[A-Za-z0-9_-]{40,}|AIza[A-Za-z0-9_-]{35}|-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' 2>/dev/null)
+  [[ -z $secrets ]] || { fail "This looks like a real key in a tracked file:"; print -r -- "${secrets%%:*}" >&2; print -r -- "${B}Next:${N} take the key out of that file, and make a new one (the old one is no longer private)."; return 1 }
+  ok "No keys or private settings in tracked files"
+  # The start line has to be real before anyone else gets this.
+  ! grep -qs 'OWNER/REPO' README.md || note "README.md: the start line still says OWNER/REPO. Put the repo's own address there before it's public."
+}
+
+# A throwaway server on the fake model, in a folder with a space in its name, for the app's live
+# tests. Sets LIVE_PID, LIVE_HOME, LIVE_PORT (plain HTTP; the simulator's HTTPS is one after it),
+# LIVE_TOKEN (a phone paired before) and LIVE_MAC_TOKEN (for one time codes).
+start_live_server() {
+  LIVE_HOME=$(mktemp -d "${TMPDIR:-/tmp}/halfwild verify.XXXXXX")
+  cp -R "$SERVER/tls" "$LIVE_HOME/tls" && cp "$SERVER/persona.example.md" "$LIVE_HOME/persona.md"
+  LIVE_PORT=$(( 20000 + RANDOM % 9000 ))
+  while lsof -nP -iTCP:$LIVE_PORT -iTCP:$(( LIVE_PORT + 1 )) -sTCP:LISTEN >/dev/null 2>&1; do LIVE_PORT=$(( LIVE_PORT + 2 )); done
+  LIVE_TOKEN=$(openssl rand -hex 24) LIVE_MAC_TOKEN=$(openssl rand -hex 32)
+  print -r -- "{\"name\": \"$(brand BRAND_NAME)\", \"scheme\": \"$(brand BRAND_URL_SCHEME)\", \"model\": \"fake\", \"port\": $LIVE_PORT, \"host\": \"localhost:$LIVE_PORT\", \"token\": \"$LIVE_TOKEN\", \"macToken\": \"$LIVE_MAC_TOKEN\"}" > "$LIVE_HOME/config.json"
+  (cd "$SERVER" && HALFWILD_HOME="$LIVE_HOME" HALFWILD_MODEL=fake exec node --no-warnings server.ts > "$LIVE_HOME/server.log" 2>&1) &
+  LIVE_PID=$!
+  local i
+  for i in {1..40}; do grep -q 'is listening' "$LIVE_HOME/server.log" 2>/dev/null && return 0; sleep 0.25; done
+  fail "The test server didn't start:"; tail -20 "$LIVE_HOME/server.log" >&2
+  return 1
+}
+stop_live_server() {
+  [[ -n ${LIVE_PID:-} ]] && { kill $LIVE_PID 2>/dev/null; wait $LIVE_PID 2>/dev/null; LIVE_PID= }
+  [[ -n ${LIVE_HOME:-} && $LIVE_HOME == *"halfwild verify."* ]] && rm -rf "$LIVE_HOME"
+}
+
+# The app's tests on this simulator, with their output in verify-tests.log. Sometimes a simulator won't
+# launch them, and restarting it mends that, so then it's restarted once and they run again. A test that ran
+# and failed is never tried again. Answers 2 when they couldn't begin.
+run_app_tests() {
+  local udid=$1 log=$LOGS/verify-tests.log again; shift
+  mkdir -p "$LOGS"
+  for again in 0 1; do
+    env "$@" xcodebuild -project "$APP/Agent.xcodeproj" -scheme Agent -derivedDataPath "$DD" -destination "id=$udid" test-without-building > "$log" 2>&1 && return 0
+    grep -q 'Test run started' "$log" && return 1
+    grep -qE 'failed to launch|Failed to install or launch the test runner|hung before establishing connection' "$log" || return 1
+    (( again )) && return 2
+    print "The simulator didn't launch the tests. Restarting it, then trying once more..."
+    xcrun simctl shutdown $udid 2>/dev/null
+    xcrun simctl boot $udid 2>/dev/null
+    xcrun simctl bootstatus $udid -b >/dev/null 2>&1
+  done
+}
+
+# ./halfwild verify --server: hygiene, every server file parses, the server's tests. Never builds the app.
+# Off a Mac, ./halfwild verify runs only this part.
+verify() {
+  local only_server=0
+  case ${1:-} in
+    --server) only_server=1 ;;
+    "") ;;
+    *) die "./halfwild verify takes --server or nothing." ;;
+  esac
+  if (( ! only_server )) && [[ $(uname -s) != Darwin ]]; then
+    note "This isn't a Mac, so this checks the server only. The app builds and tests only on a Mac."
+    only_server=1
+  fi
+  local started=$SECONDS
+  trap stop_live_server EXIT INT TERM
+  step "1. Public hygiene"
+  hygiene || { print; fail "FAIL: hygiene"; exit 1 }
+
+  step "2. Server"
+  if (( only_server )); then
+    if ! node_ok; then
+      local have=$(command -v node >/dev/null && node -v 2>/dev/null)
+      problem "The server needs Node 22.18 or newer${have:+, and this computer has $have}." "Install Node 22.18 or newer: the LTS installer from nodejs.org. Then open a new Terminal window and run ./halfwild verify --server again."
+      fail "FAIL: Node"; say_next; exit 1
+    fi
+    ok "Node $(node -v)"
+  else
+    check_tools >/dev/null || { say_next; exit 1 }
+  fi
+  [[ -d $SERVER/node_modules/qrcode ]] || {
+    (( only_server )) && [[ $(uname -s) != Darwin ]] && die "The server's packages aren't installed." "cd server && npm install, then ./halfwild verify --server"
+    die "The server's packages aren't installed." "./halfwild setup"
+  }
+  local f bad=0 out
+  for f in $SERVER/*.ts(N) $SERVER/{agents,agents/claude,guide,guide/animals,test,test/agents,test/guide}/*.ts(N); do
+    [[ $f == *.d.ts ]] && continue
+    out=$(node --no-warnings --check "$f" 2>&1) || { fail "${f#$ROOT/} doesn't parse:"; print -ru2 -- "$out"; bad=1 }
+  done
+  (( bad )) && { fail "FAIL: server syntax"; exit 1 }
+  ok "Every server file parses"
+  mkdir -p "$LOGS"
+  print "Running the server tests (under a minute)..."
+  # The tests pick their own models, so a HALFWILD_MODEL in this shell stays out of them.
+  if (cd "$SERVER" && unset HALFWILD_MODEL && npm test --silent > "$LOGS/server-tests.log" 2>&1); then
+    ok "Server tests: $(sed -nE 's/^# pass ([0-9]+)/\1/p' "$LOGS/server-tests.log") passed (the fake model, no API key)"
+  else
+    fail "Server tests failed:"
+    grep -E '^not ok|^# (fail|pass)' "$LOGS/server-tests.log" >&2
+    grep -B2 -A12 -E '^\s*not ok' "$LOGS/server-tests.log" | grep -E 'error|expected|actual|message' | head -30 >&2
+    print -u2 -- "The whole log: ${LOGS#$ROOT/}/server-tests.log"
+    fail "FAIL: server tests"; exit 1
+  fi
+  # The guide's tests pretend to be a Mac, and need a real one to do it on.
+  if [[ $(uname -s) == Darwin ]]; then
+    print "Running the guide's tests (about a minute)..."
+    if (cd "$SERVER" && unset HALFWILD_MODEL && npm run test:guide --silent > "$LOGS/guide-tests.log" 2>&1); then ok "Guide tests: $(sed -nE 's/^# pass ([0-9]+)/\1/p' "$LOGS/guide-tests.log") passed (a pretend Mac and iPhone)"
+    else
+      fail "Guide tests failed:"
+      grep -E '^\s*not ok|^# (fail|pass)' "$LOGS/guide-tests.log" >&2
+      print -u2 -- "The whole log: ${LOGS#$ROOT/}/guide-tests.log"
+      fail "FAIL: guide tests"; exit 1
+    fi
+  fi
+
+  if (( only_server )); then
+    print
+    print -r -- "${G}${B}PASS${N} (the server only; the app wasn't built) in $(( SECONDS - started )) seconds."
+    return 0
+  fi
+
+  step "3. App build"
+  local udid
+  udid=$(boot_sim) || exit 1
+  udid=${udid##*$'\n'}
+  generate_project
+  print "Building the app for $(sim_name $udid) (a few minutes the first time)..."
+  xcb "$LOGS/verify-build.log" -configuration Debug -destination "id=$udid" build-for-testing || { fail "FAIL: app build"; exit 1 }
+  local warnings=$(grep -E '^/.*: warning:' "$LOGS/verify-build.log" | awk '!seen[$0]++' | wc -l | tr -d ' ') extra=""
+  (( warnings )) && extra=" ($warnings warnings, listed in ${LOGS#$ROOT/}/verify-build.log)"
+  ok "The app builds for $(sim_name $udid)$extra"
+
+  step "4. App tests"
+  local live_env=()
+  if sim_trusts_ca $udid && [[ -f $SERVER/tls/server.key ]]; then
+    start_live_server || { fail "FAIL: test server"; exit 1 }
+    live_env=(TEST_RUNNER_HALFWILD_LIVE_HOST=localhost:$(( LIVE_PORT + 1 )) TEST_RUNNER_HALFWILD_LIVE_TOKEN=$LIVE_TOKEN TEST_RUNNER_HALFWILD_LIVE_MAC_TOKEN=$LIVE_MAC_TOKEN TEST_RUNNER_HALFWILD_FIXTURES=$SERVER/test/fixtures)
+    ok "A fake-model server for the live tests, on port $LIVE_PORT"
+  else
+    note "The live tests (the app's client against a real server) are skipped: the simulator doesn't trust server/tls/ca.crt. $HERE sim --live trusts it."
+  fi
+  print "Running the app's tests (a few minutes)..."
+  run_app_tests $udid $live_env
+  local ran=$?
+  if (( ran == 2 )); then
+    fail "FAIL: the simulator $(sim_name $udid) wouldn't launch the tests, twice, so none of them ran."
+    print -ru2 -- "${B}Next:${N} xcrun simctl shutdown $udid, then $HERE verify"
+    exit 1
+  elif (( ran == 0 )); then
+    local summary=$(grep -E 'Test run with [0-9]+ tests' "$LOGS/verify-tests.log" | tail -1 | sed -E 's/^.*(Test run with)/\1/')
+    ok "${summary:-App tests passed}"
+  else
+    fail "App tests failed:"
+    grep -E 'error:|failed|Issue recorded|Expectation failed' "$LOGS/verify-tests.log" | awk '!seen[$0]++' | head -30 >&2
+    print -u2 -- "The whole log: ${LOGS#$ROOT/}/verify-tests.log"
+    fail "FAIL: app tests"; exit 1
+  fi
+  stop_live_server
+
+  print
+  print -r -- "${G}${B}PASS${N} in $(( SECONDS - started )) seconds."
+}
+
+# MARK: Phone
+
+# Team IDs from the Apple Development certificates in this Mac's keychain, as "TEAMID  Name".
+dev_teams() {
+  local pems=$(security find-certificate -a -c "Apple Development" -p 2>/dev/null) cert dir
+  [[ -z $pems ]] && return
+  dir=$(mktemp -d)
+  print -r -- "$pems" | awk -v dir="$dir" '/BEGIN CERT/{n++} {print > (dir "/" n ".pem")}'
+  for cert in $dir/*.pem(N); do
+    openssl x509 -in "$cert" -noout -subject -nameopt multiline 2>/dev/null | awk -F' = ' '
+      /organizationalUnitName/ { ou = $2 } /organizationName/ { o = $2 } END { if (ou) print ou "  " o }'
+  done | sort -u
+  rm -rf "$dir"
+}
+
+# The connected iPhone as "udid|name|iOS version|developer mode|paired", or nothing.
+find_phone() {
+  local json=$(mktemp)
+  xcrun devicectl list devices --json-output "$json" >/dev/null 2>&1
+  WANT=${HALFWILD_PHONE:-} node -e '
+    const fs = require("fs"); let d = [];
+    try { d = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).result.devices; } catch {}
+    const want = process.env.WANT;
+    const phones = d.filter((x) => x.hardwareProperties?.deviceType === "iPhone" && x.hardwareProperties?.reality === "physical" && x.connectionProperties?.tunnelState !== "unavailable")
+      .filter((x) => !want || x.deviceProperties?.name === want || x.hardwareProperties?.udid === want);
+    for (const p of phones) console.log([p.hardwareProperties.udid, p.deviceProperties.name, p.deviceProperties.osVersionNumber,
+      p.deviceProperties.developerModeStatus, p.connectionProperties.pairingState].join("|"));
+  ' "$json"
+  rm -f "$json"
+}
+
+phone() {
+  local free=0 dry=0 prefix_flag=""
+  while (( $# )); do
+    case $1 in
+      --free) free=1 ;;
+      --dry-run) dry=1 ;;
+      --prefix) prefix_flag=${2:-}; shift ;;
+      *) die "./halfwild phone takes --free, --prefix com.yourname and --dry-run." ;;
+    esac
+    shift
+  done
+  step "Checking the tools"
+  check_tools >/dev/null || { say_next; exit 1 }
+  check_server_setup >/dev/null || { say_next; exit 1 }
+  ok "Xcode, Node and your agent's settings"
+
+  step "Your iPhone"
+  local phones=("${(@f)$(find_phone)}")
+  phones=(${phones:#})
+  (( ${#phones} )) || die "No iPhone is connected." "Plug your iPhone into this Mac with a cable, unlock it, tap Trust if it asks, then ./halfwild phone again."
+  (( ${#phones} == 1 )) || { fail "More than one iPhone is connected:"; for p in $phones; do print -r -- "  ${${(s:|:)p}[2]}" >&2; done; die "Say which one." "HALFWILD_PHONE=\"<name>\" ./halfwild phone" }
+  local fields=("${(@s:|:)phones[1]}")
+  local udid=$fields[1] pname=$fields[2] ios=$fields[3] devmode=$fields[4] paired=$fields[5]
+  [[ $paired == paired ]] || die "$pname hasn't paired with this Mac yet." "xcrun devicectl manage pair --device $udid  (then tap Trust on the iPhone)"
+  (( ${ios%%.*} >= 27 )) || die "$pname runs iOS $ios, and the app needs iOS 27 or later." "Update the iPhone: Settings, General, Software Update. Then ./halfwild phone again."
+  [[ $devmode == enabled ]] || die "Developer Mode is off on $pname." "On the iPhone: Settings, Privacy & Security, Developer Mode, turn it on and restart. Then ./halfwild phone again."
+  ok "$pname, iOS $ios, Developer Mode on"
+
+  step "Signing"
+  local team=$(brand BRAND_TEAM) prefix=$(brand BRAND_BUNDLE_PREFIX) writes=()
+  if [[ -z $team ]]; then
+    local teams=("${(@f)$(dev_teams)}"); teams=(${teams:#})
+    if (( ${#teams} == 0 )); then
+      die "This Mac has no Apple Development certificate, so Xcode can't sign the app yet." "Open Xcode, then Xcode, Settings, Apple Accounts: add your Apple Account and click Manage Certificates, then +, Apple Development. Then ./halfwild phone again."
+    elif (( ${#teams} == 1 )); then
+      team=${teams[1]%%  *}
+    elif [[ -t 0 ]]; then
+      print "This Mac can sign for more than one team:"
+      local i; for i in {1..${#teams}}; do print -r -- "  $i. ${teams[$i]}"; done
+      read "i?Which one? (number) "
+      team=${teams[$i]%%  *}
+      [[ -n $team ]] || die "That wasn't one of the numbers." "./halfwild phone"
+    else
+      fail "This Mac can sign for more than one team:"; print -rl -- "  "$^teams >&2
+      die "Pick one." "Set BRAND_TEAM = <team id> in app/Brand.xcconfig, then ./halfwild phone"
+    fi
+    writes+=("BRAND_TEAM=$team")
+  fi
+  if [[ -n $prefix_flag ]]; then
+    [[ $prefix_flag =~ '^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$' ]] || die "A bundle prefix looks like com.yourname, in lowercase." "./halfwild phone --prefix com.yourname"
+    prefix=$prefix_flag; writes+=("BRAND_BUNDLE_PREFIX=$prefix")
+  elif [[ $prefix == com.example ]]; then
+    local who=$(id -un | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9')
+    prefix="com.${who:-me}.$(cfg scheme)"
+    writes+=("BRAND_BUNDLE_PREFIX=$prefix")
+  fi
+  (( free )) && [[ $(brand BRAND_PUSH) != NO ]] && writes+=("BRAND_PUSH=NO")
+  local w
+  for w in $writes; do
+    if (( dry )); then print "Would set ${w%%=*} = ${w#*=} in app/Brand.xcconfig"
+    else set_brand ${w%%=*} ${w#*=}; print "Set ${w%%=*} = ${w#*=} in app/Brand.xcconfig"; fi
+  done
+  ok "Team $team, app id $prefix.agent${${free:#0}:+, no push}"
+  (( dry )) && { print; print "Dry run: stopping before the build. Without --dry-run, this builds for $pname, installs and opens the app."; return }
+
+  generate_project
+  print "Building for $pname (the first build takes a few minutes)..."
+  local log=$LOGS/phone-build.log
+  if ! xcb "$log" -configuration Debug -destination "id=$udid" -allowProvisioningUpdates -allowProvisioningDeviceRegistration build; then
+    print
+    if grep -qiE 'No Account|sign in with an Apple ID|No signing certificate' "$log"; then
+      die "Xcode needs your Apple Account to make the signing profiles, and the command line can't use it yet." "Run open app/Agent.xcodeproj, pick $pname at the top of Xcode, press Run once (Command-R), then ./halfwild phone again."
+    elif grep -qiE 'Personal development team|does not support the Push Notifications|Time Sensitive Notifications|aps-environment' "$log"; then
+      die "A free Apple Account can't sign push notifications." "./halfwild phone --free" "The app works the same, except it can't notify you while it's closed."
+    elif grep -qiE 'is not available|cannot be registered|already (in use|registered)|failed to register bundle identifier' "$log"; then
+      die "Someone else already has the app id $prefix.agent." "./halfwild phone --prefix com.yourname.something"
+    elif grep -qiE 'maximum number of apps|app ID limit' "$log"; then
+      die "A free Apple Account can have only a few apps of its own on a phone at once, and this one is over." "Delete another app you built yourself from $pname, then ./halfwild phone again."
+    elif grep -qiE 'Developer Mode' "$log"; then
+      die "Developer Mode is off on $pname." "On the iPhone: Settings, Privacy & Security, Developer Mode. Then ./halfwild phone again."
+    fi
+    exit 1
+  fi
+
+  local app=$DD/Build/Products/Debug-iphoneos/Agent.app
+  local bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
+  print "Installing on $pname..."
+  xcrun devicectl device install app --device $udid "$app" > "$LOGS/phone-install.log" 2>&1 \
+    || { tail -15 "$LOGS/phone-install.log" >&2; die "The install didn't finish." "Unlock $pname, keep it plugged in, then ./halfwild phone again." }
+  if ! xcrun devicectl device process launch --device $udid $bundle > "$LOGS/phone-launch.log" 2>&1; then
+    if grep -qiE 'not (been )?explicitly trusted|untrusted|invalid code signature|profile' "$LOGS/phone-launch.log"; then
+      die "It's installed, and the iPhone wants you to trust your own developer account first." "On the iPhone: Settings, General, VPN & Device Management, tap your Apple Account, tap Trust. Then open $(brand BRAND_NAME)."
+    fi
+    tail -10 "$LOGS/phone-launch.log" >&2
+    die "It's installed, but it didn't open." "Unlock $pname and tap $(brand BRAND_NAME) on the Home Screen."
+  fi
+  ok "$(brand BRAND_NAME) is on $pname and open"
+  [[ $(brand BRAND_PUSH) == NO ]] && note "Built without push. A free account's app stops opening after 7 days: run $HERE phone again then."
+
+  print
+  if is_local "$(cfg host)"; then
+    print -r -- "Your phone can't reach this Mac's server yet. ${B}Next:${N} $HERE --iphone yes"
+  elif (( $(phones_paired) )); then
+    print "$(cfg name) is on $pname, and it's still connected."
+  else
+    (cd "$SERVER" && node --no-warnings pair.ts)
+  fi
+}
+
+# MARK: The guide
+
+# What ./halfwild needs before it can say its first word: Node, the server's few packages, and XcodeGen.
+guide_ready() { node_ok && [[ -d $SERVER/node_modules/qrcode && ! $SERVER/package-lock.json -nt $SERVER/node_modules/.package-lock.json ]] && command -v xcodegen >/dev/null }
+guide_tools() {
+  local want=26.6 mac=$(sw_vers -productVersion 2>/dev/null)
+  # Xcode asks for this macOS (NEEDS in guide/phone-steps.ts), so it's said before anything downloads.
+  [[ -z ${DEVELOPER_DIR:-} ]] && [[ $(xcode-select -p 2>/dev/null) != *.app/* ]] && ! is_at_least $want $mac && {
+    GET_WHY="This Mac is on macOS $mac, and Apple's Xcode needs $want or newer. Update it in System Settings, General, Software Update."; return 1
+  }
+  node_ok || get_node || return 1
+  command -v xcodegen >/dev/null || get_xcodegen || return 1
+  [[ -d $SERVER/node_modules/qrcode && ! $SERVER/package-lock.json -nt $SERVER/node_modules/.package-lock.json ]] \
+    || (cd "$SERVER" && npm ci --no-audit --no-fund --silent) >/dev/null 2>&1
+}
+# One line of JSON for a coding agent, from here, before there's a Node to write it.
+need() { print -r -- "{\"at\":\"$1\",\"needs\":\"$2\",\"say\":\"${${3//\\/\\\\}//\"/\\\"}\",${4:+\"wait\":$4,}\"then\":\"./halfwild\"}" }
+someone_is_there() {
+  [[ -n ${HALFWILD_KEYBOARD:-} ]] && { [[ $HALFWILD_KEYBOARD == 1 ]]; return }
+  [[ -z ${CI:-}${CLAUDE_CODE_CHILD_SESSION:-}${CODEX_CI:-}${CODEX_THREAD_ID:-}${GEMINI_CLI:-} && -t 0 && -t 1 ]]
+}
+
+guide() {
+  export HALFWILD_STARTED=$EPOCHSECONDS
+  [[ $(uname -s) == Darwin ]] || die "The guide runs on a Mac, since the app builds only there." "SETUP.md, On Windows or Linux, has the server's part."
+  if ! guide_ready; then
+    local why="The first small download didn't arrive. Check this Mac's internet connection."
+    if someone_is_there; then
+      print "\n  Getting ready. About 70 MB, once.\n"
+      guide_tools || die "${GET_WHY:-$why}" "./halfwild"
+    else
+      # It goes on by itself when this command has to hand back.
+      local mark=$TOOLS/getting-ready
+      mkdir -p "$TOOLS"
+      if [[ ! -f $mark ]] || ! kill -0 $(<"$mark") 2>/dev/null; then
+        rm -f "$mark.failed"
+        ( guide_tools || print -r -- "${GET_WHY:-$why}" > "$mark.failed" ) >/dev/null 2>&1 </dev/null &!
+        print -r -- $! > "$mark"
+      fi
+      while kill -0 $(<"$mark") 2>/dev/null; do
+        (( EPOCHSECONDS - HALFWILD_STARTED > ${HALFWILD_PATIENCE:-55} )) && { need getting-ready time "Getting ready: about 70 MB of tools, once." 30; exit 12 }
+        sleep 0.5
+      done
+      [[ -f $mark.failed ]] && { need getting-ready person "$(<"$mark.failed")"; rm -f "$mark" "$mark.failed"; exit 10 }
+      rm -f "$mark"; hash -r
+      [[ -x $TOOLS/node/bin/node ]] && export PATH=$TOOLS/node/bin:$PATH
+      [[ -x $TOOLS/xcodegen/bin/xcodegen ]] && export PATH=$TOOLS/xcodegen/bin:$PATH
+    fi
+  fi
+  exec node --no-warnings "$SERVER/guide/main.ts" "$@"
+}
+
+# Pieces the guide runs as jobs of their own. Each says what went wrong the way a person's command does.
+do_piece() {
+  local piece=$1; shift
+  case $piece in
+    build-sim)
+      local udid; udid=$(boot_sim) || exit 1
+      udid=${udid##*$'\n'}
+      generate_project
+      xcb "$LOGS/sim-build.log" -configuration Debug -destination "id=$udid" build ;;
+    install-sim)
+      local udid; udid=$(boot_sim) || exit 1
+      udid=${udid##*$'\n'}
+      local app=$DD/Build/Products/Debug-iphonesimulator/Agent.app
+      local bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
+      xcrun simctl terminate $udid $bundle 2>/dev/null
+      xcrun simctl install $udid "$app" || exit 1
+      forget_source_choice $udid $bundle
+      is_local "$(cfg host)" && trust_ca $udid
+      xcrun simctl launch $udid $bundle >/dev/null || exit 1
+      sleep 2 ;;
+    open-sim)
+      # The pairing link comes in on stdin.
+      local link; read -r link
+      xcrun simctl openurl $(pick_sim) "$link" ;;
+    show-sim) show_sim $(pick_sim) ;;
+    sim-host) sim_host ;;
+    move-sim)
+      # The server has another port, and the app on the simulator goes along with its key and its threads:
+      # move-sim <the address it was at> <the port it was on>. Another copy of Halfwild may have that
+      # port now, with its own app here under the same id, so then it's left alone and ./halfwild says
+      # the step.
+      local was=$1 udid=$(pick_sim) bundle="$(brand BRAND_BUNDLE_PREFIX).agent" open=0 plist
+      [[ $(sim_host) == $was ]] || exit 0
+      curl -s --max-time 3 "http://127.0.0.1:$2/app/v1/health" 2>/dev/null | grep -q '"error"' && exit 0
+      if sim_booted $udid; then
+        xcrun simctl terminate $udid $bundle 2>/dev/null && open=1
+        xcrun simctl spawn $udid defaults write "$(xcrun simctl get_app_container $udid $bundle data)/Library/Preferences/$bundle" brain.host "$(pair_host)" || exit 1
+        (( open )) && xcrun simctl launch $udid $bundle >/dev/null
+      else
+        for plist in ~/Library/Developer/CoreSimulator/Devices/$udid/data/Containers/Data/Application/*/Library/Preferences/$bundle.plist(N); do
+          /usr/libexec/PlistBuddy -c "Set :brain.host $(pair_host)" "$plist" 2>/dev/null
+        done
+      fi
+      exit 0 ;;
+    build-phone)
+      generate_project
+      xcb "$LOGS/phone-build.log" -configuration Debug -destination "id=$1" -allowProvisioningUpdates -allowProvisioningDeviceRegistration build ;;
+    install-phone) xcrun devicectl device install app --device "$1" "$DD/Build/Products/Debug-iphoneos/Agent.app" ;;
+    app-tests) run_app_tests "$@" ;;
+    background) server --background ;;
+    *) die "There's no piece called $piece." ;;
+  esac
+}
+
+# MARK: Help
+
+# The comment at the top of this file: the everyday commands, and with "all" the ones for building too.
+usage() {
+  awk -v all="${1:-}" 'NR >= 4 { if ($0 ~ /^# With no keyboard/) exit; if (/^# For building/ && all == "all") next; sub(/^# ? ? ?/, ""); print; if (/^For building/ && all != "all") exit }' "$ROOT/halfwild"
+}
+
+# The command someone probably meant: the one that needs the fewest letters changed.
+closest() {
+  awk -v typed="$1" 'BEGIN {
+    n = split("key agent access limit phones phone sim server pair push doctor verify setup help status", all, " ")
+    best = 99
+    for (c = 1; c <= n; c++) {
+      word = all[c]; m = length(typed); k = length(word)
+      for (i = 0; i <= m; i++) d[i, 0] = i
+      for (j = 0; j <= k; j++) d[0, j] = j
+      for (i = 1; i <= m; i++) for (j = 1; j <= k; j++) {
+        x = d[i-1, j-1] + (substr(typed, i, 1) != substr(word, j, 1))
+        if (d[i-1, j] + 1 < x) x = d[i-1, j] + 1
+        if (d[i, j-1] + 1 < x) x = d[i, j-1] + 1
+        d[i, j] = x
+      }
+      if (d[m, k] < best) { best = d[m, k]; near = word }
+    }
+    if (best <= 2 && best < length(typed)) print near
+  }'
+}
+
+autoload -Uz is-at-least
+is_at_least() { is-at-least "$@" }
+zmodload zsh/datetime
+
+cmd=${1:-guide}
+# A folder, or a flag for the guide, needs no command in front of it.
+case $cmd in
+  (/*|\~*|.|..|./*|../*|--*) [[ $cmd == --help ]] || set -- guide "$@"; [[ $cmd == --help ]] || cmd=guide ;;
+esac
+(( $# )) && shift
+case $cmd in
+  guide) guide guide "$@" ;;
+  key|agent|access|limit|phones) guide $cmd "$@" ;;
+  status) guide guide "$@" ;;
+  doctor) doctor ;;
+  setup) setup "$@" ;;
+  sim) sim "$@" ;;
+  server) server "$@" ;;
+  pair) pair "$@" ;;
+  push) push "$@" ;;
+  verify) verify "$@" ;;
+  phone) if (( $# )) && [[ $1 != --json ]]; then phone "$@"; else guide phone "$@"; fi ;;
+  _do) do_piece "$@" ;;
+  help|-h|--help) usage "$@" ;;
+  *)
+    # A folder by its bare name, from where the person is.
+    if [[ -d $cmd ]]; then guide guide "${cmd:A}" "$@"; fi
+    near=$(closest "$cmd")
+    die "There's no ./halfwild $cmd.${near:+ Did you mean ./halfwild $near?}" "./halfwild help" ;;
+esac

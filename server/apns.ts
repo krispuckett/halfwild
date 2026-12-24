@@ -1,0 +1,117 @@
+// Push notifications through Apple (APNs), with your own key: alerts, silent wakes and Live
+// Activity updates. Optional: without an "apns" section in config.json, nothing is sent and
+// everything else works.
+// CONTRACT.md section: Pushes (the three kinds, their headers and topics).
+//
+// What you need (SETUP.md, Notifications): a key from developer.apple.com (Keys, Apple Push
+// Notifications service). ./halfwild setup --apns ~/Downloads/AuthKey_ABC123DEFG.p8 copies it next
+// to this file and writes this into config.json, so nobody edits it by hand:
+//
+//   "apns": { "keyFile": "AuthKey_ABC123DEFG.p8", "keyId": "ABC123DEFG", "teamId": "YOURTEAMID",
+//             "bundleId": "com.yourname.agent", "production": false }
+//
+// "production" stays false for apps you run from Xcode. TestFlight and App Store builds use true.
+
+import { connect } from "node:http2";
+import { createPrivateKey, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { cut } from "./store.ts";
+
+export type ApnsConfig = { keyFile: string; keyId: string; teamId: string; bundleId: string; production?: boolean };
+
+const b64url = (data: Buffer | string) => Buffer.from(data).toString("base64url");
+
+let cached: { jwt: string; made: number } | null = null;
+
+/** Apple's sign-in for pushes: a short token signed with your key, good for up to an hour. */
+function token(config: ApnsConfig, dir: string): string {
+  if (cached && Date.now() - cached.made < 40 * 60_000) return cached.jwt;
+  const key = createPrivateKey(readFileSync(dir + config.keyFile));
+  const header = b64url(JSON.stringify({ alg: "ES256", kid: config.keyId }));
+  const claims = b64url(JSON.stringify({ iss: config.teamId, iat: Math.floor(Date.now() / 1000) }));
+  const signature = sign("sha256", Buffer.from(`${header}.${claims}`), { key, dsaEncoding: "ieee-p1363" });
+  cached = { jwt: `${header}.${claims}.${b64url(signature)}`, made: Date.now() };
+  return cached.jwt;
+}
+
+/**
+ * How a push goes (CONTRACT.md, Pushes): an alert, a silent wake, or a Live Activity update.
+ * Apple wants a wake at priority 5, and a Live Activity's topic is the app id with
+ * `.push-type.liveactivity` after it. Of two with the same `collapse` (64 bytes at most), a phone
+ * shows only the later.
+ */
+export type PushKind = { type: "alert" | "background" | "liveactivity"; priority?: 5 | 10; collapse?: string };
+
+/**
+ * Sends one push to one phone. Resolves with Apple's status: 200 is delivered to Apple, 410 means
+ * the phone is gone, 0 means Apple couldn't be reached in 10 seconds.
+ */
+export function send(config: ApnsConfig, dir: string, device: string, payload: object,
+                     kind: PushKind = { type: "alert" }): Promise<{ status: number; reason?: string }> {
+  const host = config.production ? "https://api.push.apple.com" : "https://api.sandbox.push.apple.com";
+  return new Promise((resolve) => {
+    const session = connect(host);
+    const timer = setTimeout(() => { session.destroy(); resolve({ status: 0, reason: "No answer from Apple in 10 seconds" }); }, 10_000);
+    const done = (result: { status: number; reason?: string }) => { clearTimeout(timer); resolve(result); };
+    session.on("error", (err) => done({ status: 0, reason: String(err) }));
+    const req = session.request({
+      ":method": "POST",
+      ":path": `/3/device/${device}`,
+      authorization: `bearer ${token(config, dir)}`,
+      "apns-topic": config.bundleId + (kind.type === "liveactivity" ? ".push-type.liveactivity" : ""),
+      "apns-push-type": kind.type,
+      "apns-priority": String(kind.priority ?? (kind.type === "background" ? 5 : 10)),
+      "content-type": "application/json",
+      ...(kind.collapse ? { "apns-collapse-id": kind.collapse } : {}),
+    });
+    let status = 0;
+    let body = "";
+    req.on("response", (headers) => { status = Number(headers[":status"]); });
+    req.on("data", (chunk) => { body += chunk; });
+    req.on("error", (err) => done({ status: 0, reason: String(err) }));
+    req.on("end", () => {
+      session.close();
+      let reason: string | undefined;
+      try { reason = body ? JSON.parse(body).reason : undefined; } catch { reason = body; }
+      done({ status, reason });
+    });
+    req.end(JSON.stringify(payload));
+  });
+}
+
+/** Whether a push that didn't go may go later: Apple couldn't be reached, was busy or had trouble of its own. */
+export const mayPass = (status: number) => status === 0 || status === 429 || status >= 500;
+
+/**
+ * Words as they go in a push, with "..." where some are left out. Apple takes no push over 4 KB,
+ * and counts bytes: one letter of Japanese is 3, and one emoji can be 25. So `bytes` is the share
+ * of those 4 KB these words may have.
+ */
+export function brief(text: string, most: number, bytes: number): string {
+  const whole = text.toWellFormed();
+  return cut(whole, most, bytes) === whole ? whole : cut(whole, most - 3, bytes - 3) + "...";
+}
+
+/** A silent wake: the app does what `wake` names in the background (`reminders` or `threads`). */
+export function wakePayload(wake: string): object {
+  return { aps: { "content-available": 1 }, wake };
+}
+
+/**
+ * The quiet alert for a reply that landed after you left the app: the agent's name over the
+ * first line of the reply. A tap opens its thread; the banner's Reply answers from the Lock Screen.
+ * `badge` is the number of unread replies, for the app icon.
+ */
+export function replyPayload(name: string, threadId: string, markdown: string, messageId?: string, badge?: number): object {
+  const firstLine = markdown.replace(/[*_`#>\[\]]/g, "").split("\n").find((l) => l.trim())?.trim() ?? "";
+  return {
+    aps: {
+      alert: { title: name, body: brief(firstLine, 180, 2000) },
+      "thread-id": threadId,
+      category: "AGENT_REPLY",
+      ...(badge !== undefined ? { badge } : {}),
+    },
+    threadId,
+    ...(messageId ? { messageId } : {}),
+  };
+}

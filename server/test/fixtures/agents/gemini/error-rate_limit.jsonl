@@ -1,0 +1,3 @@
+{"made": "from published types", "of": "@google/genai 3.12.0, and its streaming and errors guides"}
+{"on": "POST /v1beta/interactions"}
+{"answer": {"status": 429, "body": {"error": {"code": "rate_limit_exceeded", "message": "You have exceeded the per-minute request limit."}}}}

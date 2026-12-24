@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BrandAppGroup</key>
+	<string>group.$(BRAND_APP_ID)</string>
+	<key>BrandAppID</key>
+	<string>$(BRAND_APP_ID)</string>
+	<key>BrandKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(BRAND_APP_ID).shared</string>
+	<key>BrandName</key>
+	<string>$(BRAND_NAME)</string>
+	<key>BrandPush</key>
+	<string>$(BRAND_PUSH)</string>
+	<key>BrandScheme</key>
+	<string>$(BRAND_URL_SCHEME)</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(BRAND_APP_ID)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(BRAND_URL_SCHEME)</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan the code that connects $(BRAND_NAME) to your Mac, and take photos to show it.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>$(BRAND_NAME) draws the sky as it is where you are. Your location stays on this phone.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Talk to $(BRAND_NAME) instead of typing. Your words are turned into text on this phone, and a voice memo sends its recording to $(BRAND_NAME) too.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Your voice is turned into text on this phone before it goes to $(BRAND_NAME).</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+		<string>audio</string>
+	</array>
+</dict>
+</plist>

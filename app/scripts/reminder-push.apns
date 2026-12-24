@@ -1,0 +1,24 @@
+{
+  "Simulator Target Bundle": "com.example.agent",
+  "aps": {
+    "alert": {
+      "title": "Halfwild",
+      "body": "Send Sam the reading list"
+    },
+    "category": "AGENT_REMINDER",
+    "thread-id": "messages",
+    "interruption-level": "time-sensitive",
+    "sound": "default"
+  },
+  "reminderId": "r_reading",
+  "threadId": "messages",
+  "title": "Send Sam the reading list",
+  "why": "You told Sam on Thursday you'd send it this weekend",
+  "moment": {"kind": "time", "at": "2026-10-03T19:30:00-06:00"},
+  "dueLabel": "Today 7:30 PM",
+  "later": [
+    {"label": "After your 2 PM", "moment": {"kind": "time", "at": "2026-10-03T15:00:00-06:00"}},
+    {"label": "Tomorrow morning", "moment": {"kind": "time", "at": "2026-10-04T09:00:00-06:00"}},
+    {"label": "Tonight", "moment": {"kind": "time", "at": "2026-10-03T20:00:00-06:00"}}
+  ]
+}

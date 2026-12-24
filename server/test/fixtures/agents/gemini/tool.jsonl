@@ -1,0 +1,23 @@
+{"made": "from published types", "of": "@google/genai 3.12.0, and its streaming and errors guides"}
+{"on": "POST /v1beta/interactions"}
+{"say": {"interaction": {"id": "", "status": "in_progress", "object": "interaction", "model": "gemini-helium"}, "event_type": "interaction.created"}}
+{"say": {"interaction_id": "", "status": "in_progress", "event_type": "interaction.status_update"}}
+{"say": {"index": 0, "step": {"type": "thought"}, "event_type": "step.start"}}
+{"say": {"index": 0, "delta": {"signature": "EvEFsealed", "type": "thought_signature"}, "event_type": "step.delta"}}
+{"say": {"index": 0, "event_type": "step.stop"}}
+{"say": {"index": 1, "step": {"type": "model_output"}, "event_type": "step.start"}}
+{"say": {"index": 1, "delta": {"text": "I'll add that.", "type": "text"}, "event_type": "step.delta"}}
+{"say": {"index": 1, "event_type": "step.stop"}}
+{"say": {"index": 2, "step": {"id": "call1", "signature": "EuEDcall", "type": "function_call", "name": "todo_add", "arguments": {}}, "event_type": "step.start"}}
+{"say": {"index": 2, "delta": {"arguments": "{\"title\": \"Buy bread\"}", "type": "arguments_delta"}, "event_type": "step.delta"}}
+{"say": {"index": 2, "event_type": "step.stop"}}
+{"say": {"interaction": {"id": "", "status": "requires_action", "object": "interaction", "model": "gemini-helium", "usage": {"total_tokens": 90}}, "event_type": "interaction.completed"}}
+{"say": "[DONE]"}
+{"on": "POST /v1beta/interactions"}
+{"say": {"interaction": {"id": "", "status": "in_progress", "object": "interaction", "model": "gemini-helium"}, "event_type": "interaction.created"}}
+{"say": {"interaction_id": "", "status": "in_progress", "event_type": "interaction.status_update"}}
+{"say": {"index": 0, "step": {"type": "model_output"}, "event_type": "step.start"}}
+{"say": {"index": 0, "delta": {"text": "Added.", "type": "text"}, "event_type": "step.delta"}}
+{"say": {"index": 0, "event_type": "step.stop"}}
+{"say": {"interaction": {"id": "", "status": "completed", "object": "interaction", "model": "gemini-helium", "usage": {"total_tokens": 90}}, "event_type": "interaction.completed"}}
+{"say": "[DONE]"}

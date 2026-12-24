@@ -1,0 +1,4 @@
+{"made": "from published types", "of": "openai 7.80.0, and its error codes guide"}
+{"on": "POST /v1/responses"}
+{"say": {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "in_progress", "output": []}}}
+{"say": {"type": "response.failed", "sequence_number": 1, "response": {"id": "resp_1", "object": "response", "model": "gpt-6.2-sol", "status": "failed", "output": [], "error": {"code": "context_length_exceeded", "message": "Your input exceeds the context window of this model. Please adjust your input and try again."}}}}

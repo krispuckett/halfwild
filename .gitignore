@@ -1,0 +1,22 @@
+app/*.xcodeproj/
+server/node_modules/
+server/data.db*
+server/persona.md
+server/config.json
+server/tls/
+server/workspace/
+server/pair-qr.png
+.DS_Store
+server/.env
+server/*.p8
+server/logs/
+
+# This Mac's own copies of tools, and downloads and builds under way (./halfwild).
+.tools/
+
+# Xcode builds into a folder of their own here.
+DerivedData/
+
+# Claude Code: personal settings and its worktrees.
+.claude/settings.local.json
+.claude/worktrees/

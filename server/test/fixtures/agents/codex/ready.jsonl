@@ -1,0 +1,3 @@
+{"made": "from published types", "of": "codex app-server 0.179.0"}
+{"on": "initialize"}
+{"answer": {"userAgent": "{{server}}/0.179.0 (Mac OS 27.2.0; arm64) unknown ({{server}}; 1.0.0)", "codexHome": "/Users/sam/.codex", "platformFamily": "unix", "platformOs": "macos"}}

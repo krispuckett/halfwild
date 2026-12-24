@@ -1,0 +1,5 @@
+{"made": "from published types", "of": "@agentclientprotocol/sdk 2.15.0 (protocol 1), and Antigravity's ACP, hooks and modes guides on 2026-12-21"}
+{"on": "initialize"}
+{"answer": {"protocolVersion": 1, "agentInfo": {"name": "Antigravity ACP Server", "version": "1.6.1"}, "agentCapabilities": {"loadSession": true, "promptCapabilities": {"image": true, "audio": true, "embeddedContext": true}, "mcpCapabilities": {"http": true, "sse": false}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}, "fork": {}}}, "authMethods": [{"id": "oauth-personal", "name": "Continue with Google"}]}}
+{"on": "session/new"}
+{"refuse": {"code": -32000, "message": "Authentication required"}}

@@ -1,0 +1,3 @@
+{"made": "from published types", "of": "openai 7.80.0, and its error codes guide"}
+{"on": "POST /v1/responses"}
+{"answer": {"status": 503, "body": {"error": {"message": "The model is temporarily overloaded.", "type": "service_unavailable_error", "param": null, "code": "server_is_overloaded"}}}}

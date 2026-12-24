@@ -1,0 +1,11 @@
+{"made": "from published types", "of": "Ollama's openai package (openai/responses.go) and docs/api, main on 2026-12-21"}
+{"on": "GET /v1/models"}
+{"answer": {"body": {"object": "list", "data": [{"id": "gemma4:latest", "object": "model", "created": 1780272000, "owned_by": "library"}]}}}
+{"on": "GET /api/v1/models"}
+{"answer": {"status": 404, "body": {"error": "not found"}}}
+{"on": "GET /api/version"}
+{"answer": {"body": {"version": "0.34.0"}}}
+{"on": "POST /api/show"}
+{"answer": {"body": {"capabilities": ["completion", "tools", "vision"], "details": {"family": "gemma4"}, "model_info": {}}}}
+{"on": "POST /v1/responses"}
+{"answer": {"status": 400, "body": {"error": {"message": "file inputs are not currently supported", "type": "invalid_request_error", "param": null, "code": null}}}}

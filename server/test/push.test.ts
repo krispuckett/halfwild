@@ -1,0 +1,52 @@
+// When a reply asks for a push: nobody was watching it land, or it was typed into a notification.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { copyFileSync } from "node:fs";
+import { join } from "node:path";
+import { serverDir, temp } from "./helpers.ts";
+
+const home = temp("halfwild push");
+copyFileSync(join(serverDir, "persona.example.md"), join(home, "persona.md"));
+process.env.HALFWILD_HOME = home;
+process.env.HALFWILD_PACE = "25";
+const { Store } = await import("../store.ts");
+const { Turns } = await import("../turn.ts");
+const { replyPayload } = await import("../apns.ts");
+
+const config = { name: "Halfwild", model: "fake", port: 0 };
+
+test("a reply carries whether anyone watched it land, and whether it came from a notification", async () => {
+  const replies: any[] = [];
+  const turns = new Turns(new Store(join(home, "data.db"), "Halfwild"), config, (r) => { replies.push(r); });
+  let open = true;
+  await turns.send("messages", { text: "hi", clientId: "push-0001" }, { emit: () => {}, connected: () => open });
+  await turns.send("messages", { text: "hi", clientId: "push-0002", fromNotification: true }, { emit: () => {}, connected: () => open });
+  await turns.send("messages", { text: "slow", clientId: "push-0003" }, { emit: (e) => { if (e === "delta") open = false; }, connected: () => open });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(replies.map((r) => [r.watched, r.fromNotification]), [[true, false], [true, true], [false, false]]);
+  assert.ok(replies.every((r) => r.id.startsWith("m_") && r.threadId === "messages"));
+});
+
+test("the reply push carries the thread and the reply's messageId", () => {
+  const payload: any = replyPayload("Halfwild", "messages", "**It opens at 8.**\n\nMore later.", "m_51c3");
+  assert.equal(payload.messageId, "m_51c3");
+  assert.equal(payload.threadId, "messages");
+  assert.equal(payload.aps.category, "AGENT_REPLY");
+  assert.equal(payload.aps.alert.body, "It opens at 8.");
+});
+
+test("a long first line is cut between characters, and the push stays under Apple's 4 KB", () => {
+  const body = (line: string) => {
+    const payload: any = replyPayload("Halfwild", "messages", line, "m_51c3", 3);
+    assert.ok(Buffer.byteLength(JSON.stringify(payload)) < 4096);
+    return payload.aps.alert.body as string;
+  };
+  assert.equal(body("a".repeat(181)), "a".repeat(177) + "...");
+  assert.equal(body("a".repeat(180)), "a".repeat(180));
+  // The emoji sits right where the line is cut, and used to be cut in half.
+  assert.equal(body("a".repeat(176) + "\u{1F33D}".repeat(9)), "a".repeat(176) + "\u{1F33D}...");
+  assert.equal(body("\u{1F33D}".repeat(180)), "\u{1F33D}".repeat(180), "180 as a person counts them");
+  assert.equal(body("市".repeat(400)), "市".repeat(177) + "...");
+  const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}"; // 25 bytes
+  assert.equal(body(family.repeat(180)), family.repeat(79) + "...", "as many whole ones as there's room for");
+});

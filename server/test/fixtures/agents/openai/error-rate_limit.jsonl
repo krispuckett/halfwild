@@ -1,0 +1,3 @@
+{"made": "from published types", "of": "openai 7.80.0, and its error codes guide"}
+{"on": "POST /v1/responses"}
+{"answer": {"status": 429, "body": {"error": {"message": "Your request rate increased too quickly.", "type": "rate_limit_error", "param": null, "code": "slow_down"}}}}

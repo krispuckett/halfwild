@@ -1,0 +1,17 @@
+{"made": "for a made-up program", "of": "example 1.0"}
+{"on": "open"}
+{"answer": {"session": "s1"}}
+{"on": "ask"}
+{"say": {"method": "words", "params": {"text": "It opens at 8 "}}}
+{"wait": 60}
+{"say": {"method": "words", "params": {"text": "and runs until noon."}}}
+{"answer": {}}
+{"on": "open"}
+{"refuse": {"code": -32000, "message": "no such session"}}
+{"on": "open"}
+{"answer": {"session": "s2"}}
+{"on": "ask"}
+{"say": {"method": "words", "params": {"text": "It opens at 8 "}}}
+{"wait": 60}
+{"say": {"method": "words", "params": {"text": "and runs until noon."}}}
+{"answer": {}}

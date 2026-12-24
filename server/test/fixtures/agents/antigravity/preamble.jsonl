@@ -1,0 +1,14 @@
+{"made": "from published types", "of": "@agentclientprotocol/sdk 2.15.0 (protocol 1), and Antigravity's ACP, hooks and modes guides on 2026-12-21"}
+{"on": "initialize"}
+{"answer": {"protocolVersion": 1, "agentInfo": {"name": "Antigravity ACP Server", "version": "1.6.1"}, "agentCapabilities": {"loadSession": true, "promptCapabilities": {"image": true, "audio": true, "embeddedContext": true}, "mcpCapabilities": {"http": true, "sse": false}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}, "fork": {}}}, "authMethods": [{"id": "oauth-personal", "name": "Continue with Google"}]}}
+{"on": "session/new"}
+{"answer": {"sessionId": "5b1f0c1e-0000-4000-8000-000000000001", "configOptions": [{"id": "model", "name": "Model", "type": "select", "currentValue": "gemini-4-neon", "options": [{"value": "gemini-4-neon", "name": "Gemini 4 Neon"}, {"value": "gemini-helium", "name": "Gemini Helium"}]}, {"id": "mode", "name": "Mode", "type": "select", "currentValue": "auto", "options": [{"value": "default", "name": "Default"}, {"value": "accept-edits", "name": "Accept edits"}, {"value": "auto", "name": "Auto"}, {"value": "plan", "name": "Plan"}]}]}}
+{"on": "session/set_config_option"}
+{"answer": {"configOptions": [{"id": "model", "name": "Model", "type": "select", "currentValue": "gemini-4-neon", "options": [{"value": "gemini-4-neon", "name": "Gemini 4 Neon"}, {"value": "gemini-helium", "name": "Gemini Helium"}]}, {"id": "mode", "name": "Mode", "type": "select", "currentValue": "default", "options": [{"value": "default", "name": "Default"}, {"value": "accept-edits", "name": "Accept edits"}, {"value": "auto", "name": "Auto"}, {"value": "plan", "name": "Plan"}]}]}}
+{"on": "session/prompt"}
+{"say": {"method": "session/update", "params": {"sessionId": "5b1f0c1e-0000-4000-8000-000000000001", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Let me look that up."}, "messageId": "m1"}}}}
+{"say": {"method": "session/update", "params": {"sessionId": "5b1f0c1e-0000-4000-8000-000000000001", "update": {"sessionUpdate": "tool_call", "toolCallId": "c1", "title": "Search the web", "kind": "search", "status": "pending", "rawInput": {"query": "farmers market hours"}}}}}
+{"say": {"method": "session/update", "params": {"sessionId": "5b1f0c1e-0000-4000-8000-000000000001", "update": {"sessionUpdate": "tool_call_update", "toolCallId": "c1", "status": "completed"}}}}
+{"say": {"method": "session/update", "params": {"sessionId": "5b1f0c1e-0000-4000-8000-000000000001", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "It opens at 8 "}, "messageId": "m2"}}}}
+{"say": {"method": "session/update", "params": {"sessionId": "5b1f0c1e-0000-4000-8000-000000000001", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "and runs until noon."}, "messageId": "m2"}}}}
+{"answer": {"stopReason": "end_turn"}, "to": "session/prompt"}

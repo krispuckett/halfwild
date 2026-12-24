@@ -1,0 +1,20 @@
+{
+  "Simulator Target Bundle": "com.example.agent",
+  "aps": {
+    "alert": {
+      "title": "Halfwild",
+      "subtitle": "Voice note, 0:24",
+      "body": "Quick one while you're out. The dentist moved you to Thursday at 9:45, and I moved your to-do with it. The permission slips are all back but two, and Sam has the list…"
+    },
+    "mutable-content": 1,
+    "category": "AGENT_VOICE",
+    "thread-id": "messages"
+  },
+  "threadId": "messages",
+  "voice": {
+    "ref": "/app/v1/uploads/voice-sample.m4a",
+    "duration": 24,
+    "text": "Quick one while you're out. The dentist moved you to Thursday at 9:45, and I moved your to-do with it. The permission slips are all back but two, and Sam has the list of who's missing. Nothing else needs you before lunch. I'll send the week's plan tonight, after you've eaten.",
+    "sample": true
+  }
+}

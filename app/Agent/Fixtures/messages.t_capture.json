@@ -1,0 +1,107 @@
+{
+ "messages": [
+  {
+   "id": "m_00207",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-21T17:00:00-07:00",
+   "text": "Let's plan the rain garden properly. Start from what the class mapped last spring."
+  },
+  {
+   "id": "m_00208",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-21T17:01:00-07:00",
+   "markdown": "Here's where the rain goes today, and where the garden would change it.\n\n## Today\n\n1. Rain runs off the gym roof\n2. The downspout dumps it on the path by the portable\n3. It sits there for a day, then the custodian sweeps it to the drain\n\nStep 2 is the problem. The path floods after every storm, and about a third of the bed by the fence has washed out.\n\n## With the garden\n\n| Step | Today | With the garden |\n|---|---|---|\n| Catch the water | Nobody | Two barrels at the downspout |\n| Move the overflow | Onto the path | A gravel swale to the low bed |\n| Soak it in | The storm drain | Native plants in the low bed |\n| Time to drain | A day or more | Under 24 hours |\n\n> Rain barrels on school grounds need a lid; open standing water isn't allowed.\n\nThat line is already in the district's rules, so the plan stays small.",
+   "cards": [
+    {
+     "type": "choice",
+     "question": "How should the class split the work?",
+     "options": [
+      "One group per step",
+      "Everyone on every step",
+      "Let them choose"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "m_00209",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-21T18:00:00-07:00",
+   "text": "Let them choose"
+  },
+  {
+   "id": "m_00210",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-21T18:01:00-07:00",
+   "markdown": "Let them choose, then. The sign-up sheet gets two columns: **Build it** and **Plant it**."
+  },
+  {
+   "id": "m_00211",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T16:00:00-07:00",
+   "text": "What happens to the overflow in a big storm?"
+  },
+  {
+   "id": "m_00212",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T16:01:00-07:00",
+   "markdown": "In a big storm the barrels fill in about twenty minutes, and the overflow pipe sends the rest down the swale to the low bed. The bed holds about an inch of rain before it spills to the drain.\n\nIt's the one part that keeps the path dry in a real storm, so I'd build it in October with the barrels, not later."
+  },
+  {
+   "id": "m_00213",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T18:20:00-07:00",
+   "text": "List the two open questions we talked about"
+  },
+  {
+   "id": "m_00214",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T18:21:00-07:00",
+   "markdown": "Here they are, in your words.",
+   "cards": [
+    {
+     "type": "checklist",
+     "title": "Open questions",
+     "items": [
+      "Do the barrels need a first-flush diverter, or is a screen enough?",
+      "Should the low bed get edging where it meets the portable?"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "m_list_1",
+   "role": "person",
+   "via": "app",
+   "at": "2026-09-22T18:40:00-07:00",
+   "text": "The kids' garden ideas, as a list I can check off"
+  },
+  {
+   "id": "m_list_2",
+   "role": "agent",
+   "via": "app",
+   "at": "2026-09-22T18:41:00-07:00",
+   "markdown": "Here's the list. Tick them off as they land.",
+   "cards": [
+    {
+     "type": "checklist",
+     "title": "Garden ideas",
+     "items": [
+      "Ask the shop class to build the barrel stand",
+      "A sign by the bed that says what each plant is",
+      "Measure the slope from the downspout to the fence"
+     ]
+    }
+   ]
+  }
+ ],
+ "before": null
+}
