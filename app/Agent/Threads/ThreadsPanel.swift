@@ -232,6 +232,8 @@ struct ThreadsPanel: View {
             Self.kept = Kept(generation: model.generation, query: query, showsArchived: showsArchived,
                              messageHits: messageHits)
         }
+        // The rename card went over what was opened.
+        .putAwayFromOutside { renaming = nil }
         // A to-do's notification: To-dos, and the to-do's own page over it.
         .onChange(of: model.todoRequest, initial: true) { _, id in
             guard let id else { return }
