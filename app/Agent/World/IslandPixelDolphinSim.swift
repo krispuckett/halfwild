@@ -24,7 +24,7 @@ import simd
 ///   11-13   the second
 ///   14, 15  the forehead, for the blink a click lights it; -99 the rest of the time
 ///   16...   the water (PixelDolphinWorld), then the grid, row by row from the top
-final class IslandPixelDolphinSim: IslandSimulation {
+final class IslandPixelDolphinSim: TalkSimulation {
     static let rate: Double = 120
 
     /// One art pixel, points: four pixels of a 3x screen, which every phone with an island has.
@@ -407,10 +407,31 @@ final class IslandPixelDolphinSim: IslandSimulation {
     }
     private var friends = (Friend(), Friend())
 
-    init(size: SIMD2<Float>) {
-        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), 300)
-        // The field is at most 16384 floats, so a bigger frame than the island's gives up rows.
-        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (16384 - Self.header) / columns)
+    // The message bar (TalkSimulation): your voice is the glowing wake off its flukes.
+    var talk: TalkCues?
+    /// Across the bar, more of it behind than ahead: the voice needs the room.
+    private static let talkingAt: Float = 0.66
+    /// Art pixels a second, always the same, so a word is as long whenever you say it.
+    private static let talkingSpeed: Float = 84
+    /// Since it was told to leave.
+    private var going: Float = 0
+    /// Where it holds in the message bar.
+    private var home: Float { (Float(columns) * Self.talkingAt).rounded() }
+
+    convenience init(size: SIMD2<Float>) { self.init(size: size, columns: 300, floats: 16384) }
+
+    /// In the message bar, swimming in.
+    convenience init(talkingIn size: SIMD2<Float>) {
+        self.init(size: size, columns: 640, floats: 65536)
+        talk = TalkCues()
+        world.voice = TalkTrail()
+        pace = Self.talkingSpeed
+    }
+
+    private init(size: SIMD2<Float>, columns most: Int, floats: Int) {
+        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), most)
+        // The island's field is at most 16384 floats, so a bigger frame than its own gives up rows.
+        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (floats - Self.header) / columns)
         world = PixelDolphinWorld(columns: columns, rows: rows)
         cells = .allocate(capacity: columns * rows)
         cells.initialize(repeating: 0, count: columns * rows)
@@ -610,6 +631,10 @@ final class IslandPixelDolphinSim: IslandSimulation {
         let was = pos
         pos.x += (target.x - pos.x) * (1 - exp(-dt * (firm > 30 ? firm : firm * 0.6)))
         pos.y += (target.y - pos.y) * (1 - exp(-dt * firm))
+        if let talk {
+            crossBar(dt, across: 4 * sin(clock * 0.83) * min(max(clock - 0.85, 0), 1) + surge, leaving: talk.leaving)
+            cruise = Self.talkingSpeed
+        }
         speed = (pos - was) / max(dt, 0.0001)
         place()
 
@@ -621,6 +646,21 @@ final class IslandPixelDolphinSim: IslandSimulation {
         }
         camera.y += (Double(-rise - shift.y) - camera.y) * Double(1 - exp(-dt * 20))
     }
+
+    /// In the message bar: in from the left as the bar opens, a place to hold, and off to the right
+    /// when the talking is over.
+    private func crossBar(_ dt: Float, across: Float, leaving: Bool) {
+        if leaving {
+            going += dt
+            pos.x = shown.x + drift + (90 + 1500 * going) * dt
+        } else {
+            let u = min(clock / 0.85, 1), to = home + across
+            pos.x = u < 1 ? -34 + (home + 34) * (1 - pow(1 - u, 3)) : shown.x + drift + (to - shown.x - drift) * (1 - exp(-dt * 5))
+        }
+        drift = pos.x - (abs(pos.x - shown.x) > 0.62 ? pos.x.rounded() : shown.x)
+    }
+    /// How far it is from the whole art pixel it's drawn on.
+    private var drift: Float = 0
 
     /// Ends an act that has run its length and picks the next.
     private func choose(dt: Float) {
@@ -980,8 +1020,10 @@ final class IslandPixelDolphinSim: IslandSimulation {
         if frame >= Pose.up && ending >= 0 { s.wake = 0 }
         s.crowded = friends.0.frame >= 0 ? friends.0.here : 0
         if friends.0.frame >= 0 && friends.1.frame < 0 { s.friend = friends.0.shown + Self.mark(.tail, friends.0.frame) }
+        if talk != nil { s.wake = 0 }
         swimmer = s
         world.step(dt: dt, look: camera, swimmer: s, thinking: min(warm, 1), searching: ending < 0)
+        if let talk { world.hear(talk.voice, row: 51 + shift.y + (shown.y - 51 - shift.y) * 0.4, at: shown.x - 15) }
         if world.clicked { pulse = 0.075 }
         // The glint slides along its back with the stroke.
         let sway = act == .swim ? 0.16 * sin(beat / 10 * 2 * .pi) : 0
@@ -1017,6 +1059,18 @@ final class IslandPixelDolphinSim: IslandSimulation {
             world.write(f + Self.worldAt)
             (f + Self.header).update(from: cells, count: columns * rows)
         }
+    }
+
+    /// With Reduce Motion, in the message bar: gliding, a look at us, your voice behind it.
+    static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float] {
+        let s = IslandPixelDolphinSim(talkingIn: size)
+        s.frame = Pose.glance + 1
+        s.pos = SIMD2(s.home, 51 + s.shift.y)
+        s.shown = s.pos
+        s.world.voice = .level(voice, row: s.pos.y, from: 12, to: Int(s.home) - 17)
+        s.swimmer.beak = s.beak
+        s.write()
+        return s.storage
     }
 
     /// The end pose, for Reduce Motion: up beside its pearl, looking at us.
@@ -1138,7 +1192,7 @@ final class PixelDolphinWorld {
     private struct Thing { var kind: Int32 = -1, x: Int32 = 0, y: Int32 = 0, flip: Int32 = 0 }
 
     private let columns: Int, rows: Int
-    private static let long = 128, strands = 3, dropMost = 96, bowMost = 176, ringMost = 6, touchMost = 5200
+    private static let long = 128, strands = 3, dropMost = 96, bowMost = 176, ringMost = 6
     private let wet: UnsafeMutablePointer<Wet>
     private let drops: UnsafeMutablePointer<Drop>
     private let bow: UnsafeMutablePointer<Wet>
@@ -1148,6 +1202,7 @@ final class PixelDolphinWorld {
     private let touched: UnsafeMutablePointer<Int32>
     private let lastRun: UnsafeMutablePointer<Int>
     private var touchedCount = 0
+    private let touchMost: Int
     private var serial = 0, head = 0, nextDrop = 0, nextRing = 0, nextClick = 0, count: Int32 = 0
     private var run: Float = 0
     private var last = Swimmer(), started = false
@@ -1167,13 +1222,15 @@ final class PixelDolphinWorld {
     init(columns: Int, rows: Int) {
         self.columns = columns
         self.rows = rows
+        // The message bar's frame is wider, and your voice may fill the lower half of it.
+        touchMost = columns > 300 ? columns * 48 : max(5200, columns * 34)
         wet = .allocate(capacity: Self.long * Self.strands); wet.initialize(repeating: Wet(), count: Self.long * Self.strands)
         drops = .allocate(capacity: Self.dropMost); drops.initialize(repeating: Drop(), count: Self.dropMost)
         bow = .allocate(capacity: Self.bowMost); bow.initialize(repeating: Wet(), count: Self.bowMost)
         rings = .allocate(capacity: Self.ringMost); rings.initialize(repeating: Ring(), count: Self.ringMost)
         clicks = .allocate(capacity: Self.clickMost); clicks.initialize(repeating: Click(), count: Self.clickMost)
         shown = .allocate(capacity: Self.pieceMost); shown.initialize(repeating: Thing(), count: Self.pieceMost)
-        touched = .allocate(capacity: Self.touchMost); touched.initialize(repeating: 0, count: Self.touchMost)
+        touched = .allocate(capacity: touchMost); touched.initialize(repeating: 0, count: touchMost)
         lastRun = .allocate(capacity: Self.strands); lastRun.initialize(repeating: .min, count: Self.strands)
     }
 
@@ -1499,7 +1556,7 @@ final class PixelDolphinWorld {
     private func dot(_ f: UnsafeMutablePointer<Float>, _ x: Int, _ y: Int, _ layer: Float, _ hue: Int, _ step: Int, over: Bool = true) {
         // Nothing of its own stands on the frame's edges, and toward the sides it goes down in steps.
         let edge = min(min(x, columns - 1 - x) / 2, rows - 2 - y)
-        guard edge >= 1, y >= 1, touchedCount < Self.touchMost else { return }
+        guard edge >= 1, y >= 1, touchedCount < touchMost else { return }
         let s = min(step, edge)
         let i = y * columns + x
         if !over && f[i] > 0 { return }
@@ -1518,6 +1575,7 @@ final class PixelDolphinWorld {
     func paint(_ f: UnsafeMutablePointer<Float>, swimmer s: Swimmer) {
         let surface = Int(Self.sea) - camera.y
         if bowCount > 1 { paintBow(f) }
+        if let voice { paintVoice(f, voice) }
         for k in stride(from: Self.strands - 1, through: 0, by: -1) { paintWake(f, k) }
         paintDrops(f)
         if surface > 27 && surface < rows - 1 { paintSurface(f, surface, s) }
@@ -1595,6 +1653,57 @@ final class PixelDolphinWorld {
                     // Where the rows spread apart, the pixel under is filled as well.
                     if m > 0 && n > 2 { dot(f, Int((x + lean + w.nx * o).rounded()), Int((y + w.ny * o).rounded()) + 1, Self.behind, band, max(step + lift, 1), over: false) }
                 }
+            }
+        }
+    }
+
+    /// The voice in the message bar, laid along the water; nil in the island.
+    var voice: TalkTrail?
+    /// How far it reaches over and under its middle at its loudest, and how long one swell of it is.
+    private static let voiceReach: Float = 14, voiceTurn: Float = 31
+
+    /// What's being said, as the flukes leave column `x` of the frame behind.
+    func hear(_ said: Float, row: Float, at x: Float) {
+        voiceFront = x
+        voice?.lay(said, row: row, to: Int(x) + camera.x)
+    }
+    private var voiceFront: Float?
+
+    /// Your voice as the wake: the light off the fin and the flukes, two swells that weave through
+    /// each other, each with a thin sheet of itself trailing inside it. They swing as far as you were
+    /// loud and lie close in a silence. A word keeps its shape, goes down through the water's
+    /// colors, and at the end comes apart in droplets.
+    private func paintVoice(_ f: UnsafeMutablePointer<Float>, _ voice: TalkTrail) {
+        let last = (0..<columns).last { voice.at($0 + camera.x) != nil } ?? 0
+        let front = max(voiceFront ?? Float(last), 1)
+        for k in 0..<2 {
+            var before: Int?
+            for x in 0..<columns {
+                guard let laid = voice.soft(x + camera.x) else { before = nil; continue }
+                let column = x + camera.x, away = front - Float(x), t = min(max(away / front, 0), 1)
+                let wide = 1.4 + laid.said * min(max(away / 8, 0), 1) * Self.voiceReach
+                let turn = Float(column) * 2 * .pi / Self.voiceTurn + (k == 0 ? 2.2 : 0)
+                let swing = sin(turn) * wide, y = Int((laid.row + swing).rounded())
+                let was = before ?? y
+                before = y
+                // It comes apart: a run shortens round its droplet in whole pixels.
+                if t > 0.5 {
+                    let run = column / Self.run, at = column % Self.run, seed = 2 + Self.hash(run, 40 + k) % 4
+                    if abs(at - seed) > Int((1 - t) / 0.5 * 5.6 + 0.6) { continue }
+                }
+                let band = min((t < 0.10 ? 0 : t < 0.34 ? 1 : t < 0.60 ? 2 : t < 0.82 ? 3 : 4) + (k == 0 ? 1 : 0), 4)
+                let level = (t < 0.34 ? 6 : t < 0.60 ? 5 : t < 0.82 ? 4 : 3) - (k == 0 ? 1 : 0)
+                // The sheet hangs toward the middle, fullest where the swell turns.
+                let inward = swing > 0 ? -1 : 1, deep = Int((abs(swing) * 0.62 * (1 - 0.5 * t)).rounded())
+                if deep > 0 {
+                    for m in stride(from: deep, through: 1, by: -1) {
+                        let q = Float(m) / Float(deep)
+                        dot(f, x, y + m * inward, Self.behind, min(band + (q < 0.4 ? 1 : 2), 4), max(level - (q < 0.4 ? 2 : q < 0.75 ? 3 : 4), 1), over: k == 1)
+                    }
+                }
+                // Where it climbs fast it is drawn up the column, so it never has a gap.
+                let a = was < y ? was + 1 : y, b = was > y ? was - 1 : y
+                for v in min(a, b)...max(a, b) { dot(f, x, v, Self.behind, band, level) }
             }
         }
     }

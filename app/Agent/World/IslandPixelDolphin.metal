@@ -4,6 +4,7 @@
 // fetches and sets afloat. IslandPixelDolphinSim moves everything; this draws it, one flat color to
 // an art pixel. The colors follow the hour's sky (wk_look).
 #include "WorldKit.h"
+#include "TalkKit.h"
 
 // BEGIN SPRITES
 /// Every frame of the dolphin: 70503 pixels, five to a word, low bits first, and 5353 rows.
@@ -2431,3 +2432,5 @@ static inline float3 pd_friend(int code, float near, WKLook K, float nightness, 
     if (c.x < 0.02 && !(home && isBody)) return black;
     return half4(half3(saturate(sk_linear_to_srgb(sk_oklab_to_linear(c)))), 1.0h);
 }
+
+TALK_SCENE(islandPixelDolphinTalk, islandPixelDolphin)

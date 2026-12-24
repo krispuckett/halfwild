@@ -15,10 +15,10 @@ import simd
 /// The field, one flat list:
 ///   0  1 when there is something to draw   1 the drawing   2, 3 where its anchor is
 ///   4  what is laid over it, a face, a lid or its tongue (-1: nothing)   5, 6 where
-///   7  how far its head is swung to the right as it hangs
+///   7  how far its head is swung to the right as it hangs   8 in the message bar, how many columns it has
 ///   12 the garden's part (PixelBatGarden.size), then the garden's cells
 /// Nothing is allocated after init and nothing is random: the same turn always looks the same.
-final class IslandPixelBatSim: IslandSimulation {
+final class IslandPixelBatSim: TalkSimulation {
     static let rate: Double = 120
     typealias P = SIMD2<Float>
 
@@ -219,8 +219,8 @@ final class IslandPixelBatSim: IslandSimulation {
 
     private enum Act { case fly, bank, glide, drop, drink, turn, tumble, skim }
     private static let head = 12, gridAt = 12 + PixelBatGarden.size
-    private let garden = PixelBatGarden()
-    private var store = [Float](repeating: 0, count: 12 + PixelBatGarden.size + PixelBatGarden.cells)
+    private let garden: PixelBatGarden
+    private var store: [Float]
     private var stale = true
 
     private var act = Act.fly
@@ -239,7 +239,46 @@ final class IslandPixelBatSim: IslandSimulation {
     private var soft: (P, P, P, P, P, P, P, P) = (P(0, 0), P(0, 0), P(0, 0), P(0, 0), P(0, 0), P(0, 0), P(0, 0), P(0, 0))
     private var wide = P(1, 1), begun = false
 
-    init(size: SIMD2<Float>) {}
+    // The message bar (TalkSimulation): your voice is the gold dust off its fur and wings.
+    var talk: TalkCues?
+    /// Across the bar, more of it behind than ahead: the voice needs the room.
+    private static let talkingAt: Float = 0.66
+    /// Art pixels a second, always the same, so a word is as long whenever you say it.
+    private static let talkingSpeed: Float = 78
+    /// Since it was told to leave.
+    private var going: Float = 0
+
+    convenience init(size: SIMD2<Float>) { self.init(columns: PixelBatGarden.columns) }
+
+    /// In the message bar, flying in.
+    convenience init(talkingIn size: SIMD2<Float>) {
+        self.init(columns: min(max(Int((size.x * 0.75).rounded(.up)), 8), 640))
+        talk = TalkCues()
+        at.x = -26
+        held.x = -26
+        garden.voice = TalkTrail()
+        store[8] = Float(garden.wide)
+    }
+
+    private init(columns: Int) {
+        garden = PixelBatGarden(columns: columns)
+        store = [Float](repeating: 0, count: Self.gridAt + columns * PixelBatGarden.rows)
+    }
+
+    /// Where it holds in the message bar.
+    private var place: Float { (Float(garden.wide) * Self.talkingAt).rounded() }
+
+    /// In the message bar: in from the left as the bar opens, a place to hold, and off to the right
+    /// when the talking is over.
+    private func crossBar(_ dt: Float, across: Float, leaving: Bool) {
+        if leaving {
+            going += dt
+            at.x += (90 + 1500 * going) * dt
+            return
+        }
+        let u = min(time / 0.85, 1), to = place + across
+        at.x = u < 1 ? -26 + (place + 26) * (1 - pow(1 - u, 3)) : at.x + (to - at.x) * (1 - exp(-dt * 4))
+    }
 
     // MARK: Step
 
@@ -306,7 +345,7 @@ final class IslandPixelBatSim: IslandSimulation {
                 case 0, 4: if k == 4 { start(.bank); ownNext += 1 }
                 case 1, 6: if k == 6 { start(.drop); ownNext += 1 }
                 case 3: if k >= 14 || k < 5 { start(.turn); ownNext += 1 }
-                case 7: start(.drink); bud = garden.offer(past: at.x + 26); ownNext += 1
+                case 7 where talk == nil: start(.drink); bud = garden.offer(past: at.x + 26); ownNext += 1
                 default: if k == 6 { start(.glide); ownNext += 1 }
                 }
             }
@@ -379,10 +418,12 @@ final class IslandPixelBatSim: IslandSimulation {
         }
         glass += (shine - glass) * min(1, dt * 16)
 
+        if talk != nil { slide = Self.talkingSpeed; run = slide }
         slide += (run - slide) * min(1, dt * (act == .drink ? 10 : 4.5))
         went = slide * dt
         speed += ((goal - at) * P(13, 22) - speed * P(7, 8.5)) * dt
         at += speed * dt
+        if let talk { crossBar(dt, across: 3 * sin(time * 0.8) * min(max(time - 0.85, 0), 1), leaving: talk.leaving) }
         settle()
     }
 
@@ -552,6 +593,7 @@ final class IslandPixelBatSim: IslandSimulation {
         b.farDrawn = .init(shoulder: o + sf, wrist: o + now(7), tips: (o + now(8), o + now(9), o + now(10)), open: open.y < 0 ? -1 : wide.y)
         b.glass = glass
         garden.step(dt: dt, bat: b, slide: slide, eager: eager)
+        if let talk { garden.hear(talk.voice, at: o.x - 5) }
     }
 
     // MARK: The field
@@ -572,6 +614,19 @@ final class IslandPixelBatSim: IslandSimulation {
     /// Reduce Motion: it hangs from its branch, wings folded, the flower open beside it.
     static func settled(size: SIMD2<Float>) -> [Float] {
         let s = IslandPixelBatSim(size: size)
+        s.garden.rest()
+        return s.hanging()
+    }
+
+    static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float] {
+        let s = IslandPixelBatSim(talkingIn: size)
+        s.garden.branch = P(s.place - PixelBatGarden.gripAlong, PixelBatGarden.branchAt.y)
+        s.garden.voice = .level(voice, row: 50, from: 12, to: Int(s.place) - 24)
+        return s.hanging()
+    }
+
+    private func hanging() -> [Float] {
+        let s = self
         s.garden.rest()
         s.answered = 100; s.landed = true
         s.frame = Frame.rest; s.held = s.garden.grip + P(0, 1); s.off = P(0, 0)
@@ -600,7 +655,7 @@ final class IslandPixelBatSim: IslandSimulation {
 ///   56 things: 26 of (x, y, frame, glow); a glow under 0 is how far it is gone
 ///   grid: 153 x 42 from row 27, a grain of dust 1 to 5 plus 8, 16 or 24 for a stem
 final class PixelBatGarden {
-    static let size = 160, columns = 153, rows = 42, top = 27, cells = 153 * 42
+    static let size = 160, columns = 153, rows = 42, top = 27
     typealias P = SIMD2<Float>
 
     struct Wing {
@@ -631,6 +686,61 @@ final class PixelBatGarden {
     private static let figAt = 52, figFrames = 1
     private static let mothAt = 53, mothFrames = 4
     private static let branchStart = 57, branchFrames = 1
+
+    /// The frame's columns: 153 in the island, the bar's in the message bar.
+    let wide: Int
+    init(columns: Int) { wide = columns }
+
+    // MARK: The voice
+
+    /// The voice in the message bar, laid along the garden; nil in the island.
+    var voice: TalkTrail?
+    /// How far the garden has gone by, art pixels.
+    private var past: Double = 0
+    /// How far the voice reaches over and under the bat's path at its loudest, and the last row of it.
+    private static let voiceReach: Float = 15, voiceFoot = 64
+
+    /// What's being said, as the bat leaves `x` behind.
+    func hear(_ said: Float, at x: Float) {
+        voice?.lay(said, row: 50 + (bat.middle.y - 50) * 0.4, to: Int(x) + Int(past.rounded(.down)))
+    }
+
+    /// Dust shaken loose by your voice: a veil with a lit top edge as high as you were loud, and
+    /// threads of it falling away below, each its own length. It thins and settles as it goes back, so a word
+    /// keeps its shape and is only dust in the end. Between words the fur sheds its own fine line.
+    private func veil(_ g: UnsafeMutablePointer<Float>, _ voice: TalkTrail) {
+        let front = max(bat.middle.x - 5, 1), world = Int(past.rounded(.down))
+        func luck(_ a: Int, _ b: Int) -> Float {
+            var h = UInt32(truncatingIfNeeded: a &* 73_856_093 ^ b &* 19_349_663)
+            h = (h ^ (h >> 13)) &* 1_274_126_177
+            return Float((h ^ (h >> 16)) & 1023) / 1023
+        }
+        func grain(_ x: Int, _ y: Int, _ v: Int) {
+            guard v > 0, y >= Self.top, y <= Self.voiceFoot else { return }
+            let i = (y - Self.top) * wide + x
+            g[i] = Float(min(v, x < 3 ? 1 : 5) + (Int(g[i]) >> 3) * 8)
+        }
+        for x in 0..<wide {
+            guard let laid = voice.soft(x + world) else { continue }
+            let away = front - Float(x), old = min(max(away / front, 0), 1), column = x + world
+            let middle = laid.row, n = laid.said * min(max(away / 9, 0), 1) * Self.voiceReach
+            // It sinks as it goes back, and the finest grains sink the furthest.
+            let sunk = 5 * old * old
+            if n < 1.5 {
+                if luck(column, 3) > 0.35 + 0.6 * old { grain(x, Int((middle + sunk).rounded()) + (luck(column, 5) > 0.6 ? 1 : 0), old < 0.3 ? 3 : old < 0.7 ? 2 : 1) }
+                continue
+            }
+            // Each column falls as a strand of its own length, so the veil's hem is all threads.
+            let own = luck(column, 7), strand = own * own, long = n * (0.35 + 1.5 * strand)
+            let top = Int((middle - n + sunk).rounded()), foot = min(Int((middle - n + long + sunk).rounded()), Self.voiceFoot)
+            for y in top...max(top, foot) {
+                let down = Float(y - top) / max(long, 1), row = y - Int(sunk.rounded())
+                let keeps = (y == top ? 1 : 0.92 - 0.5 * down) * (1 - 0.8 * old)
+                guard luck(column, row + 200) < keeps else { continue }
+                grain(x, y, (y - top < 2 ? 5 : down < 0.4 ? 4 : down < 0.75 ? 3 : 2) - Int(old * 2.2))
+            }
+        }
+    }
 
     // MARK: Flowers
 
@@ -692,6 +802,9 @@ final class PixelBatGarden {
     private var hush: Float = 1
     /// Where the branch's left end comes to rest, its top row there, and where along it things hang.
     static let branchAt = P(40, 31), gripAlong: Float = 22, flowerAlong: Float = 54
+
+    /// Where the branch comes to rest here: further along in the message bar's still picture.
+    var branch = PixelBatGarden.branchAt
 
     /// Where they will hold, with the branch come to rest.
     static let hold = P(branchAt.x + gripAlong, branchAt.y + 9)
@@ -763,7 +876,7 @@ final class PixelBatGarden {
     /// Everything still, the last flower open, for Reduce Motion.
     func rest() {
         ending = 100
-        branchX = Self.branchAt.x
+        branchX = branch.x
         bud = 10; dip = 0; dipping = 0; vineOn = false; fold = 60; mothOn = 0; hush = 0
         for i in flowers.indices { flowers[i].on = false }
         for i in lasts.indices { lasts[i] = 0 }
@@ -788,6 +901,7 @@ final class PixelBatGarden {
         }
         if !started { started = true; bat = now; seed(slide) }
         let went = slide * dt
+        if dt > 0 { past += Double(went) }
         let moved = (now.middle - bat.middle) / max(dt, 0.001) + P(slide, 0)
         beat(now, dt)
         bat = now
@@ -801,9 +915,17 @@ final class PixelBatGarden {
     /// first seconds have flowers in them.
     private func seed(_ slide: Float) {
         for i in 0..<3 { last[i] = tip(i) }
+        if voice != nil {
+            // In the message bar they're further apart, so the voice has the dark to itself.
+            for x in stride(from: Float(70), to: Float(wide) + 24, by: Self.apart) { plant(at: x) }
+            toNext = Self.apart - (Float(wide) + 23 - 70).truncatingRemainder(dividingBy: Self.apart)
+            return
+        }
         plant(at: 104); plant(at: 158)
         toNext = 26
     }
+
+    private static let apart: Float = 96
 
     private func plant(at x: Float) {
         guard let i = flowers.firstIndex(where: { !$0.on }) else { return }
@@ -817,8 +939,8 @@ final class PixelBatGarden {
         toNext -= went
         if toNext <= 0, ending < 0 {
             if vineOn, vine[Self.links - 1].x > 150 { toNext = 6 } else {
-                plant(at: 176)
-                toNext += max(26, (58 - 26 * eager + [0, 9, -6, 4, -3][planted % 5]))
+                plant(at: Float(wide) + 23)
+                toNext += voice != nil ? Self.apart : max(26, (58 - 26 * eager + [0, 9, -6, 4, -3][planted % 5]))
             }
         }
         for i in flowers.indices where flowers[i].on {
@@ -1023,13 +1145,13 @@ final class PixelBatGarden {
     func write(into f: UnsafeMutablePointer<Float>, at start: Int, grid: Int) {
         let g = f + grid, f = f + start
         f.update(repeating: 0, count: Self.size)
-        g.update(repeating: 0, count: Self.cells)
+        g.update(repeating: 0, count: wide * Self.rows)
         count = 0
         f[2] = bat.glass; f[3] = fold; f[4] = dip; f[5] = ending < 0 ? 1 : hush; f[6] = before
         lamp(f, 0, bat.middle, 0.62 + 0.3 * max(bat.near.open, 0), 58)
         wing(f + 32, bat.nearDrawn); wing(f + 44, bat.farDrawn)
         var lamps = 1
-        if ending >= 0, branchX < 153 {
+        if ending >= 0, branchX < Float(wide) {
             if mothOn > 0, ending > 4 { put(f, moth.x - 3, moth.y - 2, Self.mothAt + Int(mothClock * 11) % 4, mothOn - 1) }   // in front of the last flower
             let s = min(1, max(0, (bud - 0.1) / 0.55)) * 0.70, n = bud < 0 ? 0 : min(9, Int(bud / 0.72 * 9))
             let c = lastFlower
@@ -1053,7 +1175,7 @@ final class PixelBatGarden {
         // Behind the flowers: it is lit by them and never in front of one.
         if mothOn > 0, ending <= 4 { put(f, moth.x - 3, moth.y - 2, Self.mothAt + Int(mothClock * 11) % 4, mothOn - 1) }
         f[1] = Float(count)
-        dust(g)
+        if let voice { veil(g, voice) } else { dust(g) }
     }
 
     private func lamp(_ f: UnsafeMutablePointer<Float>, _ i: Int, _ p: P, _ s: Float, _ reach: Float) {
@@ -1091,7 +1213,7 @@ final class PixelBatGarden {
             let px = Int(p.x.rounded(.down)), py = Int(p.y.rounded(.down)) - Self.top
             if px == x, py < 0 { continue }
             x = px
-            if px >= 0, px < Self.columns, py >= 0, py < Self.rows { g[py * Self.columns + px] = Float(8 * tone) }
+            if px >= 0, px < wide, py >= 0, py < Self.rows { g[py * wide + px] = Float(8 * tone) }
         }
     }
 
@@ -1115,7 +1237,7 @@ final class PixelBatGarden {
         for i in 0...n {
             let p = a + (b - a) * (Float(i) / Float(n))
             let x = Int(p.x.rounded(.down)), y = Int(p.y.rounded(.down)) - Self.top
-            if x >= 0, x < Self.columns, y >= 0, y < Self.rows { g[y * Self.columns + x] = v }
+            if x >= 0, x < wide, y >= 0, y < Self.rows { g[y * wide + x] = v }
         }
     }
 
@@ -1138,12 +1260,12 @@ final class PixelBatGarden {
                         // Bright only as it leaves, then down a step at a time, and dark before it goes.
                         let left = lasts[i] - age
                         let x = Int(p.x.rounded(.down)), y = Int(p.y.rounded(.down)) - Self.top
-                        guard x >= 0, x < Self.columns, y >= 0, y < Self.rows else { continue }
+                        guard x >= 0, x < wide, y >= 0, y < Self.rows else { continue }
                         guard age > 0.04 || k == 4 else { continue }     // a breath of dark between it and the bat
                         let fresh = age < 0.16 ? 5 : age < 0.45 ? 4 : age < 1.0 ? 3 : 2
                         // Down two steps at the frame's foot and its left side.
                         let edge = max(0, y - 35) / 2 + (x < 3 ? 9 : x < 6 ? 2 : x < 11 ? 1 : 0)
-                        let v = min(fresh - (layer + 1) / 2, 1 + Int(left * 6)) - edge, o = y * Self.columns + x
+                        let v = min(fresh - (layer + 1) / 2, 1 + Int(left * 6)) - edge, o = y * wide + x
                         if v > 0 { g[o] = Float(max(Int(g[o]) & 7, v) + (Int(g[o]) >> 3) * 8) }
                     }
                 }
@@ -1156,8 +1278,8 @@ final class PixelBatGarden {
         for i in 1..<n {
             let p = a + (b - a) * (Float(i) / Float(n))
             let x = Int(p.x.rounded(.down)), y = Int(p.y.rounded(.down)) - Self.top
-            guard x > 7, x < Self.columns, y >= 0, y < Self.rows - 4 else { continue }
-            let o = y * Self.columns + x
+            guard x > 7, x < wide, y >= 0, y < Self.rows - 4 else { continue }
+            let o = y * wide + x
             g[o] = Float(max(Int(g[o]) & 7, v) + (Int(g[o]) >> 3) * 8)
         }
     }

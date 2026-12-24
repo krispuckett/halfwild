@@ -12,6 +12,7 @@
 // The bat is drawings, below as codes for what each pixel asks of the light.
 
 #include "WorldKit.h"
+#include "TalkKit.h"
 
 // BEGIN SPRITES
 /// Every drawing of the bat, eight pixels a word, the first in the low four bits, row by row:
@@ -1209,7 +1210,7 @@ static constant float ng_t_behind_C[5] = { 0.060, 0.085, 0.110, 0.130, 0.120 };
 static constant float ng_t_behind_h[5] = { 1.12, 1.20, 1.28, 1.36, 1.44 };
 
 /// What is set about the garden at `cell`, OKLAB, or x = -1 for nothing. `flowers`: only those.
-static inline float3 ng_things(NGarden G, device const float *field, int at, int2 cell, bool flowers, bool home) {
+static inline float3 ng_things(NGarden G, device const float *field, int at, int2 cell, bool flowers, bool home, int cols) {
     float near = -1.0, lamp = 0.0;
     int count = min(int(field[at + 1]), ng_setSlots);
     for (int i = 0; i < count; i++) {
@@ -1233,7 +1234,7 @@ static inline float3 ng_things(NGarden G, device const float *field, int at, int
         float3 c = ng_leafy(G, f, code, max(glow, 0.0), near, lamp);
         if (c.x < 0.0) continue;
         if (glow < 0.0) c *= 1.0 + glow;     // on its way out, or in
-        if (f == ng_branch && !home) c.x *= 1.0 - floor(saturate((float(cell.x) - 126.0) / 24.0) * 5.0 + 0.5) / 5.0;
+        if (f == ng_branch && !home) c.x *= 1.0 - floor(saturate((float(cell.x - cols) + 27.0) / 24.0) * 5.0 + 0.5) / 5.0;
         return c;
     }
     return float3(-1.0);
@@ -1242,12 +1243,13 @@ static inline float3 ng_things(NGarden G, device const float *field, int at, int
 /// Everything behind the bat, front to back: what is set about the garden, dust, stems. OKLAB, or
 /// x = -1 where there is nothing. `at` is where the garden's part of the field starts, `grid` where
 /// its cells do.
-static inline float3 ng_behind(NGarden G, device const float *field, int at, int grid, int2 cell, bool home) {
+static inline float3 ng_behind(NGarden G, device const float *field, int at, int grid, int2 cell, bool home, int cols) {
     int v = 0;
     int2 g = cell - int2(0, ng_top);
-    if (g.x >= 0 && g.y >= 0 && g.x < ng_cols && g.y < ng_rows) v = int(field[grid + g.y * ng_cols + g.x]);
+    if (g.x >= 0 && g.y >= 0 && g.x < cols && g.y < ng_rows) v = int(field[grid + g.y * cols + g.x]);
     int dust = v & 7, stalk = v >> 3;
-    float3 thing = ng_things(G, field, at, cell, false, home);
+    // In the message bar the dust is your voice, and nothing stands in front of it.
+    float3 thing = dust > 0 && cols != ng_cols ? float3(-1.0) : ng_things(G, field, at, cell, false, home, cols);
     if (thing.x >= 0.0) return thing;
     if (dust > 0) {
         // Gold, dim to bright. Near an open flower it takes the flower's light and pales.
@@ -1287,7 +1289,7 @@ static constant int bt_garden = 12, bt_grid = bt_garden + ng_size;
     WKSky S = wk_sky_state(sun, moon);
     NGarden G = ng_read(field, bt_garden, S, wk_look(S));
 
-    int f = int(field[1]), over = int(field[4]);
+    int f = int(field[1]), over = int(field[4]), cols = field[8] > 0.0 ? int(field[8]) : ng_cols;
     int2 q = cell - int2(int(field[2]), int(field[3])), put = int2(int(field[5]), int(field[6]));
     float sway = field[7];
     float3 c = float3(-1.0);
@@ -1296,7 +1298,7 @@ static constant int bt_garden = 12, bt_grid = bt_garden + ng_size;
     if (code > 0) {
         body = true;
         // The flower it drinks from is in front of the far wing.
-        if (code <= 8 && q.x > 9 && field[bt_garden + 6] > 0.5) c = ng_things(G, field, bt_garden, cell, true, home);
+        if (code <= 8 && q.x > 9 && field[bt_garden + 6] > 0.5) c = ng_things(G, field, bt_garden, cell, true, home, cols);
         if (c.x < 0.0) c = ng_bat(G, field, bt_garden, code, cell);
     } else {
         // One clear pixel round it, so nothing behind joins its outline.
@@ -1305,7 +1307,7 @@ static constant int bt_garden = 12, bt_grid = bt_garden + ng_size;
             int n = bt_code(f, over, put, q + d, false, sway);
             if (n > 8 || (n > 0 && (q.x <= 9 || field[bt_garden + 6] < 0.5))) return black;
         }
-        c = ng_behind(G, field, bt_garden, bt_grid, cell, home);
+        c = ng_behind(G, field, bt_garden, bt_grid, cell, home, cols);
     }
     if (c.x < 0.0) return black;
     // The branch and its leaves are lit by its lamp alone in the dark; at home the day reaches them.
@@ -1319,3 +1321,5 @@ static constant int bt_garden = 12, bt_grid = bt_garden + ng_size;
     if (c.x < 0.02 && !(home && body)) return black;
     return half4(half3(saturate(sk_linear_to_srgb(sk_oklab_to_linear(c)))), 1.0h);
 }
+
+TALK_SCENE(islandPixelBatTalk, islandPixelBat)
