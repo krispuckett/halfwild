@@ -15,6 +15,10 @@ struct IslandScene: View {
     /// The welcome's wren, handed over to sit here until the island folds.
     var arrival: IslandArrival?
 
+    /// The most it's drawn, frames a second, as the talk scene is (TalkStage). A 120 Hz screen drew it
+    /// twice as often, for as long as the agent worked, and its art moves by whole pixels.
+    private static let rate = 60.0
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The turn's own simulation, kept across frames.
     @State private var turn = Turn()
@@ -35,7 +39,7 @@ struct IslandScene: View {
             if reduceMotion {
                 TimelineView(.everyMinute) { frame(at: $0.date) }
             } else {
-                TimelineView(.animation(paused: !running)) { frame(at: $0.date) }
+                TimelineView(.animation(minimumInterval: 1 / Self.rate, paused: !running)) { frame(at: $0.date) }
             }
         }
         .frame(width: open.width, height: open.height)
