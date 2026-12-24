@@ -1068,13 +1068,14 @@ struct Composer: View {
                 // corner ran tight).
                 .padding(.trailing, expanded ? 20 : 6)
                 .frame(minHeight: Theme.Composer.height)
-                .modifier(UnderTheMemo(isOn: MemoRecorder.shared.isOn, bar: width, night: night.up && hasEdge))
+                .modifier(UnderTheMemo(isOn: MemoRecorder.shared.isOn, bar: width, hasEdge: hasEdge))
                 .accessibilityHidden(MemoRecorder.shared.isOn)
                 if MemoRecorder.shared.isOn {
                     // The recorder's own listener: a memo from the Action Button has none of the composer's.
                     MemoCard(listener: MemoRecorder.shared.listener ?? listener, onSend: onMemo)
-                        .environment(\.colorScheme, onNight)
-                        .transition(goes())
+                        // It's only ever on the scene.
+                        .environment(\.colorScheme, hasEdge ? .dark : onNight)
+                        .transition(goes(comes: hasEdge ? .comesWithNight(bar: width) : .opacity))
                 }
                 }
                 // While you talk, the bar grows room under the words and turns into the animal's scene.
@@ -1282,21 +1283,24 @@ struct Composer: View {
     }
 }
 
-/// The field under a memo's card: out of sight while it's on, and there again as the night goes.
+/// The field under a memo's card: wiped away as the night comes over it, and there again as it goes.
 private struct UnderTheMemo: ViewModifier {
     let isOn: Bool
     let bar: CGFloat
     /// The card is on a scene with an edge.
-    let night: Bool
+    let hasEdge: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
-            .animation(isOn || !night ? nil : TalkCrossing.leaves) {
-                $0.clipShape(NightEdge(side: .day, bar: bar, gone: isOn && night ? 0 : 1))
+            .animation(isOn ? TalkCrossing.comes : nil) {
+                $0.clipShape(NightEdge(side: .night, bar: bar, gone: isOn && hasEdge ? 1 : 0))
             }
-            // The edge brings it back, all of it there at once behind it.
-            .animation(reduceMotion || night && !isOn ? nil : Theme.spring) { $0.opacity(isOn ? 0 : 1) }
+            // Ready for the way back once it's out of sight.
+            .animation(isOn ? .linear(duration: 0.01).delay(TalkCrossing.into) : TalkCrossing.leaves) {
+                $0.clipShape(NightEdge(side: .day, bar: bar, gone: isOn && hasEdge ? 0 : 1))
+            }
+            .animation(reduceMotion ? nil : Theme.spring) { $0.opacity(isOn && !hasEdge ? 0 : 1) }
     }
 }
 

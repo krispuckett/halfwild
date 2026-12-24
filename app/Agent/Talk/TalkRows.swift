@@ -88,8 +88,8 @@ struct TalkRoom: LayoutValueKey {
     static let voice: ClosedRange<CGFloat> = 14...44
 }
 
-/// The bar's edge between night and day as the animal takes the night with it: where the scene's own
-/// is (TalkCrossing), for what's on the scene. What belongs to the take is cut away as it passes, and
+/// The bar's edge between night and day as the animal brings the night and takes it away: where the
+/// scene's own is (TalkCrossing), for what's on the scene. What belongs to the take is cut away as it passes, and
 /// what comes after shows behind it, so the two are never on top of each other.
 struct NightEdge: Shape {
     enum Side { case night, day }
@@ -138,6 +138,13 @@ extension AnyTransition {
             active: NightCut(edge: NightEdge(side: .night, bar: bar, inset: inset, gone: 1)),
             identity: NightCut(edge: NightEdge(side: .night, bar: bar, inset: inset, gone: 0)))
             .animation(TalkCrossing.leaves))
+    }
+
+    /// What's on the scene from the start: it's there as the night comes over it.
+    static func comesWithNight(bar: CGFloat) -> AnyTransition {
+        .modifier(active: NightCut(edge: NightEdge(side: .day, bar: bar, gone: 0)),
+                  identity: NightCut(edge: NightEdge(side: .day, bar: bar, gone: 1)))
+            .animation(TalkCrossing.comes)
     }
 
     /// What the bar has once the take is over: it's there as the night goes by.

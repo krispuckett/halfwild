@@ -22,6 +22,9 @@ struct TalkCrossing: Equatable {
         return ((1 - into * into) * wide, min(max(gone, 0), 1) * wide)
     }
 
+    /// The way in, for what's on the scene: the curve in `at`, exactly.
+    static let comes = Animation.timingCurve(1.0 / 3, 2.0 / 3, 2.0 / 3, 1, duration: into)
+
     /// The way out. One animation runs it for the scene and for what's on it (NightEdge), so the
     /// words change where the edge is, however busy the phone.
     static let leaves = Animation.timingCurve(way, duration: out).delay(after)
