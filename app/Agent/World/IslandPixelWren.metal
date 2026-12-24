@@ -26,6 +26,7 @@
 // light carry all the color.
 
 #include "WorldKit.h"
+#include "TalkKit.h"
 
 // BEGIN SPRITES
 /// Every bird frame: 224 drawings in 4473 rows. A row is runs of one code, a byte
@@ -1888,3 +1889,5 @@ static inline float3 pw_ribbon(float v, WKLook K, float teal, float nightness, f
     float3 rgb = sk_linear_to_srgb(sk_oklab_to_linear(c));
     return half4(half3(saturate(rgb)), 1.0h);
 }
+
+TALK_SCENE(islandPixelWrenTalk, islandPixelWren)

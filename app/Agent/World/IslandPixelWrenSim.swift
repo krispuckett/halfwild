@@ -46,7 +46,7 @@ import simd
 ///          wing's, 2 and 3 a step's fan, 4 the wash and the song, 5 the same in front of the
 ///          bird), plus its light across the ribbon times 4 (0 inner, 1 the lit top edge, 2 the
 ///          deep lowest row), plus its heat (0 to 3.9), 0 where there is none
-final class IslandPixelWrenSim: WelcomeSimulation {
+final class IslandPixelWrenSim: WelcomeSimulation, TalkSimulation {
     /// Steps a second.
     static let rate: Double = 120
 
@@ -379,6 +379,19 @@ final class IslandPixelWrenSim: WelcomeSimulation {
     private var leftScroll: Double = 0
     private var leavingTwig = false
 
+    // The message bar (TalkSimulation): the near wing's ribbon is your voice.
+    var talk: TalkCues?
+    /// Across the bar, more of it behind than ahead: the voice needs the room.
+    private static let talkingAt: Float = 0.66
+    /// Art pixels a second, always the same, so a word is as long whenever you say it.
+    private static let talkingSpeed: Float = 84
+    /// How far the voice reaches over and under its middle at its loudest, art pixels.
+    private static let voiceReach: Float = 15
+    /// The voice eased up and down, for the light it throws on the wood.
+    private var warmth: Float = 0
+    /// Since it was told to leave, and how fast it goes.
+    private var going: Float = 0
+
     /// On its twig from the start, for the welcome.
     convenience init(perchedIn size: SIMD2<Float>) {
         self.init(size: size)
@@ -398,10 +411,20 @@ final class IslandPixelWrenSim: WelcomeSimulation {
         wood.perchPlant = SIMD3(Double(PixelWrenWood.Plants.fiddleheads + 1), scroll + Double(twigX + 58), Double(rows) - 28)
     }
 
-    init(size: SIMD2<Float>) {
-        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), 304)
+    /// In the message bar, flying in.
+    convenience init(talkingIn size: SIMD2<Float>) {
+        self.init(size: size, columns: 640, floats: 65536)
+        talk = TalkCues()
+        wood.reaches(70, tail: 130)
+    }
+
+    convenience init(size: SIMD2<Float>) { self.init(size: size, columns: 304, floats: 16384) }
+
+    /// `most` columns, and as many rows as `floats` numbers have room for.
+    private init(size: SIMD2<Float>, columns most: Int, floats: Int) {
+        columns = min(max(Int((size.x / Self.art).rounded(.up)), 8), most)
         // The field is at most 16384 floats, so a bigger frame than the island's gives up rows.
-        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (16384 - Self.header) / columns)
+        rows = min(max(Int((size.y / Self.art).rounded(.up)), 8), (floats - Self.header) / columns)
         let n = Self.ribbons * Self.capacity * Self.stride
         points = .allocate(capacity: n)
         points.initialize(repeating: 0, count: n)
@@ -443,7 +466,7 @@ final class IslandPixelWrenSim: WelcomeSimulation {
     // MARK: Where things sit
 
     /// Where the bird holds while flying, before the weave.
-    private var home: SIMD2<Float> { SIMD2(Float(columns) * 0.46, Float(rows) - 19.5) }
+    private var home: SIMD2<Float> { SIMD2(Float(columns) * (talk == nil ? 0.46 : Self.talkingAt), Float(rows) - 19.5) }
     /// The twig's hold point, where the bird lands: low, a little left of the middle, so the song
     /// has the open side.
     private var perchAt: SIMD2<Float> { SIMD2((Float(columns) * 0.45).rounded(), Float(rows) - 9) }
@@ -540,7 +563,8 @@ final class IslandPixelWrenSim: WelcomeSimulation {
             cruise = min(cruise, 200)
             // The opening: the world starts from still as the bird bursts in.
             cruise *= staged ? smooth(-0.3, 0.5, open) : smooth(0, 0.9, open)
-            speed += (cruise - speed) * (1 - exp(-dt * 5))
+            if talk != nil { cruise = Self.talkingSpeed }
+            speed += (cruise - speed) * (1 - exp(-dt * (talk == nil ? 5 : 12)))
             scroll += Double(speed * dt)
         }
         shiftWorld()
@@ -578,6 +602,8 @@ final class IslandPixelWrenSim: WelcomeSimulation {
             lit += 0.3 * singing
             light += SIMD2(34, -2) * singing
         }
+        // The voice lights the trees it goes by.
+        if talk != nil { lit *= 0.75 + 0.6 * warmth }
         wood.low = max(shown.y - home.y - 1, 0.8 * lift, 0)
         wood.step(dt: dt, bird: shown, light: light, speed: landing ? max(speed, 0) : speed, lit: lit, scroll: scroll, columns: columns, rows: rows)
         storage[17] = sitting ? 0 : landing ? 1 - smooth(0.55, 1.05, since) : staged ? smooth(0, 0.6, open) : 1
@@ -1080,7 +1106,11 @@ final class IslandPixelWrenSim: WelcomeSimulation {
         wander = 0.8 * (3.0 * sin(0.53 * clock + 1.0) + 1.8 * sin(1.31 * clock) + 0.6 * sin(2.7 * clock + 0.5))
         // The opening: in from the left, fast, easing into place.
         target.x += reach
-        let entering = open < 1.3 && cues == nil
+        if let talk {
+            flyThroughBar(dt: dt, open: open, across: target.x - home.x, leaving: talk.leaving)
+            target.x = pos.x
+        }
+        let entering = open < 1.3 && cues == nil && talk == nil
         if entering {
             let u = smooth(0, 1.3, open)
             target.x = -14 + (target.x + 14) * (1 - pow(1 - u, 3))
@@ -1095,7 +1125,7 @@ final class IslandPixelWrenSim: WelcomeSimulation {
         target.y = mid + half * tanh((target.y + wander - mid) / half)
         // An act may take it further, wings shut.
         target.y = clamp(target.y + lift, floor - 29, floor - 8)
-        target.x = clamp(target.x, -24, Float(columns) - 18)
+        if talk == nil { target.x = clamp(target.x, -24, Float(columns) - 18) }
         let k = entering ? 14 : follow
         let was = pos.y
         pos.x += (target.x - pos.x) * (1 - exp(-dt * (entering ? 14 : 4 + 0.15 * follow)))
@@ -1105,6 +1135,20 @@ final class IslandPixelWrenSim: WelcomeSimulation {
             climb += ((wander - wandered) / dt - climb) * (1 - exp(-dt * 6))
         }
         if open < 1.4 { climb = 0 }
+    }
+
+    /// In the message bar: in from the left as the bar opens, a place to hold, and off to the right
+    /// when the talking is over.
+    private func flyThroughBar(dt: Float, open: Float, across: Float, leaving: Bool) {
+        if leaving {
+            going += dt
+            pos.x += (90 + 1500 * going) * dt
+            return
+        }
+        let u = min(open / 0.85, 1)
+        let into = 1 - pow(1 - u, 3)
+        let to = home.x + across * 0.6 * smooth(0.6, 2, open)
+        pos.x = u < 1 ? -14 + (to + 14) * into : pos.x + (to - pos.x) * (1 - exp(-dt * 4))
     }
 
     /// Climbing or sinking tips the body, and it banks as it weaves. The frame is low, so it
@@ -1370,6 +1414,10 @@ final class IslandPixelWrenSim: WelcomeSimulation {
             far = mix(far, middle - SIMD2(0, round), turning)
             side = sin(a) * turning
         }
+        if let talk {
+            pourVoice(talk, dt: dt, at: at, wave: swell * wave, far: far, on: on)
+            return
+        }
         // Out of a dive they keep some of its fall, and whip past.
         let whip = landing ? 0 : clamp(rising * 0.32, -20, 26)
         emit(0, target: near, life: life, heat: h0 * (1 - 0.12 * max(-side, 0)), drift: whip, side: side, on: on)
@@ -1379,6 +1427,17 @@ final class IslandPixelWrenSim: WelcomeSimulation {
         let spread = 14 + 14 * min(fanLeft * 3, 1)
         emit(2, target: near + SIMD2(0, -4), life: life * 0.5, heat: 1.0, drift: whip - spread, side: 0, on: fan)
         emit(3, target: near + SIMD2(0, 4), life: life * 0.5, heat: 1.0, drift: whip + spread, side: 0, on: fan && fanLow)
+    }
+
+    /// The voice as it's said: it leaves the bird as deep as you are loud, and keeps that shape all
+    /// the way back. The far wing's ribbon goes with it, a thread.
+    private func pourVoice(_ talk: TalkCues, dt: Float, at: SIMD2<Float>, wave: Float, far: SIMD2<Float>, on: Bool) {
+        let life = Float(columns) / Self.talkingSpeed * 1.1
+        let said = clamp(talk.voice, 0, 1)
+        thin = said
+        warmth += (said - warmth) * (1 - exp(-dt * (said > warmth ? 9 : 2.5)))
+        emit(0, target: SIMD2(at.x - 5, home.y + (at.y - home.y) * 0.5 + 0.4 * wave), life: life, heat: 1.1, drift: 0, side: 0, on: on)
+        feeding[1] = false
     }
 
     private func emit(_ r: Int, target: SIMD2<Float>, life: Float, heat h: Float, drift: Float, side: Float, on: Bool) {
@@ -1466,6 +1525,10 @@ final class IslandPixelWrenSim: WelcomeSimulation {
         touchedCount = 0
         for r in Self.paintOrder where live[r] > 1 {
             lay(r)
+            if talk != nil {
+                drawVoice(cols: cols, rows: rws)
+                continue
+            }
             if washing && r < 2 { join(r) }
             draw(r, cols: cols, rows: rws)
         }
@@ -1534,6 +1597,35 @@ final class IslandPixelWrenSim: WelcomeSimulation {
                 soft[c] = s / w
             }
             for c in 0..<lane where hits[c] > 0 { sumY[c] = soft[c] }
+        }
+    }
+
+    /// The voice in the message bar: the ribbon runs on as a thread, and upright lines stand on it
+    /// one art pixel wide and two apart, each as long as you were loud, with the wood seen between
+    /// them. Hot in the middle, cooler toward the tips and with the time since it was said.
+    private func drawVoice(cols: Int, rows: Int) {
+        storage.withUnsafeMutableBufferPointer { f in
+            let out = f.baseAddress! + Self.header
+            for c in 0..<lane where hits[c] > 0 {
+                let x = c - pad
+                guard x >= 0, x < cols else { continue }
+                let old = min(max(sumA[c], 0), 1), said = sumW[c]
+                let middle = Int(sumY[c].rounded())
+                // The lines belong to the world, so they go by with it and never crawl.
+                let line = (whole + x) % 3 == 0
+                // They come out from behind the tail, never under the bird.
+                let out01 = clamp((shown.x - 5 - Float(x)) / 9, 0, 1)
+                let n = line ? Int((said * out01 * Self.voiceReach).rounded()) : 0
+                for dy in -n...(n + 1) {
+                    let y = middle + dy
+                    guard y >= 0, y < rows else { continue }
+                    let along = n == 0 ? 0 : abs(Float(dy) - 0.5) / (Float(n) + 0.5)
+                    let heat = n == 0 ? 0.72 - 0.42 * old : (1.16 - 0.66 * along) * (0.72 + 0.28 * said) * (1 - 0.62 * old)
+                    let i = y * cols + x
+                    touch(i)
+                    out[i] = min(max(heat, 0.15), 3.9)
+                }
+            }
         }
     }
 
@@ -1834,6 +1926,26 @@ final class IslandPixelWrenSim: WelcomeSimulation {
         return sim.field
     }
 
+    static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float] {
+        let sim = IslandPixelWrenSim(talkingIn: size)
+        sim.frame = Pose.perch
+        let twig = SIMD2((Float(sim.columns) * talkingAt).rounded(), sim.perchAt.y)
+        sim.shown = twig - SIMD2(0, feet)
+        sim.write(calm: 1, twig: twig)
+        // A calm level where the voice would be: every line the same length, but for its ends.
+        var field = sim.field
+        let from = 16, to = Int(twig.x) - 26, middle = Int(sim.shown.y)
+        for x in from..<max(to, from) where (x - from) % 3 == 0 {
+            let ends = smooth(0, 26, Float(min(x - from, to - x)))
+            let n = Int((clamp(voice, 0, 1) * ends * voiceReach * 0.8).rounded())
+            for y in (middle - n)...(middle + 1 + n) where y >= 0 && y < sim.rows {
+                let along = abs(Float(y - middle) - 0.5) / (Float(n) + 0.5)
+                field[header + y * sim.columns + x] = 0.95 - 0.5 * min(along, 1)
+            }
+        }
+        return field
+    }
+
     static func settled(size: SIMD2<Float>) -> [Float] {
         let sim = IslandPixelWrenSim(size: size)
         sim.frame = Pose.perch
@@ -2021,6 +2133,13 @@ struct PixelWrenWood {
         }
     }
 
+    /// How far the light reaches, and how far back along the ribbons it runs, art pixels.
+    private var reach: Float = 48, tail: Float = 70
+    mutating func reaches(_ reach: Float, tail: Float) {
+        self.reach = reach
+        self.tail = tail
+    }
+
     /// Lets a leaf go at `at`, in the first place that has none out.
     mutating func drop(at: SIMD2<Float>) {
         let new = SIMD4<Float>(at.x, at.y, 0, Float(Self.hash(shed, 7) % 64) * 0.1)
@@ -2064,8 +2183,8 @@ struct PixelWrenWood {
     func write(_ f: UnsafeMutablePointer<Float>, scroll: Double, speed: Float, columns: Int) {
         f[0] = light.x
         f[1] = light.y
-        f[2] = 70
-        f[3] = 48
+        f[2] = tail
+        f[3] = reach
         f[4] = strength
         f[5] = min((speed * 0.045).rounded(.down), 9)
         let o = f + 6

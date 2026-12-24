@@ -83,6 +83,49 @@ protocol WelcomeSimulation: IslandSimulation {
     static func perched(_ still: WelcomeStill, size: SIMD2<Float>) -> [Float]
 }
 
+/// What the message bar asks of its animal while you talk (Talk/TalkBar.swift).
+struct TalkCues: Equatable, Sendable {
+    /// How loud you are right now, 0 to 1.
+    var voice: Float = 0
+    /// The talking is over: it goes off ahead, out of the bar.
+    var leaving = false
+}
+
+/// An animal the message bar can turn into while you talk: the island's, on its way through its
+/// world, with your voice as something of that world it leaves behind it. Its frame is as tall as
+/// the island's and as wide as the bar, and holds more numbers than a SwiftUI shader takes.
+protocol TalkSimulation: IslandSimulation {
+    /// Coming in from the left, with `talk` set.
+    init(talkingIn size: SIMD2<Float>)
+    /// Nil in the island, where the turn alone drives it.
+    var talk: TalkCues? { get set }
+    /// The still picture for Reduce Motion, with your voice at `voice`.
+    static func still(talkingIn size: SIMD2<Float>, voice: Float) -> [Float]
+}
+
+/// The message bar's simulation, whichever animal it is.
+protocol TalkRunning: AnyObject {
+    var field: [Float] { get }
+    /// `open`: seconds since the bar opened.
+    func advance(to time: Double, open: Float, talk: TalkCues)
+}
+
+final class TalkSimRunner<Simulation: TalkSimulation>: TalkRunning {
+    private let runner: IslandSimRunner<Simulation>
+    init(size: SIMD2<Float>) { runner = IslandSimRunner(size: size, sim: Simulation(talkingIn: size)) }
+    var field: [Float] { runner.field }
+
+    func advance(to time: Double, open: Float, talk: TalkCues) {
+        runner.sim.talk = talk
+        // The runner takes this for a turn that never has a step or an answer.
+        runner.advance(to: time, life: IslandLife(open: min(open, 1000)))
+    }
+}
+
+extension TalkSimulation {
+    static func talkRunner(size: SIMD2<Float>) -> any TalkRunning { TalkSimRunner<Self>(size: size) }
+}
+
 /// A turn's simulation, whichever animal it is.
 protocol IslandRunning: AnyObject {
     var field: [Float] { get }
