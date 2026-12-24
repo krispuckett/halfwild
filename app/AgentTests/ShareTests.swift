@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Synchronization
 import Testing
 import UIKit
@@ -60,4 +61,80 @@ struct ShareTests {
             #expect(model.text == nil && model.images.isEmpty)
         }
     }
+
+    /// Leaving the sheet while it sends: iOS is asked for time until the server has it, or it failed, or
+    /// Cancel. The time running out ends the asking, never the send.
+    @Test(.timeLimit(.minutes(1)), arguments: ["taken", "failed", "out of time", "cancelled"])
+    func aShareIsGivenTimeToFinish(_ end: String) async throws {
+        let time = AskedTime(), model = ShareModel(), host = "\(UUID().uuidString.lowercased()).test"
+        let settings = URLSessionConfiguration.ephemeral
+        settings.protocolClasses = [SlowServer.self]
+        let client = LiveBrainClient(base: try #require(URL(string: "https://\(host)/app/v1/")), token: "t",
+                                     session: URLSession(configuration: settings))
+        model.pairing = { client }
+        model.askForTime = { time.begin($0) }
+        model.note = "For the weekend"
+        let sending = Task { await model.send() }
+        await until { SlowServer.asked(host) }
+        #expect(time.isHeld, "nothing keeps it going once you leave")
+        switch end {
+        case "out of time":
+            time.runOut()
+            await until { !time.isHeld }
+            #expect(!time.isHeld, "iOS ends an extension that holds on past its time")
+            #expect(model.state == .sending)
+        case "cancelled":
+            model.letGo()
+            await until { !time.isHeld }
+            #expect(!time.isHeld)
+        default:
+            break
+        }
+        SlowServer.answer(host, taken: end != "failed")
+        #expect(await sending.value == (end != "failed"))
+        await until { !time.isHeld }
+        #expect(!time.isHeld, "let go once the send is over")
+    }
+}
+
+/// iOS's time for an extension you've left: held while the block it was given runs.
+private final class AskedTime: Sendable {
+    private let asked = Mutex<(held: Bool, block: (@Sendable (Bool) -> Void)?)>((false, nil))
+    var isHeld: Bool { asked.withLock { $0.held } }
+
+    func begin(_ block: @escaping @Sendable (Bool) -> Void) {
+        asked.withLock { $0 = (true, block) }
+        Thread.detachNewThread {
+            block(false)
+            self.asked.withLock { $0.held = false }
+        }
+    }
+
+    func runOut() { asked.withLock { $0.block }?(true) }
+}
+
+/// A server that has been asked and says nothing until the test tells it to.
+private final class SlowServer: URLProtocol, @unchecked Sendable {
+    private static let waiting = OSAllocatedUnfairLock<[String: SlowServer]>(uncheckedState: [:])
+    static func asked(_ host: String) -> Bool { waiting.withLockUnchecked { $0[host] != nil } }
+
+    static func answer(_ host: String, taken: Bool) {
+        guard let one = waiting.withLockUnchecked({ $0.removeValue(forKey: host) }), let url = one.request.url else { return }
+        guard taken else {
+            one.client?.urlProtocol(one, didFailWithError: URLError(.networkConnectionLost))
+            return
+        }
+        let answer = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/event-stream"])!
+        one.client?.urlProtocol(one, didReceive: answer, cacheStoragePolicy: .notAllowed)
+        one.client?.urlProtocol(one, didLoad: Data("event: accepted\ndata: {\"id\":\"m_1\"}\n\n".utf8))
+        one.client?.urlProtocolDidFinishLoading(one)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let host = request.url?.host() else { return }
+        Self.waiting.withLockUnchecked { $0[host] = self }
+    }
+    override func stopLoading() {}
 }

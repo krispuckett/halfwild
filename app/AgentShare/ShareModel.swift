@@ -33,6 +33,15 @@ final class ShareModel {
     /// One per shared item, made once: a retry after a lost response is the same turn to
     /// the server (a clientId is idempotent), never a second one in Messages.
     private let clientId = "share-\(UUID().uuidString)"
+    /// The server, paired through the shared keychain; a test's own in the tests.
+    @ObservationIgnored var pairing: () -> LiveBrainClient? = { LiveBrainClient.sharedPairing() }
+    /// Asks iOS for time: the block holds it for as long as it runs, and is called again with true when the
+    /// time is up. The tests stand in for it.
+    @ObservationIgnored var askForTime: (@escaping @Sendable (Bool) -> Void) -> Void = {
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "Share", using: $0)
+    }
+    /// Gives back the time asked for; nothing to do outside a send. Cancel calls it.
+    @ObservationIgnored private(set) var letGo: @Sendable () -> Void = {}
     /// Debug only: a pretend send, taken after a beat, for a share in the simulator, which has
     /// no pairing.
     var practice = false
@@ -153,6 +162,17 @@ final class ShareModel {
         return true
     }
 
+    /// The send goes on if you leave the sheet before the server has it: iOS could stop the extension where
+    /// it was, reading a picture's words or partway up, and the share went nowhere without a word. Held until
+    /// `letGo`. The time running out lets go and no more: a send still on its way may yet get there.
+    private func keepGoing() {
+        let over = DispatchSemaphore(value: 0)
+        letGo = { over.signal() }
+        askForTime { expired in
+            if expired { over.signal() } else { over.wait() }
+        }
+    }
+
     func send() async -> Bool {
         #if DEBUG
         if practice {
@@ -162,11 +182,13 @@ final class ShareModel {
             return true
         }
         #endif
-        guard var client = LiveBrainClient.sharedPairing() else {
+        guard var client = pairing() else {
             state = .notPaired
             return false
         }
         state = .sending
+        keepGoing()
+        defer { letGo() }
         let parts = [note, url?.absoluteString ?? "", text ?? ""]
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }

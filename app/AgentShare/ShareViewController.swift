@@ -36,6 +36,7 @@ final class ShareViewController: UIViewController {
         let root = ShareView(model: model, flight: flight,
                              done: { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) },
                              cancel: { [weak self] in
+                                 self?.model.letGo()
                                  self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
                              })
         // Before the note's keyboard comes up, so the slide hears it come. The system's sheet whole,
