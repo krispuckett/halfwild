@@ -19,6 +19,7 @@ struct TalkTrail {
         heard.append(min(max(voice, 0), 1))
         guard newest != .min else {
             (newest, oldest) = (column, column)
+            (said[Self.at(column)], rows[Self.at(column)]) = (heard[0], row)
             heard.removeAll(keepingCapacity: true)
             return
         }

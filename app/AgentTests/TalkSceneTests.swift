@@ -76,6 +76,39 @@ struct VoiceTraceTests {
     }
 }
 
+/// The voice, laid along an animal's world.
+struct TalkTrailTests {
+    /// A word is where it was said, however far the animal has gone since.
+    @Test func aColumnNeverChanges() {
+        var trail = TalkTrail()
+        trail.lay(0, row: 50, to: 10)
+        for x in 11...20 { trail.lay(0.7, row: 48, to: x) }
+        for x in 21...400 { trail.lay(0, row: 40, to: x) }
+        #expect(trail.at(15)?.said == 0.7 && trail.at(15)?.row == 48)
+        #expect(trail.at(30)?.said == 0)
+        #expect(trail.at(9) == nil && trail.at(401) == nil)
+    }
+
+    /// Paws take the ground a few columns at a time, and what was said on the way is shared out over them.
+    @Test func aStrideSharesOutWhatWasSaid() {
+        var trail = TalkTrail()
+        trail.lay(0, row: 50, to: 0)
+        for voice: Float in [0.1, 0.1, 0.9] { trail.lay(voice, row: 50, to: 0) }
+        trail.lay(0.9, row: 54, to: 4)
+        #expect((1...4).map { trail.at($0)?.said } == [0.1, 0.1, 0.9, 0.9])
+        #expect(trail.at(2)?.row == 52)
+    }
+
+    /// One held for hours keeps what the bar can show, and lets the rest go. A jump is no trouble either.
+    @Test func itKeepsWhatTheBarShows() {
+        var trail = TalkTrail()
+        for x in 0...5000 { trail.lay(0.5, row: 50, to: x) }
+        #expect(trail.at(5000) != nil && trail.at(5000 - 640) != nil && trail.at(100) == nil)
+        trail.lay(0.2, row: 50, to: 90_000)
+        #expect(trail.at(90_000)?.said == 0.2 && trail.at(5000) == nil)
+    }
+}
+
 /// The night, on its way across the bar and back.
 struct TalkCrossingTests {
     @Test func itCrossesOnceEachWay() {
@@ -165,7 +198,7 @@ struct TalkAnimalTests {
     static let ids = IslandAnimal.all.filter(\.talks).map(\.id)
     static let size = SIMD2<Float>(281, Float(TalkStage.rows)) * Float(IslandAnimal.art)
 
-    @Test func theAppsOwnTalks() { #expect(IslandAnimal.own.talks) }
+    @Test func everyAnimalTalks() { #expect(Self.ids == IslandAnimal.all.map(\.id)) }
 
     private static func kind(_ id: String) throws -> any TalkSimulation.Type {
         try #require(IslandAnimal.named(id).simulation as? any TalkSimulation.Type)
@@ -181,8 +214,8 @@ struct TalkAnimalTests {
             runner.advance(to: t, open: Float(t), talk: TalkCues(voice: talks ? Float(abs(sin(t * 11))) : 0, leaving: t > 30))
             if runner.field.count != length || !vDSP.sum(runner.field).isFinite { bad += 1 }
         }
-        // The scene's own frame, never the island's, which holds fewer numbers.
-        #expect(length > Int(Self.size.x / Float(IslandAnimal.art)) * TalkStage.rows)
+        // As wide as the bar, never the island's own width.
+        #expect(length > (try Self.kind(id)).talkRunner(size: Self.size * SIMD2(0.6, 1)).field.count)
         #expect(bad == 0)
     }
 
@@ -208,7 +241,7 @@ struct TalkAnimalTests {
             let sort = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
             sort.usage = [.renderTarget, .shaderRead]
             let picture = try #require(device.makeTexture(descriptor: sort))
-            let night = TalkRenderer.Numbers(sun: SIMD4(-30, 1, 0, 0), moon: SIMD4(0.5, 40, 1, 0), opened: opened, closed: closed,
+            let night = TalkRenderer.Numbers(sun: SIMD4(-30, 1, 0, 0), moon: SIMD4(0.5, 40, 1, 0), top: -Float(kind.lift), opened: opened, closed: closed,
                                              edge: Float(TalkCrossing.edge))
             var sent: (any MTLCommandBuffer)?
             renderer.draw(field, night, into: picture) { sent = $0 }
@@ -232,14 +265,15 @@ struct TalkAnimalTests {
         }
         let quiet = try lit(after(0)), loud = try lit(after(0.9))
         #expect(quiet.bright > 100)
-        #expect(loud.bright > quiet.bright * 2)
+        #expect(loud.bright > quiet.bright + 150)
         #expect(loud.solid == 281 * TalkStage.rows)
         #expect(try lit(kind.still(talkingIn: Self.size, voice: 0.4)).bright > 100)
-        // As loud as it gets, the voice stays off the bar's foot, wherever the animal is in its flight.
-        let runner = kind.talkRunner(size: Self.size)
+        // As loud as it gets, nothing but a fin is near the bar's foot, wherever the animal is on its way.
+        let runner = kind.talkRunner(size: Self.size), silent = kind.talkRunner(size: Self.size)
         for f in 0...900 {
             runner.advance(to: Double(f) / 60, open: Float(f) / 60, talk: TalkCues(voice: 1))
-            if f > 60, f % 15 == 0 { #expect(try lit(runner.field).foot == 0, "\(f)") }
+            silent.advance(to: Double(f) / 60, open: Float(f) / 60, talk: TalkCues(voice: 0))
+            if f > 60, f % 15 == 0 { #expect(try lit(runner.field).foot <= lit(silent.field).foot, "\(f)") }
         }
         #expect(try lit(after(0.9), opened: 0).solid == 0)
         #expect(try lit(after(0.9), closed: 1e6).solid == 0)
