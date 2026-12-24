@@ -1097,7 +1097,7 @@ struct Composer: View {
             }
             // The scene is a dark wood day and night, so what's on it is in the night's colors.
             .environment(\.colorScheme, talkScene ? .dark : scheme)
-            .animation(reduceMotion ? nil : Theme.content, value: talkScene)
+            .animation(reduceMotion ? nil : Theme.content.speed(2), value: talkScene)
             .animation(reduceMotion ? nil : Theme.spring, value: listener.isActive)
             .animation(reduceMotion ? nil : Theme.spring, value: listener.problem)
             .animation(reduceMotion ? nil : Theme.spring, value: said)
@@ -1117,6 +1117,8 @@ struct Composer: View {
                 }
             }
             .animation(Theme.content, value: selection != nil)
+            // Measured where the glass is, which takes its new size at once while what's in it moves.
+            .coordinateSpace(TalkBar.bar)
             .glassEffect(.regular.tint(Theme.Composer.fieldTint).answering, in: .rect(cornerRadius: Theme.Radius.field))
             .glassEffectID("field", in: glass)
             // The bar always wears the morph's identity, so the system pours it into the

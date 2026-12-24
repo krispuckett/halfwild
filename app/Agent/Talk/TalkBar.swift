@@ -6,7 +6,8 @@ import UIKit
 /// when you stop, and the words and the buttons stay where they are on top (TalkStage.swift).
 ///
 /// It sits in the bar under the words, as tall as `height` while you talk and nothing the rest of
-/// the time. The scene is far taller, so it's behind the whole bar, whose glass cuts it to shape.
+/// the time. The scene is far taller, so it's behind the whole bar, cut to the bar's shape: the
+/// bar names itself with `TalkBar.bar`.
 /// An animal with no TalkSimulation of its own has the voice in lines instead (TalkStrip).
 struct TalkBar: View {
     let talking: Bool
@@ -14,10 +15,12 @@ struct TalkBar: View {
     /// The scene is behind the words: they go light, day and night.
     @Binding var dark: Bool
 
+    /// The whole bar, for the scene to fill.
+    static let bar = NamedCoordinateSpace.named("message bar")
     /// The room the scene has under the words.
     static let height: CGFloat = 77
     /// When the words change color: about as the scene's edge passes them.
-    private static let darkens = Duration.milliseconds(130), lightens = Duration.milliseconds(230)
+    private static let darkens = Duration.milliseconds(120), lightens = Duration.milliseconds(270)
 
     @AppStorage(IslandAnimal.key) private var picked = IslandAnimal.own.id
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -33,6 +36,8 @@ struct TalkBar: View {
                             .id(showing.id)
                     }
                 }
+                // It goes where the glass goes, which is at once.
+                .transaction { $0.animation = nil }
             if talking, showing == nil, !IslandAnimal.named(picked).talks, let bands {
                 TalkStrip(bands: bands)
                     .padding(.horizontal, 18)
@@ -80,19 +85,28 @@ private struct TalkScene: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var scale
     @State private var lowPower = AnimalPage.isLowPower
+    /// From the foot of the room to the foot of the bar while you talk: the row of buttons, in a tall
+    /// bar. It's kept as the room closes, so the animal leaves on the line it was flying.
+    @State private var below: CGFloat?
 
     var body: some View {
         // An art pixel in whole screen pixels: four at 3x, as in the island.
         let art = max((IslandAnimal.art * scale).rounded(), 1) / max(scale, 1)
-        GeometryReader { bar in
-            let columns = max(Int((bar.size.width / art).rounded(.up)), 1)
+        GeometryReader { room in
+            let bar = room.bounds(of: TalkBar.bar) ?? CGRect(origin: .zero, size: room.size)
+            let rest = bar.maxY - TalkBar.height
+            let foot = leaving ? bar.maxY - (below ?? 0) : TalkBar.height
+            let columns = max(Int((room.size.width / art).rounded(.up)), 1)
             TimelineView(.everyMinute) { minute in
                 TalkSurface(animal: animal, sky: WorldSky.at(minute.date), trace: trace, columns: columns,
                             leaving: leaving, still: reduceMotion, lowPower: lowPower, away: scenePhase == .background)
             }
             .frame(width: CGFloat(columns) * art, height: CGFloat(TalkStage.height) * art)
             // The animal's frame stands on the foot of the room it's given.
-            .offset(y: TalkBar.height - CGFloat(TalkStage.over + TalkStage.rows) * art)
+            .offset(y: foot - CGFloat(TalkStage.over + TalkStage.rows) * art)
+            .frame(width: room.size.width, height: room.size.height, alignment: .topLeading)
+            .clipShape(BarShape(bar: bar))
+            .onChange(of: rest, initial: true) { _, rest in if !leaving { below = rest } }
         }
         .task {
             for await _ in NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange) {
@@ -100,6 +114,12 @@ private struct TalkScene: View {
             }
         }
     }
+}
+
+/// The bar's outline, seen from the room under the words.
+private struct BarShape: Shape {
+    let bar: CGRect
+    func path(in rect: CGRect) -> Path { RoundedRectangle(cornerRadius: Theme.Radius.field).path(in: bar) }
 }
 
 private struct TalkSurface: UIViewRepresentable {
