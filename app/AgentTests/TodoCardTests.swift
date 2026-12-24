@@ -129,4 +129,12 @@ struct TodoCardTests {
         #expect(!WholeAtRest.cuts(row, at: 600, readOut: true))
         #expect(!WholeAtRest.cuts(row, at: 640, readOut: false) && !WholeAtRest.cuts(row, at: nil, readOut: false))
     }
+
+    /// While a reply comes, the round button stops it only with nothing in the field and nothing on its way there.
+    @Test func aPhotoStillLoadingKeepsSend() {
+        #expect(Composer.stops(isResponding: true, canSend: false, loading: false))
+        #expect(!Composer.stops(isResponding: true, canSend: false, loading: true))
+        #expect(!Composer.stops(isResponding: true, canSend: true, loading: false))
+        #expect(!Composer.stops(isResponding: false, canSend: false, loading: true))
+    }
 }

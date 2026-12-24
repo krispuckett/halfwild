@@ -692,6 +692,13 @@ struct Composer: View {
         }
     }
 
+    /// Stop only with nothing to send and nothing on its way: words or a photo in the field while the agent
+    /// answers go to the queue (Return makes a new line, so this button is the only way to queue). A photo
+    /// still loading counts, and `submit` says so: a tap to queue it stopped the answer instead.
+    static func stops(isResponding: Bool, canSend: Bool, loading: Bool) -> Bool {
+        isResponding && !canSend && !loading
+    }
+
     /// Every way of sending comes through here. A photo still loading was left out
     /// of the message and turned up in the next one, so wait for it.
     private func submit() {
@@ -1113,10 +1120,7 @@ struct Composer: View {
                             // It animates its own symbol. Its place is the row's.
                             .geometryGroup()
                         Spacer(minLength: 0)
-                        // Stop only with nothing to send: words or a photo in the field while the agent
-                        // answers go to the queue (Return makes a new line, so this button is the only way
-                        // to queue).
-                        let stops = isResponding && !canSend
+                        let stops = Self.stops(isResponding: isResponding, canSend: canSend, loading: photosLoading)
                         Button(action: dictating ? { finishAndSend += 1 } : stops ? onStop : submit) {
                             Image(systemName: stops ? "stop.fill" : "arrow.up")
                                 .font(.system(size: stops ? 14 : 18, weight: .semibold))
@@ -1129,7 +1133,7 @@ struct Composer: View {
                         .glassEffect(.regular.tint(Theme.accent.opacity(isResponding || canSend ? 0.6 : 0.18)).answering, in: .circle)
                         // Mid-dictation send ends the take first (never leaves the mic
                         // running); a held take sends on release instead.
-                        .disabled((!isResponding && !canSend) || (listener.isActive && !dictating))
+                        .disabled((!isResponding && !canSend && !photosLoading) || (listener.isActive && !dictating))
                         .accessibilityLabel(stops ? "Stop" : "Send")
                         .environment(\.colorScheme, onNight)
                         .animation(reduceMotion ? nil : Theme.content.speed(2).delay(TalkBar.toTheRight), value: night.dark)
