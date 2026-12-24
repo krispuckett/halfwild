@@ -147,6 +147,18 @@ struct MarkdownTests {
         }
     }
 
+    @Test(arguments: [
+        ("See [[Garden plan]] and [[Rain barrels|the barrels]].", "See Garden plan and the barrels."),
+        ("Write `if [[ -f a || -f b ]]; then`.", "Write if [[ -f a || -f b ]]; then."),
+        ("`[[1, 2], [3, 4]]` in [[Maths]]", "[[1, 2], [3, 4]] in Maths"),
+        ("``a ` [[b]]`` then [[c]]", "a ` [[b]] then c"),
+        ("A stray ` and [[Garden]]", "A stray ` and Garden"),
+        ("[one] and [[two", "[one] and [[two"),
+    ])
+    func linkedNotesReadAsTheirWordsAndCodeStaysAsWritten(_ source: String, shown: String) {
+        #expect(String(InlineMarkdown.attributed(source).characters) == shown)
+    }
+
     // MARK: On screen
 
     /// The height of a reply's words on a phone.

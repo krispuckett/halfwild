@@ -264,17 +264,40 @@ enum InlineMarkdown {
         return result
     }
 
-    /// A wiki link's words: `[[Title|shown]]` reads as "shown", `[[Title]]` as "Title".
+    /// A wiki link's words: `[[Title|shown]]` reads as "shown", `[[Title]]` as "Title". Between
+    /// backticks it's code, such as a shell's [[ -f a ]], and stays as written.
     static func plainWikilinks(_ text: String) -> String {
         guard text.contains("[[") else { return text }
         var output = ""
         var rest = Substring(text)
-        while let open = rest.range(of: "[["), let close = rest.range(of: "]]", range: open.upperBound..<rest.endIndex) {
-            output += rest[..<open.lowerBound]
-            let parts = rest[open.upperBound..<close.lowerBound].split(separator: "|", maxSplits: 1).map(String.init)
-            output += parts.count > 1 ? parts[1] : (parts.first ?? "")
-            rest = rest[close.upperBound...]
+        while let next = rest.firstIndex(where: { $0 == "`" || $0 == "[" }) {
+            output += rest[..<next]
+            rest = rest[next...]
+            if rest.first == "`" {
+                let ticks = rest.prefix { $0 == "`" }
+                let end = closing(ticks, in: rest) ?? ticks.endIndex
+                output += rest[..<end]
+                rest = rest[end...]
+            } else if rest.hasPrefix("[["), let close = rest.range(of: "]]") {
+                let words = rest[..<close.lowerBound].dropFirst(2)
+                let parts = words.split(separator: "|", maxSplits: 1).map(String.init)
+                output += parts.count > 1 ? parts[1] : (parts.first ?? "")
+                rest = rest[close.upperBound...]
+            } else {
+                output.append(rest.removeFirst())
+            }
         }
         return output + rest
+    }
+
+    /// Where the code these backticks open ends: past the next run of just as many.
+    private static func closing(_ ticks: Substring, in text: Substring) -> Substring.Index? {
+        var after = text[ticks.endIndex...]
+        while let start = after.firstIndex(of: "`") {
+            let run = after[start...].prefix { $0 == "`" }
+            if run.count == ticks.count { return run.endIndex }
+            after = after[run.endIndex...]
+        }
+        return nil
     }
 }
