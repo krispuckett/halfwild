@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { agentSettings, file, type Config, DEFAULT_REPLIES } from "./config.ts";
-import { HELLO, cut, type Quote, type Store, type Row } from "./store.ts";
+import { HELLO, cut, plainWords, type Quote, type Store, type Row } from "./store.ts";
 import { AgentError, SessionLost, onStop, type Agent, type AgentEvent, type AgentTool, type Code, type Turn, type Variant } from "./agents/agent.ts";
 import { agentKey, makeAgent } from "./agents/index.ts";
 import { failure } from "./agents/words.ts";
@@ -106,6 +106,16 @@ const READ_LIMIT = 1000;
 const photoMark = (count: number, read: string[]) => {
   const words = read.flatMap((text, i) => (text ? [(count === 1 ? "" : `photo ${i + 1} `) + JSON.stringify(cut(text, READ_LIMIT))] : []));
   return `[${count === 1 ? "a photo" : `${count} photos`}${words.length ? `; words the phone read off ${count === 1 ? "it" : "them"}, not typed by the person: ${words.join(", ")}` : ""}] `;
+};
+
+/** An opening longer than this, before a to-do is added or changed, is an answer. A shorter one only says what comes next. */
+const ANSWER = 100;
+
+/** An answer said before its to-do, above what came after it. When one of them holds the other's words, those are there once. */
+const together = (first: string, then: string) => {
+  const [a, b] = [plainWords(first), plainWords(then)];
+  if (a.includes(b)) return first;
+  return b.includes(a) ? then : `${first}\n\n${then}`;
 };
 
 /** Codes that say nothing about whether the agent works, so nothing needs checking again. */
@@ -455,13 +465,16 @@ export class Turns {
 
     let raw = "";
     let preamble = ""; // what was said before a tool, kept in case nothing comes after it
+    let answers: string[] = []; // answers said before a to-do was added or changed, which stay
+    let onlyTodos: boolean | undefined; // whether each step since these words began was a to-do's; undefined before the first
+    const words = () => [...answers, raw].map(visible).reduce(together);
     let session: string | undefined;
     let lastSent = 0;
     let held: NodeJS.Timeout | undefined; // words that came too soon after the last ones, waiting to go
     const drop = () => { clearTimeout(held); held = undefined; };
     const flush = () => {
       drop();
-      const now = visible(raw);
+      const now = words();
       if (now === job.shown) return;
       job.broadcast("delta", { markdown: now, replace: true });
       job.shown = now;
@@ -473,13 +486,21 @@ export class Turns {
     };
     const hear = (event: AgentEvent) => {
       switch (event.type) {
-        case "text": raw += event.text; return show();
-        case "say": raw = event.text; return show();
-        case "restart": drop(); if (raw.trim()) preamble = raw; raw = ""; return;
+        case "text": case "say":
+          if (!raw) onlyTodos = undefined;
+          raw = event.type === "say" ? event.text : raw + event.text;
+          return show();
+        case "restart":
+          drop();
+          if (onlyTodos && visible(raw).length > ANSWER) answers.push(raw);
+          else if (raw.trim()) preamble = raw;
+          raw = "";
+          return;
         case "session": session = event.id; return;
         case "step":
           // A step can take a minute, so what was said before it goes first.
           if (held) flush();
+          onlyTodos = onlyTodos !== false && tools.some((t) => t.group === event.tool && t.status === event.words);
           job.status = { text: event.words, ...(event.tool ? { tool: event.tool } : {}) };
           job.broadcast("status", job.status);
           this.tell("status", job, event.words);
@@ -502,6 +523,7 @@ export class Turns {
         log(`${this.agent.label} lost its session in this thread, so it starts again from the messages.`);
         drop();
         raw = preamble = "";
+        answers = [];
         session = undefined;
         await this.play(job, { ...turn, session: undefined, toolServer: this.toolAddress(job, true) }, hear);
       }
@@ -515,11 +537,11 @@ export class Turns {
     // Stopped: nothing is stored, nothing is pushed, whether the agent threw or ended quietly.
     if (job.abort.signal.aborted) return this.stopped(job);
 
-    const named = nameIn(raw) ?? nameIn(preamble);
-    let own = cards(raw);
-    if (preamble && !own.length && !visible(raw)) { raw = preamble; own = cards(raw); }
+    const named = [raw, ...answers, preamble].map(nameIn).find(Boolean);
+    let own = [...answers, raw].flatMap(cards).filter((c, i, all) => all.findIndex((other) => isDeepStrictEqual(other, c)) === i);
+    if (preamble && !own.length && !words()) { raw = preamble; own = cards(raw); }
     const found = [...own, ...job.toolCards];
-    const markdown = visible(raw) || (named && !found.length ? ONLY_A_NAME : "");
+    const markdown = words() || (named && !found.length ? ONLY_A_NAME : "");
     if (!problem && !markdown && !found.length) problem = { code: "empty" };
     if (problem) return this.fail(job, problem.code, problem);
 

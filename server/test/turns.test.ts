@@ -9,6 +9,7 @@ import { Turns, type TurnExtras } from "../turn.ts";
 import { saveMedia } from "../media.ts";
 import { Todos } from "../todos.ts";
 import { cards } from "../cards.ts";
+import { steps } from "../agents/words.ts";
 import { fake } from "../agents/fake.ts";
 import { ToolServer } from "../agents/tool-server.ts";
 import { callTool } from "./agents/play.ts";
@@ -62,6 +63,63 @@ test("a reply that comes whole is kept, and so is a preamble with nothing after 
   await send("when?");
   await send("take it off");
   assert.deepEqual(store.messages("messages", 9).rows.filter((m) => m.role === "agent").map((m) => m.markdown), ["It opens at 8.", "Done, it's off the list."]);
+});
+
+const ANSWER = "Use a cup of milk with a spoon of lemon juice in it. Let it sit for five minutes and it's as good as buttermilk.";
+/** Says `opening`, does the steps, and says the rest in a message of its own, the way the real agents do. */
+async function* around(turn: Turn, opening: string, tools: string[], then: string): AsyncGenerator<AgentEvent> {
+  yield { type: "text", text: opening };
+  for (const name of tools) {
+    const own = turn.tools.find((t) => t.name === name);
+    yield own ? steps.halfwild(own) : steps.search();
+    if (name === "todo_add") own!.run({ title: "Buy milk" });
+  }
+  yield { type: "restart" };
+  for (const word of then.split(/(?<= )/)) { yield { type: "text", text: word }; await sleep(60); }
+}
+const stored = (store: Store) => store.messages("messages", 1).rows[0].markdown as string;
+
+test("an answer given before its to-do is added stays, above what's said after, and never leaves the screen", async () => {
+  const { send, store } = bench((turn) => around(turn, ANSWER, ["todo_list", "todo_add"], "Milk is on your list."));
+  const heard = await send("what can I use for buttermilk? and add milk");
+  assert.equal(stored(store), `${ANSWER}\n\nMilk is on your list.`);
+  const shown = heard.filter((e) => e.event === "delta").map((e) => e.data.markdown);
+  assert.ok(shown.length > 3 && shown.every((words) => words.startsWith(ANSWER)), JSON.stringify(shown));
+  assert.equal(shown.at(-1), stored(store), "what's shown is what's kept");
+});
+
+test("the agent is told to use its tools first and answer once", async () => {
+  const { send, sent } = bench(async function* () { yield { type: "text", text: "ok" }; });
+  await send("hi");
+  assert.match(sent[0].instructions.replace(/\s+/g, " "), /use the tools first, then write your whole answer, once/i);
+});
+
+test("an answer said again after its to-do is there once", async () => {
+  const again = [`**Use a cup of milk** ${ANSWER.slice(18)} Milk is on your list.`, ANSWER, "Let it sit for five minutes"];
+  const { send, store } = bench((turn, n) => around(turn, ANSWER, ["todo_add"], again[n - 1]));
+  const kept: string[] = [];
+  for (const [i] of again.entries()) {
+    const heard = await send("again", `c-${i}`);
+    kept.push(stored(store));
+    assert.ok(heard.filter((e) => e.event === "delta").every((e) => e.data.markdown.split("lemon juice").length === 2), "never twice, even on the way");
+  }
+  assert.deepEqual(kept, [again[0], ANSWER, ANSWER]);
+});
+
+test("a short opening, or one before a search, is still only on the way to the answer", async () => {
+  const { send, store } = bench((turn, n) => (n === 1 ? around(turn, "I'll add that to your list.", ["todo_add"], "Done.") : around(turn, ANSWER, ["todo_list", "search"], "It opens at 8.")));
+  await send("add milk");
+  assert.equal(stored(store), "Done.");
+  await send("when?");
+  assert.equal(stored(store), "It opens at 8.");
+});
+
+test("a kept opening brings its card along, once", async () => {
+  const block = "\n```card\n" + JSON.stringify({ type: "checklist", title: "Swap", items: ["Milk", "Lemon"] }) + "\n```";
+  const { send, store } = bench((turn) => around(turn, ANSWER + block, ["todo_add"], "Milk is on your list." + block));
+  await send("buttermilk?");
+  assert.equal(stored(store), `${ANSWER}\n\nMilk is on your list.`);
+  assert.deepEqual(JSON.parse(store.messages("messages", 1).rows[0].cards).map((c: any) => c.type), ["checklist", "reminder"]);
 });
 
 // MARK: What the agent is told

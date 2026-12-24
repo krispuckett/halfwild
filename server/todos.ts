@@ -538,8 +538,8 @@ You keep your person's to-do list with the tools todo_add, todo_list, todo_compl
 todo_rename and todo_letgo. When they ask you to remind them of something, or to add a to-do, add
 it, with a due time when they said one. Check the list before you change one, and let one go only
 when they say they don't want it. A to-do can't repeat: when they ask for that, say so, and add the
-next one. The app shows a card for each to-do you add or change, so say it in a few words and don't
-repeat its details.`;
+next one. Use the tools first, then write your whole answer, once. The app shows a card for each
+to-do you add or change, so say it in a few words and don't repeat its details.`;
 
 /** The time now, which every turn gets, so the agent can work out due times. */
 export function timeNote(now = new Date()): string {
