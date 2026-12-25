@@ -120,15 +120,25 @@ struct TodoDetail: View {
     @ViewBuilder
     private func whenRows(_ reminder: AgentReminder) -> some View {
         if reminder.moment?.date != nil {
-            // Under the word at the largest text sizes: beside it, the picker left it no room.
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-            layout {
+            // Under the word at the largest text sizes, and on a narrow iPhone before that: beside it, the
+            // picker left it no room, and "Time" broke in two.
+            let under = VStack(alignment: .leading, spacing: 8) {
                 Text("Time").font(.body)
-                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                DatePicker("Time", selection: $pickedTime, displayedComponents: [.date, .hourAndMinute])
-                    .labelsHidden()
-                    .onChange(of: pickedTime) { _, date in setTime(date) }
+                timePicker
+            }
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    under
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Text("Time").font(.body).fixedSize()
+                            Spacer(minLength: 8)
+                            timePicker
+                        }
+                        under
+                    }
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .pageRow(line: true)
@@ -143,6 +153,12 @@ struct TodoDetail: View {
             .buttonStyle(.plain)
             .pageRow(line: true)
         }
+    }
+
+    private var timePicker: some View {
+        DatePicker("Time", selection: $pickedTime, displayedComponents: [.date, .hourAndMinute])
+            .labelsHidden()
+            .onChange(of: pickedTime) { _, date in setTime(date) }
     }
 
     private func setTime(_ date: Date) {
