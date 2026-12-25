@@ -255,11 +255,15 @@ export async function xcode(g: Guide, account: boolean) {
 /** The iPhone that's plugged in, trusted, new enough, and in Developer Mode. Nothing when the person chose the pretend one, if that's on offer. */
 async function iphone(g: Guide, pretend = true): Promise<here.Phone | undefined> {
   const name = agentName();
+  if (g.front.keyboard) jobs.forgetNote("no-iphone");
+  const began = jobs.since("no-iphone");
   let phones = await g.front.wait<here.Phone[] | "simulator">({
     at: "plug-in", for: "person", every: 2000, ...(pretend ? { keys: { s: "simulator" as const } } : {}),
     text: [bold("Plug your iPhone into this Mac and unlock it."), "", "If it asks whether to trust this Mac, tap Trust and type its passcode.", ...(pretend ? ["", typed(quiet("No iPhone handy? Press s for a pretend one on this Mac."))] : [])],
+    line: () => (Date.now() - began < 60_000 ? "" : "Still no iPhone. Some cables only charge, so try another. If this Mac asks to let an accessory connect, click Allow."),
     look: async () => { const all = await here.phones(); return all.length ? all : undefined; },
   });
+  jobs.forgetNote("no-iphone");
   if (phones === "simulator") return undefined;
   const wired = phones.filter((p) => p.wired);
   if (wired.length) phones = wired;

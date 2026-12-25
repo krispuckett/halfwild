@@ -199,6 +199,17 @@ test("a free account's app is trusted on the phone first, and then the guide ope
   assert.match(out, /With a free Apple Account, Robin stops opening on \w+, \w+ \d+, and it can't notify you while it's closed\./);
 }));
 
+test("an iPhone that never shows up gets another idea after a minute", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.set({ iphone: null, "iphone-comes": null });
+  await coder(mac, ["--iphone", "yes", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x", "--public-name", "yes", "--keep-running", "no"]);
+  const flags = ["--public-name", "yes", "--keep-running", "no"];
+  const first = await coder(mac, flags);
+  assert.deepEqual([first.code, first.need.at], [10, "plug-in"]);
+  assert.doesNotMatch(first.need.say, /cable/);
+  writeFileSync(join(mac.kit, ".tools/jobs/no-iphone.note"), String(Date.now() - 61_000));
+  assert.match((await coder(mac, flags)).need.say, /\nStill no iPhone\. Some cables only charge, so try another\. If this Mac asks to let an accessory connect, click Allow\.$/);
+}));
+
 test("when the phone can't be opened from here, there's a code to scan", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set({ "no-payload": "" });
   const { out } = await person(mac, [], [FIRST[0], ...FIRST.slice(2, 8), FIRST[9]], { until: [/tap the banner to open Robin/, "SIGINT"] });

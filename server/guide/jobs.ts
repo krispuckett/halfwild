@@ -84,6 +84,14 @@ export function note(name: string, what: string) { mkdirSync(folder, { recursive
 export const noted = (name: string, what: string) => text(path(name, "note")) === what;
 export const forgetNote = (name: string) => rmSync(path(name, "note"), { force: true });
 
+/** When this wait began. A coding agent comes back to the same one again and again, so it's kept for an hour. */
+export function since(name: string): number {
+  const at = Number(text(path(name, "note")));
+  if (at && Date.now() - at < 60 * 60_000) return at;
+  note(name, String(Date.now()));
+  return Date.now();
+}
+
 const opened = new Set<string>();
 let perRun = false;
 /** A person's own run opens things afresh. A coding agent's many short runs share what's open. */
