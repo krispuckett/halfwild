@@ -22,7 +22,7 @@ You write or talk to it in threads. Replies stream in word by word, with checkli
 You'll want [Claude Code](https://code.claude.com/docs/en/setup) on the Mac first, signed in with your Claude plan. Then press Command-Space, type `Terminal` and press Return. Paste this and press Return:
 
 ```
-curl -fsSL https://github.com/krispuckett/halfwild/archive/refs/heads/main.tar.gz -o /tmp/halfwild.tgz && mkdir ~/halfwild && tar xzf /tmp/halfwild.tgz -C ~/halfwild --strip-components 1 && ~/halfwild/halfwild
+[ -d ~/halfwild ] || { curl -fsSL https://github.com/krispuckett/halfwild/archive/refs/heads/main.tar.gz -o /tmp/halfwild.tgz && tar xzf /tmp/halfwild.tgz -C /tmp && mv /tmp/halfwild-main ~/halfwild; } && ~/halfwild/halfwild
 ```
 
 It asks one thing at a time, gets what's missing, and ends when your agent has said hello on your iPhone. Close the window whenever you like: `~/halfwild/halfwild` goes on from there. Someone with git can clone the repo and run `./halfwild` in it.
