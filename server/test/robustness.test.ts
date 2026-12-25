@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { request } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { spawn, execFileSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { startServer, makeHome, call, send, serverDir, type Running } from "./helpers.ts";
 import { daysLeft, ensureCert } from "../tls.ts";
@@ -111,6 +111,11 @@ test("nothing outside the uploads folder can be read or written", async () => {
   const memo = (await call(s, "GET", "threads/messages/messages")).body.messages.findLast((m: any) => m.role === "person");
   assert.equal(memo.text, "Voice memo: hi");
   assert.equal(memo.audio, undefined);
+});
+
+test("what's said, sent and kept is for this Mac's own account to read", async () => {
+  const mode = (path: string) => (statSync(join(s.home, path)).mode & 0o777).toString(8);
+  assert.deepEqual(["data.db", "persona.md", "workspace"].map(mode), ["600", "600", "700"]);
 });
 
 test("to-do times carry seconds next to their offset, which the app's ISO 8601 reader needs", async () => {

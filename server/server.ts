@@ -50,8 +50,12 @@ if (!config.macToken) changeConfig((c) => { c.macToken = newToken(); });
 // A daily limit that can't be read is said now, before it's needed.
 dailyReplies();
 const store = new Store(file("data.db"), config.name);
-// Every message is in it, so it's readable by this account alone.
+// Every message is in it, so it's readable by this account alone. So are the person's own line in
+// persona.md, and the photos, files and memos in workspace/.
 chmodSync(file("data.db"), 0o600);
+if (existsSync(file("persona.md"))) chmodSync(file("persona.md"), 0o600);
+mkdirSync(file("workspace"), { recursive: true });
+chmodSync(file("workspace"), 0o700);
 const todos = new Todos(store.db);
 const phones = new Phones(store.db, currentConfig, mac.command);
 const state = new AgentState(agent, config.name, mac);
@@ -333,7 +337,6 @@ async function reminders(read: () => Promise<Record<string, any>>, res: ServerRe
   }
 }
 
-if (!existsSync(file("workspace"))) mkdirSync(file("workspace"));
 /** Settles once everything is listening. A call that comes a moment sooner waits for it. */
 let open = () => {};
 const opened = new Promise<void>((resolve) => { open = resolve; });
