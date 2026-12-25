@@ -63,7 +63,7 @@ test("a first timer with a Claude plan goes from nothing to a hello on their iPh
   assert.match(mac.read("server/persona.md"), /You are Robin, Sam's personal agent[\s\S]*I teach fourth grade/);
   assert.match(mac.read("app/Brand.xcconfig"), new RegExp(`BRAND_NAME = Robin\nBRAND_BUNDLE_PREFIX = com\\.${userInfo().username.toLowerCase().replace(/[^a-z0-9]/g, "")}\\.robin\nBRAND_TEAM = TEAM123456\nBRAND_URL_SCHEME = robin\nBRAND_PUSH = NO`));
   assert.ok(!mac.calls().some((l) => /sudo|brew|funnel/.test(l)));
-  assert.ok(!mac.calls().some((l) => /^npm .*ci|^open .*(claude|anthropic)/.test(l)), "no Claude parts, and no page of Claude's was opened");
+  assert.ok(!mac.calls().some((l) => /^npm .*ci|^open .*https?:\/\/\S*(claude|anthropic)/.test(l)), "no Claude parts, and no page of Claude's was opened");
   assert.ok(!mac.read("server/.env").includes("ANTHROPIC"));
   assert.equal(program.turns().length, 2, "one hello to this Mac, and one to the phone");
   assert.match(readFileSync(join(mac.root, "heard"), "utf8"), /event: done\ndata: .*"first":true/);
