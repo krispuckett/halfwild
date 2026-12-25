@@ -879,6 +879,18 @@ test("something that hangs is handed back too, inside 90 seconds", onMac, () => 
   assert.deepEqual([code, need.at, need.needs, need.wait, need.then], [12, "slow", "time", 15, "./halfwild"]);
 }));
 
+test("a folder with a space, an & and a < in its name works all the way, background service too", onMac, () => on(fakeMac({ ready: true, called: "Me & <Sam's> kit" }), async (mac) => {
+  const { code, out } = await practicing(mac);
+  assert.equal(code, 0, out);
+  assert.ok(mac.has("launchd"), "macOS keeps it running");
+  assert.ok(out.includes(`~/Me\\ \\&\\ \\<Sam\\'s\\>\\ kit/halfwild server --stop ends it`), out);
+  const later = await person(mac, [], []);
+  assert.match(later.out, /Running {3}by itself, and it starts when you log in\n/);
+  const again = later.out.match(/To change something: (.*halfwild) agent, key/)![1];
+  const typed = spawnSync("/bin/zsh", ["-c", `${again} server --stop`], { env: mac.env(), encoding: "utf8" });
+  assert.equal(typed.stdout, "Stopped.\n", "what it says to run runs as it's pasted");
+}));
+
 test("no to keeping it running leaves one ./halfwild server --stop can end", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   const base = ["--iphone", "yes", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x", "--keep-running", "no"];
   const { code, out } = await coder(mac, base);

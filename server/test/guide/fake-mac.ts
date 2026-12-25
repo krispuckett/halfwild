@@ -32,12 +32,12 @@ export type Mac = {
   end: () => void;
 };
 
-/** A Mac nobody has built an app on. `ready` is one with Xcode, its parts and an Apple Account. */
-export async function fakeMac({ ready = false } = {}): Promise<Mac> {
+/** A Mac nobody has built an app on. `ready` is one with Xcode, its parts and an Apple Account, and `called` is the folder Halfwild is in. */
+export async function fakeMac({ ready = false, called = "halfwild" } = {}): Promise<Mac> {
   const ports = await somePorts();
   const root = realpathSync(temp("halfwild mac"));
   const [home, bin, state, apps] = ["home", "bin", "state", "apps"].map((n) => join(root, n));
-  const kit = join(home, "halfwild");
+  const kit = join(home, called);
   for (const dir of [home, bin, state, apps, join(root, "tmp"), join(root, "servers")]) mkdirSync(dir);
   for (const file of ["stub.sh", "phone.mjs", "net.mjs", "codex.mjs"]) copyFileSync(join(import.meta.dirname, file), join(root, file));
   copyFileSync(join(serverDir, "test/fixtures/agents/codex/append.jsonl"), join(root, "codex.jsonl"));

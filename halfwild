@@ -668,6 +668,8 @@ stop_answering() {
   [[ $(health_code "http://127.0.0.1:$1/app/v1/health") == 200 ]] && kill $(lsof -nP -iTCP:$1 -sTCP:LISTEN -t) 2>/dev/null
 }
 
+in_xml() { local out=${1//&/&amp;}; print -r -- "${out//</&lt;}" }
+
 server() {
   # The server needs Node and nothing of Xcode's.
   node_ok || check_tools >/dev/null || { say_next; exit 1 }
@@ -698,19 +700,21 @@ server() {
       fi
       # The log is for this account only.
       mkdir -p "$SERVER/logs" ~/Library/LaunchAgents && chmod 700 "$SERVER/logs"
-      local envs="<key>PATH</key><string>${PATH}</string>"
+      # A folder may have an & or a < in its name, which this file would read as its own marks.
+      local here=$(in_xml "$SERVER") log=$(in_xml "$SERVER/logs/server.log")
+      local envs="<key>PATH</key><string>$(in_xml "$PATH")</string>"
       cat > "$plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$label</string>
-  <key>ProgramArguments</key><array><string>$(command -v node)</string><string>--no-warnings</string><string>server.ts</string></array>
-  <key>WorkingDirectory</key><string>$SERVER</string>
+  <key>ProgramArguments</key><array><string>$(in_xml "$(command -v node)")</string><string>--no-warnings</string><string>server.ts</string></array>
+  <key>WorkingDirectory</key><string>$here</string>
   <key>EnvironmentVariables</key><dict>$envs</dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>$SERVER/logs/server.log</string>
-  <key>StandardErrorPath</key><string>$SERVER/logs/server.log</string>
+  <key>StandardOutPath</key><string>$log</string>
+  <key>StandardErrorPath</key><string>$log</string>
 </dict></plist>
 PLIST
       plutil -lint -s "$plist" || die "The background service file didn't come out right." "./halfwild server (in a Terminal tab) instead"
