@@ -76,6 +76,27 @@ struct ListenerTests {
         await listener.cancel()
     }
 
+    /// A try to come back that fails says why, and that goes once the memo listens again. It stayed on the card
+    /// over a memo that was recording, and showed in the message bar once the memo was over.
+    @Test(.timeLimit(.minutes(1))) func aMemoThatComesBackSaysNothingIsWrong() async throws {
+        let folder = scratchFolder()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let listener = Listener()
+        listener.keepsGoing = true
+        listener.recordsAudio = true
+        listener.pretendsMicOff = true
+        #expect(await listener.begin() == false)
+        #expect(listener.isPaused && listener.problem == Listener.micOff)
+        let paused = listener.writer
+        defer { paused?.discard() }
+        listener.testing(memo: try MemoAudioWriter(url: folder.appending(path: "memo.caf")), ready: {})
+        await until { listener.phase == .listening }
+        #expect(listener.phase == .listening && listener.problem == nil)
+        await listener.cancel()
+        #expect(listener.problem == nil)
+    }
+
     /// A take is heard in the first of the phone's languages speech to text knows. An English phone is
     /// heard as it always was, and so is one whose languages aren't known.
     @Test(arguments: [

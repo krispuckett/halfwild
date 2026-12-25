@@ -555,6 +555,8 @@ final class Listener {
         self.analyzer = speech?.analyzer
         self.feed = speech?.feed
         phase = .listening
+        // What kept a memo from coming back is over: its reason stayed on the card, and then in the message bar.
+        problem = nil
         comebackTries.reset()
         // Which mic it is, by kind and never by name, and whether AirPods record at full
         // quality.
