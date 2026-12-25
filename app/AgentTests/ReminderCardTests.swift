@@ -24,6 +24,23 @@ struct ReminderCardTests {
         }
     }
 
+    /// Undo on the card: it says Removed the moment the to-do leaves the list. The list went first, the card
+    /// drew again knowing nothing of the Undo, and lost its foot.
+    @Test func undoSaysRemovedAtOnce() async throws {
+        let suite = "reminder-card-tests-" + UUID().uuidString
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        await ReminderHandover.$suite.withValue(suite) {
+            let model = AppModel(client: FixtureBrainClient())
+            await model.refreshTodos()
+            guard let todo = model.agentReminders?.first(where: \.isOpen) else { Issue.record("no to-dos"); return }
+            let sent = model.changeTodo(todo.id, .remove)
+            #expect(ReminderCard.Footer.of(todo.id, list: model.agentReminders, outcome: ReminderHandover.outcome(todo.id),
+                                           putBack: ReminderHandover.putsBack(todo.id)) == .removed)
+            #expect(await sent.value)
+            #expect(ReminderHandover.pending.isEmpty)
+        }
+    }
+
     /// A to-do the agent let go or did isn't in To-dos, so its card doesn't say it is; a new name or time
     /// still does.
     @Test func aToDoFinishedDoesntSayItsInTodos() throws {

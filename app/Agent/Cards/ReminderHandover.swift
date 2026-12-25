@@ -56,14 +56,7 @@ enum ReminderHandover {
         defaults.set(try? JSONEncoder().encode(list), forKey: key)
     }
 
-    /// Written down after anything already waiting for its to-do, then everything waiting is sent.
-    @discardableResult
-    static func queue(_ item: Pending, client: any BrainClient) async -> Flushed {
-        hold(item)
-        return await flush(client: client)
-    }
-
-    /// Written down only, for the next flush: what a notification's button couldn't send.
+    /// Written down after anything already waiting for its to-do, for the next flush.
     static func hold(_ item: Pending) {
         var list = pending
         // The same as the last one waiting for this to-do (a double tap): once is enough.

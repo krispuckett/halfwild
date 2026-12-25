@@ -337,10 +337,13 @@ extension AppModel {
     @discardableResult
     func changeTodo(_ id: String, _ change: TodoChange) -> Task<Bool, Never> {
         let item = ReminderHandover.Pending(id: id, change: change)
+        // Written down first: the list is what redraws the cards, and with it changed before this, Undo on a
+        // card took its foot away, where it says Removed and has an Add.
+        ReminderHandover.hold(item)
         if let list = agentReminders { agentReminders = change.apply(item.id, to: list) }
         let client = client
         return Task { [weak self] in
-            let flushed = await ReminderHandover.queue(item, client: client)
+            let flushed = await ReminderHandover.flush(client: client)
             await self?.took(flushed)
             return !flushed.refused.contains(item)
         }
