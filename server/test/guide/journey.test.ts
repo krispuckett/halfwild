@@ -459,6 +459,8 @@ test("a server from before an update is started again on the new code, once", on
   // What a git pull leaves: other words in the same file, with the old server still running.
   const path = join(mac.kit, "server/server.ts");
   writeFileSync(path, readFileSync(path, "utf8").replace("{ ok: true, name: config.name", "{ ok: true, updated: true, name: config.name"));
+  // And what Emacs leaves beside a file that's open: a link to nowhere.
+  symlinkSync("sam@mac.123:456", join(mac.kit, "server/.#server.ts"));
   assert.equal(await updated(), undefined);
   const before = starts();
   assert.equal((await coder(mac, [])).need.at, "done");

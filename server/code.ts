@@ -15,7 +15,8 @@ export function codeMark(folder = serverDir): string {
   const add = (at: string) => {
     for (const one of readdirSync(at, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       if (one.isDirectory()) { if (!NOT_ITS.has(one.name)) add(join(at, one.name)); }
-      else if (/\.ts$|^package-lock\.json$/.test(one.name)) hash.update(one.name).update("\0").update(readFileSync(join(at, one.name)));
+      // Only real files: some editors leave a broken link beside one that's open.
+      else if (one.isFile() && /\.ts$|^package-lock\.json$/.test(one.name)) hash.update(one.name).update("\0").update(readFileSync(join(at, one.name)));
     }
   };
   add(folder);
