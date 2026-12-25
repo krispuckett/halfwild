@@ -398,9 +398,16 @@ const server = createHttpServer(handler).listen(PORT, "127.0.0.1", () => {
   });
   local.listen(HTTPS, "127.0.0.1", () => void ready(true));
 });
-// A second copy on the same port: one plain line instead of Node's stack trace.
+/** Whether what has the port is this server too, by the 404 it gives a stranger. No key goes to a program nobody knows. */
+const isHalfwild = () => fetch(`http://127.0.0.1:${PORT}/app/v1/health`, { signal: AbortSignal.timeout(2000) })
+  .then(async (res) => res.status === 404 && (await res.text()) === '{"error":"not found"}').catch(() => false);
+// The port is taken: one plain line instead of Node's stack trace.
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code !== "EADDRINUSE") throw err;
-  logError(`Another copy of the server is already running on port ${PORT}. Stop it with Control-C in its window, or run ./halfwild server --stop if it runs in the background.`);
-  process.exit(1);
+  void isHalfwild().then((ours) => {
+    logError(ours
+      ? `Another copy of the server is already running on port ${PORT}. Stop it with Control-C in its window, or run ./halfwild server --stop if it runs in the background.`
+      : `Another program is already running on port ${PORT}, so the server can't use it. Run ./halfwild, which moves the server to a free one, or quit that program.`);
+    process.exit(1);
+  });
 });

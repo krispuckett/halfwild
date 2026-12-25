@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { request } from "node:http";
+import { createServer, request } from "node:http";
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { call, freePair, makeHome, serverDir, startIn, startServer, temp, type Running } from "./helpers.ts";
@@ -16,14 +16,29 @@ test("the first line the server prints says which model is on", async () => {
   }
 });
 
+/** Starts a server that can't have its port, and answers what it said. */
+const refused = (home: string) => new Promise<{ code: number | null; out: string }>((resolve) => {
+  execFile(process.execPath, ["--no-warnings", "server.ts"], {
+    cwd: serverDir, env: { ...process.env, HALFWILD_HOME: home, HALFWILD_MODEL: "fake", ANTHROPIC_API_KEY: "" }, timeout: 10_000,
+  }, (err, stdout, stderr) => resolve({ code: (err as any)?.code ?? 0, out: stdout + stderr }));
+});
+
+test("a port another program has is said to be that, and that program never sees a key", async () => {
+  const { home, port } = await makeHome();
+  const seen: (string | undefined)[] = [];
+  const other = createServer((req, res) => { seen.push(req.headers.authorization); res.end("mine"); }).listen(port, "127.0.0.1");
+  try {
+    const { code, out } = await refused(home);
+    assert.equal(code, 1);
+    assert.match(out, new RegExp(`\\nAnother program is already running on port ${port}, so the server can't use it\\. Run \\./halfwild, which moves the server to a free one, or quit that program\\.\\n$`));
+    assert.deepEqual(seen, [undefined]);
+  } finally { other.close(); }
+});
+
 test("a second server on the same port prints one plain line and stops", async () => {
   const s = await startServer();
   try {
-    const result = await new Promise<{ code: number | null; out: string }>((resolve) => {
-      execFile(process.execPath, ["--no-warnings", "server.ts"], {
-        cwd: serverDir, env: { ...process.env, HALFWILD_HOME: s.home, HALFWILD_MODEL: "fake", ANTHROPIC_API_KEY: "" }, timeout: 10_000,
-      }, (err, stdout, stderr) => resolve({ code: (err as any)?.code ?? 0, out: stdout + stderr }));
-    });
+    const result = await refused(s.home);
     const port = new URL(s.base).port;
     assert.equal(result.code, 1);
     assert.match(result.out, new RegExp(`Another copy of the server is already running on port ${port}\\. Stop it with Control-C in its window, or run \\./halfwild server --stop`));

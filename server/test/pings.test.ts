@@ -57,11 +57,11 @@ test("a ping Apple couldn't be reached for goes again at the next look, and once
 test("a second copy that can't have the port leaves a to-do's ping to the one that's running", async () => {
   const due = await withDue();
   const apple = await pretendApple();
-  // Something else has the port, as a server in another window would.
+  // Something else has the port, as a server in another window would have it.
   const other = createServer((socket) => socket.destroy());
   await new Promise<void>((resolve) => other.listen(due.port, "127.0.0.1", resolve));
   try {
-    await assert.rejects(startIn(due, apple.env), /Another copy of the server is already running/);
+    await assert.rejects(startIn(due, apple.env), /Another program is already running on port/);
     assert.deepEqual([due.pinged(), apple.pushes.length], [0, 0]);
     // Once the port is its own, the to-do pings straight away.
     await new Promise((resolve) => other.close(resolve));
