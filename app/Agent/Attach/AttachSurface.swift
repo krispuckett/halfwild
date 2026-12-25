@@ -32,6 +32,9 @@ struct AttachSurface: View {
     /// banner; the row shows only when there's a picture to paste.
     @State private var canPaste = UIPasteboard.general.hasImages
 
+    /// Camera was tapped with access off: the row says so, until the menu closes.
+    @State private var cameraOff = false
+
     private let menuWidth: CGFloat = 250
 
     /// The grid's share of the six photos the server takes: camera and file photos count too.
@@ -62,9 +65,18 @@ struct AttachSurface: View {
         VStack(alignment: .leading, spacing: 4) {
             // Only what this server takes: photos, files, or both.
             if model.has(.images) {
-                row("Camera", systemImage: "camera", enabled: UIImagePickerController.isSourceTypeAvailable(.camera)) {
-                    mode = .closed
-                    openCamera()
+                if cameraOff {
+                    cameraNote
+                } else {
+                    row("Camera", systemImage: "camera", enabled: UIImagePickerController.isSourceTypeAvailable(.camera)) {
+                        // With access off the camera opened on black, and nothing said why.
+                        if CameraAccess.isOff() {
+                            withAnimation(reduceMotion ? nil : Theme.panelExpand) { cameraOff = true }
+                        } else {
+                            mode = .closed
+                            openCamera()
+                        }
+                    }
                 }
                 row("Photos", systemImage: "photo.on.rectangle") {
                     withAnimation(reduceMotion ? nil : Theme.panelExpand) { mode = .photos }
@@ -80,6 +92,20 @@ struct AttachSurface: View {
         }
         .padding(10)
         .onAppear { canPaste = UIPasteboard.general.hasImages }
+    }
+
+    private var cameraNote: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(CameraAccess.words).font(.body).foregroundStyle(Theme.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+            OpenSettingsButton()
+        }
+        // As the scanner has it, so the button's words fit the menu.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 8)
+        .padding(.top, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Paste, one tap away when a picture's on the pasteboard. The system's own paste control,

@@ -7,7 +7,6 @@ import SwiftUI
 struct PairScanner: View {
     /// A code's text, once each; true when it was the right kind and the camera can stop.
     let found: (String) -> Bool
-    @Environment(\.openURL) private var openURL
     @State private var state = Camera.asking
     private enum Camera { case asking, on, denied, none }
 
@@ -19,15 +18,7 @@ struct PairScanner: View {
                 ScannerPreview(found: found, failed: { state = .none })
                     .accessibilityLabel("Camera")
                     .accessibilityHint("Point it at the code on your Mac")
-            case .denied:
-                note("The camera is off for \(Brand.name).") {
-                    Button("Open Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
-                    .font(.system(.body, weight: .medium))
-                    .foregroundStyle(Theme.accent)
-                    .frame(minHeight: 44)
-                }
+            case .denied: note(CameraAccess.words) { OpenSettingsButton() }
             case .none: note("There's no camera here. Paste the link instead.") { EmptyView() }
             }
         }
@@ -52,6 +43,29 @@ struct PairScanner: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .minimumScaleFactor(0.7)
         .padding(20)
+    }
+}
+
+/// Whether the person has said no to the camera, and what's said then: here, and in the + menu.
+enum CameraAccess {
+    static let words = "The camera is off for \(Brand.name)."
+
+    static func isOff(_ status: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)) -> Bool {
+        status == .denied || status == .restricted
+    }
+}
+
+/// To this app's own page in Settings, where the camera is turned on.
+struct OpenSettingsButton: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button("Open Settings") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+        .font(.system(.body, weight: .medium))
+        .foregroundStyle(Theme.accent)
+        .frame(minHeight: 44)
     }
 }
 

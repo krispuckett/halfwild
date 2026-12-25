@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import ImageIO
 import Testing
@@ -17,6 +18,13 @@ struct AttachTests {
             let sixth = 14 + 5 * (tile + 8)
             #expect(sixth < width - tile * 0.3 && sixth + tile + 14 > width, "\(width)")
         }
+    }
+
+    /// The + menu's Camera says the camera is off only once the person has said no: before iOS has asked,
+    /// the camera itself asks.
+    @Test(arguments: [(AVAuthorizationStatus.notDetermined, false), (.authorized, false), (.denied, true), (.restricted, true)])
+    func cameraSaysWhenItsOff(_ status: AVAuthorizationStatus, off: Bool) {
+        #expect(CameraAccess.isOff(status) == off)
     }
 
     /// A picture of one color as a JPEG, `turned` as a phone held upright writes it.
