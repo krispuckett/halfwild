@@ -600,27 +600,32 @@ private struct EmptyThreadView: View {
 
     private func room(_ height: CGFloat) -> Int { max(Int((height - Self.low - 36) / (max(row, 50) + 10)), 0) }
 
+    /// The window over the keyboard. On a small iPhone it has all the room and that's still less than it wants:
+    /// its top went under the header, and most animals lost their heads.
+    private func low(_ height: CGFloat) -> CGFloat { min(Self.low, max(height - 12, 96)) }
+
     /// The fewest there has been room for since the keyboard came up. They come back once it's gone: one by
     /// one as a finger pulled it down, each one threw the window up the screen.
     @State private var fewest: Int?
 
     var body: some View {
         GeometryReader { geometry in
+            let prompts = showsStarters ? fitting(geometry.size.height) : []
             ScrollView {
                 VStack(spacing: 0) {
-                    Spacer(minLength: compact ? 8 : 16)
+                    Spacer(minLength: compact ? (prompts.isEmpty ? 4 : 8) : 16)
                     // The person's animal at home (AnimalHome.swift), with no words on purpose, big and calm.
                     // At the largest text sizes the starters fill the screen and the window sat
                     // scrolled away under the header as a dark strip, so it steps aside for them.
                     if !(showsStarters && dynamicTypeSize.isAccessibilitySize) {
-                        HomeWindow(height: compact ? Self.low : max(220, min(geometry.size.height * 0.5, 390)))
+                        HomeWindow(height: compact ? low(geometry.size.height) : max(220, min(geometry.size.height * 0.5, 390)))
                             .padding(.horizontal, -7)
-                        Spacer(minLength: compact ? 16 : 24)
+                        Spacer(minLength: compact ? (prompts.isEmpty ? 8 : 16) : 24)
                     }
-                    if showsStarters {
+                    if !prompts.isEmpty {
                         GlassEffectContainer(spacing: 6) {
                             VStack(spacing: 10) {
-                                ForEach(fitting(geometry.size.height), id: \.self) { prompt in
+                                ForEach(prompts, id: \.self) { prompt in
                                     Button { onSelect(prompt) } label: {
                                         HStack(spacing: 12) {
                                             Text(prompt)
