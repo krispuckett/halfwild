@@ -150,6 +150,9 @@ final class AppModel {
     /// Threads whose words came in with nobody looking, the threads over them or the app away: read once
     /// the thread is there to be seen.
     @ObservationIgnored private var leftUnread: Set<String> = []
+    /// Messages that came straight back unsent, by retry key, and when each may go again. With a server
+    /// that answered everything but the send, one went round and round with no pause.
+    @ObservationIgnored private var cameStraightBack: [String: (times: Int, until: Date)] = [:]
     private var creatingThread = false
     /// The lists on their way, so an older answer never lands over a newer one.
     @ObservationIgnored private var threadLists = Asks()
@@ -511,6 +514,7 @@ final class AppModel {
         restore()
         landedElsewhere = []
         leftUnread = []
+        cameStraightBack = [:]
         drafts = Drafts(host: (next as? LiveBrainClient)?.base.host(), defaults: defaults)
         cardMemory = CardMemory(file: offline?.folder.appending(path: "cards.json"))
         currentThreadID = Self.messagesThreadID
@@ -602,9 +606,22 @@ final class AppModel {
             // It was on its way before anything here now, a memo made meanwhile too.
             unsent.queuedAt = .distantPast
             self?.queuedAsks[threadID, default: []].insert(unsent, at: 0)
+            self?.rest(unsent.clientId)
         }
         conversations[threadID] = conversation
         return conversation
+    }
+
+    /// The first time a message comes back it may go again at once; then after 2 seconds, 4, 8, and 30 at most.
+    private func rest(_ clientId: String) {
+        let times = (cameStraightBack[clientId]?.times ?? 0) + 1
+        let wait = times < 2 ? 0 : min(pow(2, Double(times - 1)), 30)
+        cameStraightBack[clientId] = (times, .now.addingTimeInterval(wait))
+        guard wait > 0 else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            if self?.reach.sends == true { self?.drainQueues() }
+        }
     }
 
     /// Every send from the chat and from a notification: now, or queued behind the reply in flight
@@ -694,6 +711,7 @@ final class AppModel {
     /// Back in the app: the thread on screen is read, and the icon's number drops
     /// to what's unread elsewhere. With the threads open over it, it's still theirs to read, and counts.
     func cameBack() async {
+        cameStraightBack = [:]
         // A notification's Reply kept in the outbox while the app was away goes now.
         let kept = takeInKeptOutbox()
         // And what waited behind a reply that ran out of background time.
@@ -886,7 +904,7 @@ final class AppModel {
             conversation.startWaiting()
         }
         for (threadID, queue) in queuedAsks {
-            guard let next = queue.first else { continue }
+            guard let next = queue.first, cameStraightBack[next.clientId].map({ $0.until <= .now }) ?? true else { continue }
             let conversation = conversation(for: threadID)
             guard !conversation.isResponding, !conversation.hungUp else { continue }
             withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : Theme.spring) {

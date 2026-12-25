@@ -160,6 +160,28 @@ struct SendingTests {
         #expect(Set(await client.sent.map(\.clientId)).count == 1)
     }
 
+    /// A server that answers everything but the send: the message waits longer each time before it goes
+    /// again. The thread list said the server was back, and it went round and round with no pause.
+    @Test func aMessageThatComesStraightBackRests() async throws {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let client = StandInClient()
+        await client.set(send: .fails(URLError(.networkConnectionLost)))
+        let model = AppModel(client: client, offlineFolder: folder)
+        model.heard(nil)
+        model.send("Water the beans")
+        await until { await client.sent.count == 2 }
+        try await Task.sleep(for: .seconds(1))
+        #expect(await client.sent.count == 2)
+        #expect(model.queuedAsks[AppModel.messagesThreadID]?.first?.text == "Water the beans")
+
+        await client.set(send: .answers([.done(id: "m_reply", durationMs: 10)]))
+        await until { await client.sent.count == 3 }
+        #expect(await client.sent.count == 3)
+        #expect(Set(await client.sent.map(\.clientId)).count == 1)
+        #expect(model.queuedAsks[AppModel.messagesThreadID] == nil)
+    }
+
     /// A reply typed on a notification with the Mac out of reach is on disk before anything is asked of
     /// the Mac: a Mac asleep held the question longer than iOS lets the app run, and the words were lost.
     @Test func aNotificationsReplyIsKeptBeforeTheMacIsAsked() async throws {
