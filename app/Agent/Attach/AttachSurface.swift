@@ -43,10 +43,13 @@ struct AttachSurface: View {
     }
 
     var body: some View {
-        Group {
+        // In a stack, so the glass below is one piece whichever is in it. On a Group each had its own: the
+        // menu went in one frame, and the photos came up through the message bar at full size.
+        ZStack(alignment: .topLeading) {
             if mode == .photos { photos } else { menu }
         }
         .frame(width: mode == .photos ? fullWidth : menuWidth, alignment: .leading)
+        .clipShape(.rect(cornerRadius: Theme.Radius.panel))
         .foregroundStyle(Theme.ink)
         .glassEffect(.regular.tint(colorScheme == .dark ? .black.opacity(0.12) : Theme.paper.opacity(0.35)),
                      in: .rect(cornerRadius: Theme.Radius.panel))
