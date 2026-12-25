@@ -54,13 +54,17 @@ struct ShareView: View {
                     HStack(spacing: 10) {
                         Image(systemName: model.state == .sent ? "checkmark" : "paperplane.fill")
                             .contentTransition(.symbolEffect(.replace))
+                        // At the largest text they're a little smaller, and whole.
                         Text(doorLabel)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                     }
                     .font(.system(.body, weight: .semibold))
                     // White by day; at night the accent is pale, and white was lost on it.
                     .foregroundStyle(colorScheme == .dark ? Theme.paper : .white)
                     .padding(.horizontal, 26)
-                    .frame(height: 52)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 52)
                     .glassEffect(.regular.tint(Theme.accent.opacity(model.canSend || model.state == .sent ? 1 : 0.45)).interactive(),
                                  in: .capsule)
                 }
@@ -74,6 +78,7 @@ struct ShareView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.quiet)
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
                 }
             }
