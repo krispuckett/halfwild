@@ -25,7 +25,7 @@ import { hasConfig, saveKey, writeConfig } from "./files.ts";
 import { Agent, EXIT, Needed, pace, Plain, sleep, Stopped, type Front } from "./front.ts";
 import * as jobs from "./jobs.ts";
 import * as server from "./our-server.ts";
-import { catchUp, checkMac, day, headStart, isFreeBuild, isOnRoad, phone, renew, road, runsOut, simulator, startXcode, whichPhone, xcode } from "./phone-steps.ts";
+import { catchUp, checkMac, day, headStart, isFreeBuild, isOnRoad, onlyPretend, phone, renew, road, runsOut, simulator, startXcode, whichPhone, xcode } from "./phone-steps.ts";
 import { canDraw, Screen, stoppedLine } from "./screen.ts";
 import * as switching from "./switching.ts";
 import { isLaptop, macOS, run } from "./this-mac.ts";
@@ -47,6 +47,7 @@ type Args = { flags: Map<string, string>; words: string[] };
 /** `again`: whoever was picked before, ask. */
 async function guide(g: Guide, args: Args, again = args.flags.has("agent")) {
   const folder = folderFrom(g, args);
+  let toIPhone = false;
   if (isBegun() && folder !== undefined) {
     if (settingsNow().folder !== folder) await change(g, args, folder);
     args.flags.delete("folder");
@@ -56,15 +57,17 @@ async function guide(g: Guide, args: Args, again = args.flags.has("agent")) {
     const was = await server.health();
     if (!(await onThisCode(was))) throw noServer();
     const phones = await server.phoneList().catch(() => []);
-    await catchUp();
+    const caught = await catchUp();
     // An iPhone that's connected needs nothing more. One that isn't yet is what --iphone yes is for.
     const connected = isOnRoad() && phones.find((p) => jobs.noted("iphone", p.id));
     const wanted = args.flags.get("iphone") === "yes";
-    if (phones.length && !(wanted && !connected)) return status(g, !was, wanted && connected ? connected.name : undefined);
+    if (phones.length && !(wanted && !connected)) return status(g, !was, wanted && connected && !caught ? connected.name : undefined);
+    // From the pretend iPhone to a real one: a coding agent's next command has to say so again, or it's told all is well.
+    toIPhone = phones.length > 0;
   }
 
   const missing = await checkMac();
-  let where = isOnRoad() ? "iphone" as const : await whichPhone(g, missing, speed());
+  let where = isOnRoad() && !toIPhone ? "iphone" as const : await whichPhone(g, missing, speed());
   await startXcode(g, missing);
   await headStart();
 
@@ -200,7 +203,7 @@ async function status(g: Guide, justStarted: boolean, already?: string) {
       : `The app on your iPhone stops opening on ${day(ends)}. To renew it, plug your iPhone in and run ${ANYWHERE} phone`)] : []),
     ...(signInLine() ? ["", signInLine()!] : []),
     ...(kept ? [] : ["", `To keep it running all the time: ${ANYWHERE} server --background`]),
-    ...(isOnRoad() ? [] : ["", `To put ${name} on your iPhone: ${ANYWHERE} --iphone yes`]),
+    ...(isOnRoad() && !onlyPretend() ? [] : ["", `To put ${name} on your iPhone: ${ANYWHERE} --iphone yes`]),
     ...(already ? ["", `${already} is connected already. To remove it: ${ANYWHERE} phones`] : []),
     "", quiet(`To change something: ${ANYWHERE} agent, key, access, limit or phones`),
   ]);

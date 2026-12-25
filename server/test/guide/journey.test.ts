@@ -256,6 +256,22 @@ test("no iPhone: the same thing on the pretend one, then on a real one later", o
   assert.match(twice.out, /Robin is ready\.[\s\S]*Sam's iPhone is connected already\. To remove it: ~\/halfwild\/halfwild phones/);
 }));
 
+test("a coding agent goes from the pretend iPhone to a real one by following only what it's told", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  for (let i = 0; i < 10 && (await comesTo(mac, ["--iphone", "simulator", ...PRACTICE.slice(2)])) !== "done"; i++);
+  mac.set(UNTRUSTED);
+  let { need } = await coder(mac, ["--iphone", "yes"], { HALFWILD_PATIENCE: "2" });
+  for (let i = 0; i < 20 && need.at !== "trust-app"; i++) need = (await coder(mac, following(need.then, "no"), { HALFWILD_PATIENCE: "2", SLOW: "3" })).need;
+  assert.equal(need.then, "./halfwild --iphone yes --keep-running no");
+  // Without the flag it says how things are, and how to go on.
+  assert.match((await coder(mac, [])).need.say, /\nTo put Robin on your iPhone: ~\/halfwild\/halfwild --iphone yes\n/);
+  mac.set({ untrusted: null });
+  // It says it's connected once it is, and ./halfwild phone gets there too.
+  need = (await coder(mac, ["phone"])).need;
+  if (need.needs === "answer") need = (await coder(mac, following(need.then, "no"))).need;
+  assert.equal(need.say, "Robin is on Sam's iPhone and connected.");
+  assert.doesNotMatch((await coder(mac, [])).need.say, /To put Robin on your iPhone/);
+}));
+
 test("a pretend iPhone with no window says so, and where to open it", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set({ "no-window": "" });
   const { code, out } = await coder(mac, ["--iphone", "simulator", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x", "--keep-running", "no"]);

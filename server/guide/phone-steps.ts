@@ -505,22 +505,29 @@ function squares(text: string): string[] {
 const POINT = (name: string) => `Point your iPhone's camera at the code, then tap the banner to open ${name}.`;
 const SIMULATOR = (name: string) => [bold(`${name} is open on the pretend iPhone.`), "", `If it asks to open the link in ${name}, click Open.`];
 
-// The iPhones the guide connected are in a note, a line each: the iPhone's own number, and the server's for it.
+// The iPhones the guide connected are in a note, a line each: the iPhone's own number, or "simulator" for the pretend one, and the server's for it.
 
-/** Notes that the iPhone the app went on last is connected, as the phone the server calls `id`. */
-function noteConnected(id: string) {
-  const udid = jobs.noteText("installed").split("|")[0];
-  jobs.note("iphone", id);
-  if (udid && udid !== "simulator") jobs.note("connected", [...jobs.noteText("connected").split("\n").filter((l) => l && !l.startsWith(`${udid} `)), `${udid} ${id}`].join("\n"));
+/** Notes that the iPhone the app went on last is connected, or the pretend one, as the phone the server calls `id`. */
+function noteConnected(id: string, pretend = false) {
+  const on = jobs.noteText("installed").split("|")[0];
+  const udid = pretend ? "simulator" : on === "simulator" ? "" : on;
+  if (!pretend) jobs.note("iphone", id);
+  if (udid) jobs.note("connected", [...jobs.noteText("connected").split("\n").filter((l) => l && !l.startsWith(`${udid} `)), `${udid} ${id}`].join("\n"));
   jobs.forgetNote("another");
   jobs.forgetNote("pairing");
 }
 
-/** Notes an iPhone that connected between two of a coding agent's commands, when nobody was looking. A link from long ago says nothing about who's connected since. */
-export async function catchUp() {
-  const now = jobs.justNoted("pairing", "yes") ? await server.progress().catch(() => undefined) : undefined;
-  if (now?.stage === "ready" && now.phone) noteConnected(now.phone.id);
+/** Notes an iPhone that connected between two of a coding agent's commands, when nobody was looking, and answers whether one did. A link from long ago says nothing about who's connected since. */
+export async function catchUp(): Promise<boolean> {
+  const pretend = jobs.justNoted("pairing", "simulator");
+  const now = pretend || jobs.justNoted("pairing", "iphone") ? await server.progress().catch(() => undefined) : undefined;
+  if (now?.stage !== "ready" || !now.phone) return false;
+  noteConnected(now.phone.id, pretend);
+  return true;
 }
+
+/** Only the pretend iPhone is connected. */
+export const onlyPretend = () => /^simulator \S+$/.test(jobs.noteText("connected"));
 
 /** Whether the app on this iPhone has a connection. Without a note of any, it's the one iPhone there is, and it has. */
 async function isConnected(phone: here.Phone): Promise<boolean> {
@@ -581,7 +588,7 @@ export async function follow(g: Guide, began: string[], how: "opened" | "code" |
     rmSync(file("pair-qr.png"), { force: true });
     if (end.stage === "ready") {
       // Which phone is the person's own, so the guide knows it's connected.
-      if (how !== "simulator" && end.phone) noteConnected(end.phone.id);
+      if (end.phone) noteConnected(end.phone.id, how === "simulator");
       return end;
     }
     await mend(g, end.problem ?? { code: "unknown", message: "That one didn't go through. Try again." });
@@ -604,7 +611,7 @@ export async function phone(g: Guide, picked?: here.Phone): Promise<{ kept: bool
   await putOnPhone(g, it);
   const kept = await keep(g);
   const link = await server.pairingLink();
-  jobs.note("pairing", "yes");
+  jobs.note("pairing", "iphone");
   const open = await openApp(g, it, link);
   await follow(g, open ? [bold(`Opening ${agentName()} on ${it.name} and connecting it.`), "", "Leave your iPhone unlocked."] : [], open ? "opened" : "code");
   return { kept };
@@ -657,7 +664,9 @@ export async function simulator(g: Guide): Promise<{ kept: boolean }> {
   await onThisApp("sim-install", app, here.halfwild("install-sim"), () => finish(g, "sim-install", "simulator", [`Opening ${name} on the pretend iPhone.`], refused, undefined, false));
   jobs.note("installed", app);
   await showSimulator(g);
-  const { code, out, err } = await openOnSimulator(await server.pairingLink());
+  const link = await server.pairingLink();
+  jobs.note("pairing", "simulator");
+  const { code, out, err } = await openOnSimulator(link);
   if (code !== 0) throw new Stopped("simulator", refused(err || out));
   jobs.forget("sim-build");
   jobs.forget("sim-install");
