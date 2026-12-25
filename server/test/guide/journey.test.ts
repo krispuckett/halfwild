@@ -896,6 +896,16 @@ test("an iPhone connected again with ./halfwild pair gets no other link from ./h
   assert.equal(links(mac).length, 1);
 }));
 
+test("a coding agent whose app another Apple account signs gets it connected, when ./halfwild phone --free put the first one there", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  await practicing(mac);
+  for (const note of ["installed", "connected"]) rmSync(join(mac.kit, `.tools/jobs/${note}.note`));
+  writeFileSync(join(mac.kit, "app/Brand.xcconfig"), mac.read("app/Brand.xcconfig").replace(/BRAND_TEAM = .*/, "BRAND_TEAM ="));
+  // Short, so the build is still going when it hands back.
+  assert.equal(await comesTo(mac, ["phone"], "build", { SLOW: "3", HALFWILD_PATIENCE: "1" }), "build");
+  assert.equal(await comesTo(mac, ["phone"]), "done");
+  assert.equal(links(mac).length, 2);
+}));
+
 test("./halfwild phone builds the app again after a window was closed partway, whenever that was", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set({ teams: team(true) });
   await practicing(mac);

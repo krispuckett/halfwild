@@ -546,7 +546,7 @@ export const onlyPretend = (phones: { id: string }[]) => phones.every((p) => con
  */
 async function isConnected(phone: here.Phone): Promise<boolean> {
   // From before the note was kept: the iPhone the app went on last.
-  if (!jobs.hasNote("connected") && jobs.hasNote("iphone")) noteConnected(jobs.noteText("iphone"));
+  if (!jobs.hasNote("connected")) addConnected(lastOn(), jobs.noteText("iphone"));
   const known = connected();
   const its = known.findLast((l) => l.startsWith(`${phone.udid} `));
   return (await server.phoneList()).some((p) => its === `${phone.udid} ${p.id}` || !known.some((l) => l.endsWith(` ${p.id}`)));
