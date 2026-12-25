@@ -470,6 +470,22 @@ test("a server from before an update is started again on the new code, once", on
   assert.equal(starts(), before + 1, "nothing changed since, so it was left alone");
 }));
 
+test("./halfwild doctor says when the server that's running is from before an update", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  await practicing(mac);
+  const OLD = /stop {2}The server that's running is from before the code here changed\.\n +It starts it again on the new code\.\n\nNext: ~\/halfwild\/halfwild\n$/;
+  // curl can't reach the pretend iPhone's address, so that part is said to be fine.
+  const inHalfwild = (lines: string) => spawnSync("/bin/zsh", ["-fc", `source "$1" help >/dev/null; health_code() { print 200 }; ${lines}`, "zsh", join(mac.kit, "halfwild")], { env: mac.env(), encoding: "utf8" }).stdout;
+  const doctor = () => inHalfwild("doctor");
+  assert.match(doctor(), /All good\./);
+  const path = join(mac.kit, "server/server.ts");
+  writeFileSync(path, readFileSync(path, "utf8") + "// newer\n");
+  assert.match(doctor(), OLD);
+  // With no Node to work the mark out, that part says nothing.
+  assert.equal(inHalfwild("node() { return 127 }; check_code && print quiet"), "quiet\n");
+  assert.equal((await coder(mac, [])).need.at, "done");
+  assert.match(doctor(), /All good\./);
+}));
+
 /** A free account's app that nobody trusts yet, which stops a setup right before the iPhone is connected. */
 const UNTRUSTED = { untrusted: "stays\n", teams: team(true) };
 /** Where a coding agent has to stop, once what's going on by itself is done. `at`: or there, before it is. */

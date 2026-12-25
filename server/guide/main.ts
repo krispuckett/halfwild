@@ -457,6 +457,8 @@ async function main() {
   const [first, ...rest] = process.argv.slice(2);
   // For the halfwild script: the line that names the model.
   if (first === "line") { process.stdout.write(configModelLine(loadConfig()) + "\n"); return; }
+  // The mark of the code that's here, for its doctor to hold the running server's to.
+  if (first === "mark") { process.stdout.write(codeMark() + "\n"); return; }
   // And for its doctor: what's wrong with the Claude Code on this Mac, or when its sign-in ends. Free.
   if (first === "plan") {
     const settings = settingsNow();

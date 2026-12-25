@@ -333,6 +333,7 @@ These keep the app looking like one app.
 | "Another copy of the server is already running on port 8787" | One is up already, in another tab or in the background. Use it, or ask before stopping it: Control-C in its tab, or `./halfwild server --stop` |
 | Doctor: "The app on the simulator is paired with" an old address | `./halfwild sim --live`, then they tap Connect when the app asks about another Mac |
 | Doctor: "Something is running on port 8787, but it doesn't answer the way config.json says", or "The server that's running uses" another model | The server started before setup changed something. `./halfwild` starts it again |
+| Doctor: "The server that's running is from before the code here changed" | An update, or a change of yours under `server/`. `./halfwild` starts it again on the new code |
 | `./halfwild pair`: "This code works only on the simulator on this Mac" | The address is still `localhost`. `./halfwild --iphone yes` makes an address the phone can reach |
 | `./halfwild server --background` stops on HALFWILD_MODEL | The background server reads `config.json` only: unset `HALFWILD_MODEL`, or `./halfwild setup --model <the one they want>` |
 | `./halfwild push` says "Push isn't set up yet" | `./halfwild setup --apns <path to the .p8 file>` (SETUP.md, Notifications), then restart the server |

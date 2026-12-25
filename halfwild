@@ -490,6 +490,15 @@ check_running() {
   fi
 }
 
+# Whether the running server is on the code that's here (server/code.ts has the mark). One from before
+# marks says none. With no Node to work it out, nothing is said.
+check_code() {
+  local said=$(health_body $(cfg port)) mark
+  mark=$(cd "$SERVER" && node --no-warnings guide/main.ts mark 2>/dev/null)
+  [[ -z $said || $mark != [0-9a-f](#c12) || $said == *"\"code\":\"$mark\""* ]] && return 0
+  problem "The server that's running is from before the code here changed." "./halfwild" "It starts it again on the new code."
+}
+
 # The address the app on the simulator is paired with (what ./halfwild sim --live leaves behind), or
 # nothing when it isn't paired. Reads the app's settings, from the running simulator or from its
 # files on disk.
@@ -547,7 +556,7 @@ check_phone_ready() {
 
 doctor() {
   step "$(brand BRAND_NAME) doctor"
-  { check_tools && check_server_setup && check_plan && check_running && check_phone_ready } || { say_next; return 1 }
+  { check_tools && check_server_setup && check_plan && check_running && check_code && check_phone_ready } || { say_next; return 1 }
   print
   print -r -- "All good. ${B}Next:${N} $HERE pair, and scan the code with your iPhone's Camera."
 }
