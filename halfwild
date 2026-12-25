@@ -67,6 +67,7 @@ if [[ ${PWD:A} != $ROOT ]]; then
   if [[ $ROOT == $HOME/* ]]; then HERE="~${(q)ROOT#$HOME}/halfwild"; else HERE="${(q)ROOT}/halfwild"; fi
 fi
 # And for one of Apple's commands, the Xcode found below, which their own shell doesn't know of.
+export HALFWILD_HERE=$HERE  # for the words of the scripts in server/ (fromHere in server/mac.ts)
 XCODE_HERE=""
 from_here() {
   local out=${1//.\/halfwild/$HERE}

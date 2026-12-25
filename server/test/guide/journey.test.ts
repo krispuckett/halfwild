@@ -10,7 +10,7 @@ import { serverDir, sleep, temp } from "../helpers.ts";
 import { PLAN, standInClaude } from "../agents/claude-stand-in.ts";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { userInfo } from "node:os";
@@ -261,6 +261,13 @@ test("someone who shares another thing over Tailscale keeps it, and an address o
   const open = await person(mac, [], says);
   assert.equal(open.code, 1);
   assert.match(open.out, /Tailscale is set to show that address to the whole internet\.\nTurn that off with: tailscale funnel --https=8443 off/);
+  mac.set({ served: JSON.stringify({ TCP: Object.fromEntries([443, 8443, 10000].map((port) => [port, { HTTPS: true }])) }) });
+  // From the App Store, its command is inside the app, and that's what a Terminal window has to run.
+  mkdirSync(join(mac.root, "apps/Tailscale.app/Contents/MacOS"), { recursive: true });
+  renameSync(join(mac.root, "bin/tailscale"), join(mac.root, "apps/Tailscale.app/Contents/MacOS/Tailscale"));
+  const full = await person(mac, [], says);
+  const command = join(mac.root, "apps/Tailscale.app/Contents/MacOS/Tailscale").replaceAll(" ", "\\ ");
+  assert.ok(full.out.includes(`Tailscale is already sharing other things from this Mac on every port it can use.\nTo see them: ${command} serve status\nTurn off one you don't need, like: ${command} serve --https=10000 off\nThen run ~/halfwild/halfwild again.`), full.out);
   mac.set({ served: JSON.stringify({ TCP: { 443: { HTTPS: true } }, Web: { [`${host}:443`]: { Handlers: { "/": { Proxy: "http://127.0.0.1:3000" } } } } }) });
   const { code, out } = await person(mac, [], says);
   assert.equal(code, 0, out);
@@ -742,6 +749,10 @@ test("every way back works from the folder a new window opens in", onMac, () => 
   const line = out.match(/To see how it's doing, or change something: (.*)/)![1];
   const back = spawnSync("/bin/zsh", ["-c", line], { cwd: mac.home, env: mac.env(), encoding: "utf8" });
   assert.equal(JSON.parse(back.stdout).at, "done", back.stderr);
+  // The small commands name themselves the same way.
+  assert.match((await coder(mac, ["pair"])).out, /Run ~\/halfwild\/halfwild pair again for a new one\.\n$/);
+  assert.match((await coder(mac, ["server"])).out, /~\/halfwild\/halfwild server --stop/);
+  assert.match((await coder(mac, ["setup"])).out, /Nothing changed\. To change something, say what:\n {2}~\/halfwild\/halfwild setup --host/);
 }));
 
 test("a flag nobody knows is said, a long name is asked about, and what someone skips stays empty", onMac, () => on(fakeMac({ ready: true }), async (mac) => {

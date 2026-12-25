@@ -33,7 +33,7 @@ case $me in
       *DeviceHub.app*) [ ! -f "$S/no-window" ] ;;
       *Xcode.app) later "touch '$S/license'; [ -f '$S/teams' ] || cp '$S/account' '$S/teams'" ;;
     esac ;;
-  tailscale)
+  tailscale|Tailscale)
     host=sams-macbook-air.tail1234.ts.net
     case "$*" in
       "status --json")

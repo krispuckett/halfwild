@@ -25,4 +25,7 @@ function computerName(): string {
 
 export type Mac = { name: string; command: string };
 
+/** Words that name ./halfwild, with the path that works from the folder it was run in (HERE in the halfwild script). */
+export const fromHere = (words: string) => words.replaceAll("./halfwild", () => process.env.HALFWILD_HERE || "./halfwild");
+
 export const mac: Mac = { name: computerName(), command: pasteable(join(serverDir, "..", "halfwild")) };

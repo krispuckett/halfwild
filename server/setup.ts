@@ -34,6 +34,7 @@ import { configModelLine } from "./agents/index.ts";
 import { DEFAULT_MODEL } from "./agents/claude/claude.ts";
 import { brand, cleanKey, hasConfig, introduceIn, renamePersona, savedKey, saveKey, schemeFor, setBrand, writeConfig, writePersona } from "./guide/files.ts";
 import { keyFor } from "./guide/choices.ts";
+import { fromHere } from "./mac.ts";
 import { onPlan } from "./guide/plan.ts";
 
 /** The practice replies are on. */
@@ -170,7 +171,7 @@ const writeBrand = (name: string, scheme: string) => setBrand({ BRAND_NAME: name
 
 /** Stops setup before it writes anything: what's wrong, then the one next step. */
 function stop(problem: string, next: string): never {
-  console.error(`\n${problem}\n${next}\n`);
+  console.error(fromHere(`\n${problem}\n${next}\n`));
   process.exit(1);
 }
 
@@ -304,7 +305,7 @@ if (key) {
     writeConfig(config);
     changes.push(`${configModelLine(config)}. The fake model is off.`);
   } else if (isFake(config) && wantsFake) {
-    console.log(`The fake model stays on, because HALFWILD_MODEL=fake is set. To use Claude later: ./halfwild setup --model ${DEFAULT_MODEL}`);
+    console.log(fromHere(`The fake model stays on, because HALFWILD_MODEL=fake is set. To use Claude later: ./halfwild setup --model ${DEFAULT_MODEL}`));
   }
 }
 rl?.close();
@@ -323,7 +324,7 @@ if (isLocalHost(config.host)) {
 const restart = "If the server runs in a Terminal tab, restart it: Control-C there, then ./halfwild server";
 const brandNote = brandChanged ? `\nThe app is now called ${config.name} too (app/Brand.xcconfig). ./halfwild sim and ./halfwild phone build it with the new name.\n` : "";
 if (!existing) {
-  console.log(`
+  console.log(fromHere(`
 Done. ${config.name} is set up.
 ${configModelLine(config)}
 
@@ -336,13 +337,13 @@ Next:
   ./halfwild sim      the app on the simulator, with practice data
   ./halfwild server   start ${config.name}
   ./halfwild pair     show the QR code your phone scans
-`}${brandNote}`);
+`}${brandNote}`));
 } else if (changes.length) {
-  console.log(`Changed:\n${changes.map((c) => `  ${c}`).join("\n")}\n${trust}${brandNote}\n${restart}\n`);
+  console.log(fromHere(`Changed:\n${changes.map((c) => `  ${c}`).join("\n")}\n${trust}${brandNote}\n${restart}\n`));
 } else {
-  console.log(`Nothing changed. To change something, say what:
+  console.log(fromHere(`Nothing changed. To change something, say what:
   ./halfwild setup --host your-address
   ./halfwild setup --name NewName
   ./halfwild setup --new-token
-${trust}`);
+${trust}`));
 }

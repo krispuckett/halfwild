@@ -36,13 +36,13 @@ import { zoneFrom } from "./zone.ts";
 import { Activities } from "./activities.ts";
 import { daysLeft, ensureCert, trustLine, RENEW_DAYS } from "./tls.ts";
 import { codeMark } from "./code.ts";
-import { mac } from "./mac.ts";
+import { fromHere, mac } from "./mac.ts";
 import { lockLogs, log, logError } from "./log.ts";
 
 lockLogs(file("logs"));
 const config = loadConfig();
 const wrong = settingsProblem(config);
-if (wrong) { logError(`${wrong} Fix it, then run ./halfwild server.`); process.exit(1); }
+if (wrong) { logError(fromHere(`${wrong} Fix it, then run ./halfwild server.`)); process.exit(1); }
 const agent = makeAgent(agentSettings(config));
 // Which model is on comes first, so nobody misses whether replies cost money.
 log(modelLine(agent));
@@ -409,9 +409,9 @@ const isHalfwild = () => fetch(`http://127.0.0.1:${PORT}/app/v1/health`, { signa
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code !== "EADDRINUSE") throw err;
   void isHalfwild().then((ours) => {
-    logError(ours
+    logError(fromHere(ours
       ? `Another copy of the server is already running on port ${PORT}. Stop it with Control-C in its window, or run ./halfwild server --stop if it runs in the background.`
-      : `Another program is already running on port ${PORT}, so the server can't use it. Run ./halfwild, which moves the server to a free one, or quit that program.`);
+      : `Another program is already running on port ${PORT}, so the server can't use it. Run ./halfwild, which moves the server to a free one, or quit that program.`));
     process.exit(1);
   });
 });

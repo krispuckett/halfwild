@@ -14,6 +14,7 @@ import { Stopped } from "./front.ts";
 import * as jobs from "./jobs.ts";
 import * as server from "./our-server.ts";
 import * as here from "./this-mac.ts";
+import { pasteable } from "../mac.ts";
 import { ANYWHERE, bold, good, list, paper, PRODUCT, quiet, typed, warn } from "./words.ts";
 
 /** What the app needs. Xcode 27.3 on the App Store asks for macOS 26.6 (checked December 2026). */
@@ -150,8 +151,10 @@ export async function road(g: Guide) {
 async function serve(g: Guide, command: string, now: here.Road) {
   const { port } = loadConfig();
   const door = await here.doorway(command, now.address, port);
-  if (!door) throw new Stopped("tailscale", [warn("Tailscale is already sharing other things from this Mac on every port it can use."), "Free one with: tailscale serve reset"]);
-  if (door.open) throw new Stopped("tailscale", [warn("Tailscale is set to show that address to the whole internet."), `Turn that off with: tailscale funnel --https=${door.https} off`, `Then run ${ANYWHERE} again.`]);
+  // From the App Store its command is inside the app, where no Terminal window finds it.
+  const cli = (process.env.PATH ?? "").split(":").some((p) => join(p, "tailscale") === command) ? "tailscale" : pasteable(command);
+  if (!door) throw new Stopped("tailscale", [warn("Tailscale is already sharing other things from this Mac on every port it can use."), `To see them: ${cli} serve status`, `Turn off one you don't need, like: ${cli} serve --https=10000 off`, `Then run ${ANYWHERE} again.`]);
+  if (door.open) throw new Stopped("tailscale", [warn("Tailscale is set to show that address to the whole internet."), `Turn that off with: ${cli} funnel --https=${door.https} off`, `Then run ${ANYWHERE} again.`]);
   const address = `${now.address}${door.https === 443 ? "" : `:${door.https}`}`;
   if (!door.ours) {
     if (!now.secure) {
@@ -319,7 +322,7 @@ async function sign(g: Guide, again = false) {
         wrong = [warn("That wasn't one of the numbers."), ""];
       }
     }
-    if (!team) throw new Stopped("apple-account", ["Xcode has no Apple Account to sign the app with.", "In Xcode: Settings, Apple Accounts."]);
+    if (!team) throw new Stopped("apple-account", ["Xcode has no Apple Account to sign the app with.", "In Xcode: Settings, Apple Accounts.", `Sign in there, then run ${ANYWHERE} again.`]);
     id = team.id;
     setBrand({ BRAND_TEAM: id, BRAND_PUSH: team.free ? "NO" : "YES" });
     if (again) jobs.note("another", "yes");
