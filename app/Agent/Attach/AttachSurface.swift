@@ -20,6 +20,8 @@ struct AttachSurface: View {
     @Binding var selection: [PhotosPickerItem]
     let glass: Namespace.ID
     let fullWidth: CGFloat
+    /// From the header to the message bar: the most the photos can be.
+    let room: CGFloat
     let openCamera: () -> Void
     let openFiles: () -> Void
     /// A photo pasted from the menu.
@@ -28,6 +30,8 @@ struct AttachSurface: View {
     let landed: (PendingAttachment) -> Void
 
     @State private var showsLibrary = false
+    /// Set as the photos open and kept, so the grid holds still while photos land in the bar.
+    @State private var gridHeight: CGFloat = 360
     /// Read each time the menu shows. hasImages only detects, so it never raises the paste
     /// banner; the row shows only when there's a picture to paste.
     @State private var canPaste = UIPasteboard.general.hasImages
@@ -83,6 +87,10 @@ struct AttachSurface: View {
                     }
                 }
                 row("Photos", systemImage: "photo.on.rectangle") {
+                    // Less on a small iPhone: with photos picked, the bar under it grew and pushed the panel up
+                    // over the thread's name and the clock. 60 and 8 for what's over and under the grid.
+                    let tray = attachments.isEmpty ? AttachmentTray.height : 0
+                    gridHeight = min(360, max(200, room - tray - 60 - 8))
                     withAnimation(reduceMotion ? nil : Theme.panelExpand) { mode = .photos }
                 }
             }
@@ -179,6 +187,8 @@ struct AttachSurface: View {
             .padding(.horizontal, 12)
             .padding(.top, 10)
             .padding(.bottom, 6)
+            // As the system's own bars do: larger, "All photos" was cut short on a small iPhone.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
 
             // Apple's picker, inline: out of process, so no photo-library permission is asked.
             PhotosPicker(selection: $selection, maxSelectionCount: pickerLimit, selectionBehavior: .continuousAndOrdered,
@@ -188,7 +198,7 @@ struct AttachSurface: View {
             .photosPickerStyle(.inline)
             .photosPickerDisabledCapabilities([.search, .collectionNavigation, .stagingArea, .selectionActions])
             .photosPickerAccessoryVisibility(.hidden, edges: .all)
-            .frame(height: 360)
+            .frame(height: gridHeight)
             .clipShape(.rect(cornerRadius: Theme.Radius.panel - 8))
             .padding(.horizontal, 8)
             .padding(.bottom, 8)
@@ -223,6 +233,8 @@ struct AttachSurface: View {
 
 /// Thumbnails of what's about to be sent, inside the composer's field.
 struct AttachmentTray: View {
+    /// A thumbnail and the space over it.
+    static let height: CGFloat = 76
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var attachments: [PendingAttachment]
     var onRemove: (PendingAttachment) -> Void = { _ in }

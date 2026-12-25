@@ -828,7 +828,7 @@ struct Composer: View {
             VStack(alignment: .leading, spacing: 10) {
                 if attachMode != .closed {
                     AttachSurface(mode: $attachMode, attachments: $attachments, selection: $photoSelection,
-                                  glass: glass, fullWidth: width,
+                                  glass: glass, fullWidth: width, room: room - restingHeight - 10,
                                   openCamera: { showsCamera = true }, openFiles: { showsFiles = true },
                                   paste: { arrive($0.map { photo in { await PendingAttachment.photo(from: photo.data, pickerID: nil) } }) },
                                   landed: { [threadID = model.currentThreadID] in readWords(on: $0, in: threadID) })
