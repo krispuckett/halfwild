@@ -10,7 +10,7 @@ import { serverDir, sleep, temp } from "../helpers.ts";
 import { PLAN, standInClaude } from "../agents/claude-stand-in.ts";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { userInfo } from "node:os";
@@ -753,6 +753,31 @@ test("the app is put on a connected iPhone again with no code to scan", onMac, (
   for (let i = 0; i < 10 && need?.needs !== null; i++) { need = (await coder(mac, args)).need; if (need.then) args = following(need.then); }
   assert.match(need.say, /Robin is renewed until/);
   assert.equal(mac.calls().filter((l) => /xcodebuild .*build$/.test(l)).length, 3);
+}));
+
+test("./halfwild phone builds the app again after a window was closed partway, whenever that was", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.set({ teams: team(true) });
+  await practicing(mac);
+  const builds = () => mac.calls().filter((l) => /xcodebuild .*build$/.test(l)).length;
+  assert.equal(builds(), 1);
+  const closed = async () => { mac.set(UNTRUSTED); await person(mac, ["phone"], [], { until: [/then Trust\./, "SIGHUP"] }); };
+  await closed();
+  assert.equal(builds(), 2);
+  mac.set({ untrusted: null });
+  const { out } = await person(mac, ["phone"], []);
+  assert.match(out, /Robin is renewed until Monday, January 7\./);
+  assert.equal(builds(), 3, "someone at the keyboard always gets a new one");
+
+  // A coding agent's next command goes on from the last one, and a day later it doesn't.
+  mac.set(UNTRUSTED);
+  assert.equal(await comesTo(mac, ["phone"]), "trust-app");
+  assert.equal(await comesTo(mac, ["phone"]), "trust-app");
+  assert.equal(builds(), 4);
+  const day = Date.now() / 1000 - 86_400;
+  utimesSync(join(mac.kit, ".tools/jobs/renewing.note"), day, day);
+  mac.set({ untrusted: null });
+  assert.equal(await comesTo(mac, ["phone"]), "done");
+  assert.equal(builds(), 5);
 }));
 
 test("going from a free Apple Account to a paid one connects the app that takes the old one's place", onMac, () => on(fakeMac({ ready: true }), async (mac) => {

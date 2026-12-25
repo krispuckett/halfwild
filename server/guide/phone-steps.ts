@@ -374,8 +374,8 @@ async function onThisApp<T>(job: string, app: string, command: string[], over: (
 async function putOnPhone(g: Guide, phone: here.Phone, again = false) {
   const name = agentName();
   const it = () => `${phone.udid}|${appNow()}`;
-  // Again: built anew, unless a coding agent's last command got that far already.
-  if (jobs.noted(again ? "renewing" : "installed", it())) return;
+  // Again: built anew, unless a coding agent's last command just got that far.
+  if (again ? jobs.justNoted("renewing", it()) : jobs.noted("installed", it())) return;
   let opened = false;
   let renamed = false;
   for (;;) {

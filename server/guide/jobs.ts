@@ -44,9 +44,9 @@ export function look(name: string): State {
   return { state: going ? "running" : "none", log };
 }
 
-/** How long a finished job still counts, for whoever comes back to it. */
+/** How long a finished job still counts, for whoever comes back to it. So does a note that's only for the next few commands. */
 const FRESH = 30 * 60_000;
-const isFresh = (name: string) => Date.now() - statSync(path(name, "exit")).mtimeMs < FRESH;
+const isFresh = (name: string, kind = "exit") => Date.now() - statSync(path(name, kind)).mtimeMs < FRESH;
 
 /** Starts it, unless it's running or has just been done. Answers whether it did. */
 export function start(name: string, command: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): boolean {
@@ -83,6 +83,8 @@ export function endMine() {
 /** Notes that something is done, as long as `what` stays the same. */
 export function note(name: string, what: string) { mkdirSync(folder, { recursive: true, mode: 0o700 }); writeFileSync(path(name, "note"), what); }
 export const noted = (name: string, what: string) => text(path(name, "note")) === what;
+/** The same, for something that was done just now. */
+export const justNoted = (name: string, what: string) => noted(name, what) && isFresh(name, "note");
 /** The same, for a note that has more in front of `what`. */
 export const noteEnds = (name: string, what: string) => text(path(name, "note")).endsWith(what);
 export const forgetNote = (name: string) => rmSync(path(name, "note"), { force: true });

@@ -326,6 +326,8 @@ async function phoneCommand(g: Guide, args: Args) {
       await startXcode(g, await checkMac());
       await headStart();
       await xcode(g, true);
+      // One that a closed window left partway was for that time. Someone who asks again gets a new build.
+      if (g.front.keyboard) jobs.forgetNote("renewing");
       await g.front.end(await renew(g));
       return;
     }
