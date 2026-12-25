@@ -265,7 +265,12 @@ struct RootView: View {
             .onChanged { value in
                 guard !droppedKeyboard, isEdgeSwipe(value), value.translation.width > 16 else { return }
                 droppedKeyboard = true
-                Self.dropKeyboard()
+                Task {
+                    // The panel laid out first: in the middle of the keyboard's own animation it
+                    // faded up out of the system's white, or black at night.
+                    UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.layoutIfNeeded()
+                    Self.dropKeyboard()
+                }
             }
             .onEnded { value in
                 droppedKeyboard = false
