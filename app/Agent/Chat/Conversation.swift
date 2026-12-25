@@ -190,6 +190,9 @@ final class Conversation {
     /// page was kept, and that one let go left the thread empty.
     @ObservationIgnored private var firstLoad: Task<Void, Never>?
 
+    /// Just made, so there's nothing to fetch: the screen stayed blank until the server had said so.
+    func startsEmpty() { loaded = true }
+
     /// `readable`: as in reload.
     func loadIfNeeded(readable: @escaping () -> Bool = { true }) async {
         guard !loaded else { return }

@@ -1096,6 +1096,7 @@ final class AppModel {
             let thread = try await client.createThread(title: nil)
             // loadThreads may have brought it in already.
             if !threads.contains(where: { $0.id == thread.id }) { threads.append(thread) }
+            conversation(for: thread.id).startsEmpty()
             open(threadID: thread.id)
         } catch {
             // Out of reach, it's one short line: the field cuts a long one off.

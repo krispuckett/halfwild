@@ -507,6 +507,15 @@ struct SendingTests {
         #expect(model.notice == "No new thread: can't reach your Mac.")
     }
 
+    /// A new thread shows its empty screen at once: blank until its first page came in, it flashed.
+    @Test func aNewThreadIsEmptyAtOnce() async {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(client: FixtureBrainClient(), offlineFolder: folder)
+        await model.newThread()
+        #expect(!model.isOnMessages && model.showsEmptyThread)
+    }
+
     /// A card answered with the Mac out of reach, then cancelled, can be answered again, known before the tap
     /// or found out by it, and after a relaunch. Its options stayed dead for good, and a checklist said Sent.
     @Test(arguments: [true, false], [true, false])
