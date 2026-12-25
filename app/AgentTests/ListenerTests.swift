@@ -90,7 +90,12 @@ struct ListenerTests {
         #expect(listener.isPaused && listener.problem == Listener.micOff)
         let paused = listener.writer
         defer { paused?.discard() }
-        listener.testing(memo: try MemoAudioWriter(url: folder.appending(path: "memo.caf")), ready: {})
+        let (ready, isReady) = AsyncStream.makeStream(of: Void.self)
+        listener.testing(memo: try MemoAudioWriter(url: folder.appending(path: "memo.caf")), ready: { for await _ in ready {} })
+        // It records from here, however long speech to text takes.
+        await until { listener.problem == nil }
+        #expect(listener.phase == .preparing && listener.isHearing && listener.problem == nil)
+        isReady.finish()
         await until { listener.phase == .listening }
         #expect(listener.phase == .listening && listener.problem == nil)
         await listener.cancel()

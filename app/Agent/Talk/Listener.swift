@@ -541,6 +541,9 @@ final class Listener {
     /// The mic is open: the take is listening once speech to text is ready, or once a memo has stopped
     /// waiting for it.
     private func listen(once ready: Wait<Speech>, rate: Double) async throws {
+        // What kept a memo from coming back is over: its reason stayed on the card, and then in the message bar.
+        // Over from here, as it's recording already: speech to text can take minutes to be ready.
+        problem = nil
         // Sent or paused before the wait began.
         if keepsGoing, tap?.isClosed == true { waitForSpeechBriefly() }
         let speech: Speech?
@@ -575,8 +578,6 @@ final class Listener {
         self.analyzer = speech?.analyzer
         self.feed = speech?.feed
         phase = .listening
-        // What kept a memo from coming back is over: its reason stayed on the card, and then in the message bar.
-        problem = nil
         comebackTries.reset()
         // Which mic it is, by kind and never by name, and whether AirPods record at full
         // quality.
