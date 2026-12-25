@@ -168,6 +168,9 @@ struct ChatScreen: View {
                 }
             }
             .animation(reduceMotion ? Theme.content : Theme.panelExpand, value: upcomingOpen)
+            // The bar loses its row of buttons as a reply ends. From inside the bar the spring never reached its
+            // glass or its place: it dropped in one step, and the buttons hung under it.
+            .animation(reduceMotion ? nil : Theme.spring, value: conversation.isResponding)
         }
         // The title stays readable on the header's own paper. The composer needs no edge:
         // it's only the glass field and send button, floating.
