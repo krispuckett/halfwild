@@ -122,9 +122,8 @@ struct ShareView: View {
         switch model.state {
         case .notPaired: "Open \(Brand.name) once so sharing can find it"
         case .failed: "Didn't send. Try again"
-        // What didn't load, beside what did; with nothing come, the card says it.
-        case .composing where model.arrived && model.lostWords != nil: model.lostWords
-        case .composing where model.leftOut > 0: "Only 4 photos at a time"
+        // What isn't going, beside what is; with nothing come, the card says it.
+        case .composing where model.arrived: model.missing
         default: nil
         }
     }
@@ -171,7 +170,7 @@ struct ShareView: View {
             }
             if model.url == nil && (model.text ?? "").isEmpty && model.images.isEmpty {
                 // Once it's all in, what didn't load, never "Reading" for good.
-                Text(model.loading == 0 ? model.lostWords ?? "Reading what you shared" : "Reading what you shared")
+                Text(model.loading == 0 ? model.missing ?? "Reading what you shared" : "Reading what you shared")
                     .font(.subheadline)
                     .foregroundStyle(Theme.quiet)
             }

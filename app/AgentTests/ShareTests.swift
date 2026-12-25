@@ -69,6 +69,18 @@ struct ShareTests {
         }
     }
 
+    /// A PDF among photos: the photo goes, and the sheet says the PDF doesn't. The photo went alone, without a word.
+    @Test func aPDFAmongPhotosIsSaid() async throws {
+        let photo = NSItemProvider(object: UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { $0.fill(CGRect(x: 0, y: 0, width: 40, height: 40)) })
+        let pdf = NSItemProvider(item: Data("%PDF-1.7".utf8) as NSData, typeIdentifier: UTType.pdf.identifier)
+        let model = await loaded([photo, pdf])
+        #expect(model.images.count == 1 && model.canSend)
+        #expect(model.missing == "Only photos, links and text go from here")
+        #expect(await loaded([photo]).missing == nil)
+        // Beside what else isn't going, a line each.
+        #expect(await loaded(Array(repeating: photo, count: 5) + [pdf]).missing == "Only 4 photos at a time\nOnly photos, links and text go from here")
+    }
+
     /// Leaving the sheet while it sends: iOS is asked for time until the server has it, or it failed, or
     /// Cancel. The time running out ends the asking, never the send.
     @Test(.timeLimit(.minutes(1)), arguments: ["taken", "failed", "out of time", "cancelled"])
