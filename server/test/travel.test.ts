@@ -6,7 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import { call, makeHome, send as post, sleep, startIn, temp, type Running } from "./helpers.ts";
 import { Store } from "../store.ts";
 import { Turns } from "../turn.ts";
-import { Todos, pingPayload } from "../todos.ts";
+import { Todos, pingPayload, readDue, timeNote } from "../todos.ts";
+import { Zone } from "../zone.ts";
 import { fake } from "../agents/fake.ts";
 import { AgentError, type AgentEvent, type Turn } from "../agents/agent.ts";
 
@@ -121,23 +122,36 @@ test("each message goes by its own zone: one written before a flight, two at onc
   assert.deepEqual(sent.map((t) => t.message.notes[0].match(/, ([\w/]+)\)/)![1]).slice(0, 3), ["America/New_York", "Asia/Tokyo", "America/Denver"]);
 });
 
-test("Later on its ping is in the zone it was asked for in, and the zone goes once it's done", async () => {
-  const { send, todos, store } = bench(EVENING, (turn, tool) => {
-    if (turn.message.text === "add") tool("todo_add", { title: "Call Ana", due: "2026-12-25T18:00" });
-  });
-  await send("add", "Asia/Tokyo");
+test("a to-do set on a trip and pinging back home offers home's evening, and the trip is kept nowhere", async () => {
+  const { send, todos, store } = bench(EVENING, (_turn, tool) => tool("todo_add", { title: "Call Ana", due: "2027-01-06T04:00" }));
+  await send("remind me at 4 on Wednesday morning", "Asia/Tokyo");
   const [row] = todos.list();
-  // It pings at 6 PM on Friday in Tokyo, which is 2 AM in Denver.
-  const later = (pingPayload("Halfwild", todos.json(row, new Date("2026-12-25T09:00:00Z"))) as any).later;
+  assert.equal(utc(row.ping_at), "2027-01-05T19:00", "noon on Tuesday in Denver");
+  // Worked out in Tokyo, "This evening" was 2 AM at home. The offset is what the phone tells the clock by.
+  const later = (pingPayload("Halfwild", todos.json(row, new Date(row.ping_at))) as any).later;
   assert.deepEqual(later.map((l: any) => [l.label, l.moment.at]), [
-    ["In an hour", "2026-12-25T19:00:00+09:00"], ["Tomorrow morning", "2026-12-26T09:00:00+09:00"], ["Next week", "2026-12-28T09:00:00+09:00"],
+    ["In an hour", "2027-01-05T13:00:00-07:00"], ["This evening", "2027-01-05T18:00:00-07:00"],
+    ["Tomorrow morning", "2027-01-06T09:00:00-07:00"], ["This weekend", "2027-01-09T10:00:00-07:00"],
   ]);
-  const everything = () => JSON.stringify(["messages", "threads", "todos", "todo_changes", "agent_sessions"].map((t) => store.db.prepare(`select * from ${t}`).all()));
-  assert.equal(everything().split("Asia/Tokyo").length, 2, "kept once, with the to-do that needs it");
-  todos.done(row.id);
-  assert.ok(!everything().includes("Tokyo"), "and nowhere once it's done");
-  await send("hello", "Asia/Tokyo");
-  assert.ok(!everything().includes("Tokyo"), "a message doesn't keep it");
+  const everything = JSON.stringify(["messages", "threads", "todos", "todo_changes", "agent_sessions"].map((t) => store.db.prepare(`select * from ${t}`).all()));
+  assert.ok(everything.includes("Call Ana") && !everything.includes("Tokyo"));
+});
+
+test("in the hour that comes twice, a time still to come is the second one", async () => {
+  // New York on November 7, 2027: 1:30 AM for the second time.
+  const { send, todos } = bench("2027-11-07T06:30:00Z", (turn, tool) => tool("todo_add", { title: turn.message.text, due: turn.message.text }));
+  const heard = await send("2027-11-07T01:50", "America/New_York");
+  assert.equal(utc(todos.list()[0].ping_at), "2027-11-07T06:50");
+  assert.match(heard.findLast((e) => e.event === "delta")!.data.markdown, /due 2027-11-07T01:50:00-05:00\)$/);
+  // Before the first of them, it's the first.
+  mock.timers.setTime(Date.parse("2027-11-07T04:00:00Z"));
+  assert.equal(utc(readDue("2027-11-07T01:50", new Zone("America/New_York")).pingAt.toISOString()), "2027-11-07T05:50");
+});
+
+test("a place with the Mac's own time is not spoken of as away", () => {
+  const now = new Date(EVENING);
+  assert.match(timeNote(now, new Zone("Asia/Tokyo")), /This Mac's own clock is on America\/Denver time/);
+  for (const same of ["US/Mountain", "America/Boise"]) assert.doesNotMatch(timeNote(now, new Zone(same)), /This Mac/, same);
 });
 
 test("a day moved to the same day in another zone pings at the new 9 in the morning, and Undo puts the old one back", async () => {
@@ -165,15 +179,6 @@ test("the first hello goes by the phone's clock", async () => {
   assert.match(sent[0].message.notes[0], /^It's now Friday, December 25, 2026 at 10:15 AM/);
 });
 
-test("a to-do list from before zones opens as it was, with every moment it had", () => {
-  const db = new DatabaseSync(":memory:");
-  db.exec(`create table todos (id text primary key, client_id text, title text not null, state text not null, due text, ping_at text, pinged integer not null default 0,
-    notes text, next_step text, why text, thread_id text, origin text, created_at text not null, done_at text);
-    insert into todos (id, title, state, due, ping_at, created_at) values ('t-1', 'Call Mom', 'open', '2030-05-04', '2030-05-04T15:00:00.000Z', '2026-12-01T00:00:00Z');`);
-  const [row] = new Todos(db).list();
-  assert.deepEqual([row.title, row.due, row.ping_at], ["Call Mom", "2030-05-04", "2030-05-04T15:00:00.000Z"]);
-});
-
 // MARK: Over the wire
 
 test("a send over HTTP is answered on the phone's clock, and the log never says where that is", async () => {
@@ -189,7 +194,7 @@ test("a send over HTTP is answered on the phone's clock, and the log never says 
 /** An offset like "+05:45" in milliseconds. */
 const minutes = (offset: string) => (offset[0] === "-" ? -1 : 1) * (Number(offset.slice(1, 3)) * 60 + Number(offset.slice(4))) * 60_000;
 
-test("a to-do typed on the phone: its day, a time without an offset and Later's choices are the phone's", async () => {
+test("a to-do typed on the phone: its day and a time without an offset are the phone's", async () => {
   const typed = async (clientId: string, body: object) => (await call(s, "POST", "reminders", { clientId, title: "Pack", ...body })).body.reminder;
   const pingAt = (id: string) => {
     const db = new DatabaseSync(join(s.home, "data.db"), { readOnly: true });
@@ -197,7 +202,6 @@ test("a to-do typed on the phone: its day, a time without an offset and Later's 
   };
   const day = await typed("travel-typed-1", { due: "2030-05-04", timeZone: "Asia/Tokyo" });
   assert.deepEqual([day.due, pingAt(day.id)], ["2030-05-04", "2030-05-04T00:00"]);
-  assert.match(day.later.find((l: any) => l.label === "Tomorrow morning").moment.at, /T09:00:00\+09:00$/);
   assert.equal(utc((await typed("travel-typed-2", { due: "2030-05-04T17:00", timeZone: "Asia/Kolkata" })).due), "2030-05-04T11:30");
   assert.equal(utc((await typed("travel-typed-3", { due: "2030-05-04T17:00-04:00", timeZone: "Asia/Kolkata" })).due), "2030-05-04T21:00", "an offset wins");
   assert.equal(utc((await typed("travel-typed-4", { due: "2030-05-04T17:00" })).due), "2030-05-04T23:00", "an older app");
@@ -207,9 +211,7 @@ test("a to-do typed on the phone: its day, a time without an offset and Later's 
   assert.equal(pingAt(day.id), "2030-05-05T13:00");
   const later = (await call(s, "POST", `reminders/${day.id}/later`, { moment: { kind: "time", at: "2030-05-06T08:00" }, timeZone: "Pacific/Auckland" })).body.reminder;
   assert.equal(utc(later.due), "2030-05-05T20:00");
-  assert.match(later.later.at(-1).moment.at, /T(09|10):00:00\+1[23]:00$/);
   await call(s, "POST", `reminders/${day.id}/done`, {});
   const back = (await call(s, "POST", `reminders/${day.id}/reopen`, { moment: null, timeZone: "Asia/Tokyo" })).body.reminder;
   assert.equal(utc(back.due), "2030-05-05T20:00", "an Undo keeps the moment it had");
-  assert.match(back.later.find((l: any) => l.label === "Tomorrow morning").moment.at, /T09:00:00\+09:00$/);
 });

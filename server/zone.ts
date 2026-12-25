@@ -38,11 +38,15 @@ export class Zone {
    * The moment a clock there reads `wall`, written as `wall()` writes it. A time that comes twice, as
    * the clocks go back, is the first of the two. One that never comes, as they go forward, is as much
    * later as they moved: 2:30 is 3:30. JavaScript reads this computer's own time the same way.
+   * With `now`, a time that comes twice is the second once the first has passed: at 1:30 the second
+   * time round, "in 20 minutes" is a 1:50 still to come.
    */
-  moment(wall: Date): Date {
+  moment(wall: Date, now?: Date): Date {
     const before = this.ahead(new Date(wall.getTime() - DAY)), after = this.ahead(new Date(wall.getTime() + DAY));
     const [first, second] = [before, after].map((ahead) => new Date(wall.getTime() - ahead));
-    return this.ahead(first) !== before && this.ahead(second) === after ? second : first;
+    const firstReads = this.ahead(first) === before, secondReads = this.ahead(second) === after;
+    if (firstReads && secondReads) return now && first <= now && second > first ? second : first;
+    return secondReads ? second : first;
   }
 
   /** The moment it's this hour there, `days` from the day it is there at `from`. */
@@ -65,9 +69,6 @@ export class Zone {
   words(at: Date, parts: Intl.DateTimeFormatOptions): string {
     return at.toLocaleString("en-US", { ...parts, timeZone: this.given });
   }
-
-  /** Whether it's another zone than this computer's. */
-  get away(): boolean { return this.given !== undefined && this.name !== new Zone().name; }
 }
 
 /** The zone a phone named, or this computer's when it named none, or one nobody knows. */

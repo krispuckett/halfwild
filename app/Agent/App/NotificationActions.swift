@@ -63,7 +63,8 @@ enum NotificationActions {
         case reminderDoneAction:
             return reminderID(userInfo).map { .reminderDone(id: $0) }
         case reminderLaterAction:
-            return reminderID(userInfo).map { .reminderLater(id: $0, moment: ReminderLater.next(in: ReminderLater.list(userInfo["later"]))) }
+            let choices = ReminderLater.list(userInfo["later"], pinged: ReminderMoment(payload: userInfo["moment"])?.date)
+            return reminderID(userInfo).map { .reminderLater(id: $0, moment: ReminderLater.next(in: choices)) }
         case reminderReplyAction:
             guard let id = reminderID(userInfo), !words.isEmpty else { return nil }
             // Into its thread, or Messages, quoting the reminder: the server knows it by the quote's

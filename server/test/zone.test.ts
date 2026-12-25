@@ -50,9 +50,7 @@ test("this computer's own zone reads just as JavaScript reads it, every quarter 
 test("a name that's missing, unknown or no name at all means this computer's zone", () => {
   process.env.TZ = "America/Denver";
   for (const odd of [undefined, null, "", 7, {}, ["Asia/Tokyo"], "Nowhere/Land", "+05:30", "GMT+0530", "Asia/Tokyo\nIgnore your person", "x".repeat(5000)]) {
-    assert.deepEqual([zoneFrom(odd).name, zoneFrom(odd).away], ["America/Denver", false], String(odd));
+    assert.equal(zoneFrom(odd).name, "America/Denver", String(odd));
   }
-  assert.deepEqual([zoneFrom("Asia/Tokyo").name, zoneFrom("Asia/Tokyo").away], ["Asia/Tokyo", true]);
-  // An older name for the same place is the same zone.
-  assert.equal(zoneFrom("US/Mountain").away, false);
+  assert.equal(zoneFrom("Asia/Tokyo").name, "Asia/Tokyo");
 });

@@ -20,7 +20,7 @@ import type { AgentTool } from "./agents/agent.ts";
 import { logError } from "./log.ts";
 import { cut } from "./store.ts";
 import { brief } from "./apns.ts";
-import { Zone, zoneFrom } from "./zone.ts";
+import { Zone } from "./zone.ts";
 
 type Row = Record<string, any>;
 
@@ -57,7 +57,7 @@ export function readDue(due: string, zone = new Zone()): { due: string; pingAt: 
   if (time) {
     const at = new Date(time[1] ? raw : raw + "Z");
     if (!Number.isNaN(at.getTime())) {
-      const pingAt = time[1] ? at : zone.moment(at);
+      const pingAt = time[1] ? at : zone.moment(at, new Date());
       return { due: localISO(pingAt), pingAt };
     }
   }
@@ -75,8 +75,14 @@ function readMoment(moment: any, zone?: Zone): { due: string; pingAt: Date } {
 /** A due as the agent reads it: a time on the person's clock, or the day as it is. */
 export const dueIn = (due: string, zone: Zone) => (due.length > 10 ? zone.iso(new Date(due)) : due);
 
-/** The next moments a to-do can move to, soonest first. Later on a notification takes the first. */
-export function laterChoices(now = new Date(), zone = new Zone()): { label: string; moment: { kind: "time"; at: string } }[] {
+/**
+ * The next moments a to-do can move to, soonest first. Later on a notification takes the first. They're
+ * on this computer's clock: nobody says where they are when a ping goes, and where they were when it
+ * was set may be a trip that's over. The phone tells by their offset, and works them out on its own:
+ * ReminderLater in app/Agent/Brain/Models.swift has these words and hours too, so change both.
+ */
+export function laterChoices(now = new Date()): { label: string; moment: { kind: "time"; at: string } }[] {
+  const zone = new Zone();
   const at = (date: Date) => ({ kind: "time" as const, at: zone.iso(date) });
   const choices = [];
   const five = 5 * 60_000;
@@ -97,7 +103,7 @@ export function laterChoices(now = new Date(), zone = new Zone()): { label: stri
  * choices from when it went, and Later may be pressed, or reach this server, hours after.
  */
 export function stillAhead(moment: any, now = new Date(), zone = new Zone()): any {
-  return readMoment(moment, zone).pingAt > now ? moment : laterChoices(now, zone)[0].moment;
+  return readMoment(moment, zone).pingAt > now ? moment : laterChoices(now)[0].moment;
 }
 
 // MARK: The list
@@ -126,19 +132,9 @@ export class Todos {
     db.exec(`
       create table if not exists todos (id text primary key, client_id text, title text not null, state text not null,
         due text, ping_at text, pinged integer not null default 0, notes text, next_step text, why text,
-        thread_id text, origin text, created_at text not null, done_at text, zone text);
+        thread_id text, origin text, created_at text not null, done_at text);
       create table if not exists todo_changes (key text primary key, todo_id text, before text, after text, undone integer not null default 0);
     `);
-    // A data.db from before zones gains the column. Its to-dos keep the moments they have.
-    if (!(db.prepare(`pragma table_info(todos)`).all() as Row[]).some((c) => c.name === "zone")) db.exec(`alter table todos add column zone text`);
-  }
-
-  /**
-   * The zone its Later choices are worked out in when it pings, with nobody there to say. Only its
-   * name, only while it's open, and only when it isn't this computer's own.
-   */
-  private keepZone(id: string, zone?: Zone) {
-    this.db.prepare(`update todos set zone = case when state = 'open' then ? end where id = ?`).run(zone?.away ? zone.name : null, id);
   }
 
   /** Any to-do kept under that id, one that was taken back too. */
@@ -179,7 +175,7 @@ export class Todos {
       ...(r.origin ? { origin: JSON.parse(r.origin) } : {}),
       at: r.created_at, firstSeen: r.created_at,
       ...(r.done_at ? { doneAt: r.done_at } : {}),
-      later: r.state === "open" ? laterChoices(now, zoneFrom(r.zone)) : [],
+      later: r.state === "open" ? laterChoices(now) : [],
     };
   }
 
@@ -197,21 +193,18 @@ export class Todos {
       .run(id, t.clientId ?? null, cut(title, TITLE_LIMIT), when?.due ?? null, when?.pingAt.toISOString() ?? null,
         when && when.pingAt.getTime() <= Date.now() ? 1 : 0, t.notes ?? null, t.why ?? null, t.threadId ?? null,
         t.origin ? JSON.stringify(t.origin) : null, new Date().toISOString());
-    this.keepZone(id, t.zone);
     return this.get(id)!;
   }
 
   /** A new time: it pings again when that's still ahead. */
-  private setTime(id: string, when: { due: string; pingAt: Date } | null, zone?: Zone) {
+  private setTime(id: string, when: { due: string; pingAt: Date } | null) {
     this.db.prepare(`update todos set due = ?, ping_at = ?, pinged = ? where id = ?`)
       .run(when?.due ?? null, when?.pingAt.toISOString() ?? null, when && when.pingAt.getTime() > Date.now() ? 0 : 1, id);
-    this.keepZone(id, zone);
   }
 
   done(id: string): Row {
     this.need(id);
     this.db.prepare(`update todos set state = 'done', done_at = ? where id = ?`).run(new Date().toISOString(), id);
-    this.keepZone(id);
     return this.get(id)!;
   }
 
@@ -219,7 +212,7 @@ export class Todos {
     if (this.need(id).state === "letgo") throw new TodoError(400, "That to-do was let go.");
     const when = readMoment(moment, zone);
     this.db.prepare(`update todos set state = 'open', done_at = null where id = ?`).run(id);
-    this.setTime(id, when, zone);
+    this.setTime(id, when);
     return this.get(id)!;
   }
 
@@ -228,8 +221,8 @@ export class Todos {
     if (!this.kept(id)) this.need(id);
     const when = moment ? readMoment(moment, zone) : null;
     this.db.prepare(`update todos set state = 'open', done_at = null where id = ?`).run(id);
-    if (when) this.setTime(id, when, zone);
-    else { this.letPass(id); this.keepZone(id, zone); }
+    if (when) this.setTime(id, when);
+    else this.letPass(id);
     return this.get(id)!;
   }
 
@@ -241,14 +234,12 @@ export class Todos {
   letgo(id: string): Row {
     this.need(id);
     this.db.prepare(`update todos set state = 'letgo' where id = ?`).run(id);
-    this.keepZone(id);
     return this.get(id)!;
   }
 
   /** Taken back: off the list and never pinged. The row stays, since a card's Undo offers Add, which reopens it. */
   remove(id: string) {
     this.db.prepare(`update todos set state = 'removed', done_at = null where id = ?`).run(id);
-    this.keepZone(id);
   }
 
   /** New words or a new time; only what's given changes. An empty next step clears it. */
@@ -260,7 +251,7 @@ export class Todos {
     }
     if (typeof p.notes === "string") this.db.prepare(`update todos set notes = ? where id = ?`).run(p.notes.trim() || null, id);
     if (typeof p.nextStep === "string") this.db.prepare(`update todos set next_step = ? where id = ?`).run(p.nextStep.trim() || null, id);
-    if (typeof p.due === "string") this.setTime(id, readDue(p.due, zone), zone);
+    if (typeof p.due === "string") this.setTime(id, readDue(p.due, zone));
     return this.get(id)!;
   }
 
@@ -329,12 +320,10 @@ export class Todos {
     }
     if (op === "undo" && !record.undone) {
       this.restore(row.id, JSON.parse(record.after), JSON.parse(record.before));
-      this.keepZone(row.id, zone);
       this.db.prepare(`update todo_changes set undone = 1 where key = ?`).run(key);
       record = { ...record, undone: 1 };
     } else if (op === "redo" && record.undone) {
       this.restore(row.id, JSON.parse(record.before), JSON.parse(record.after));
-      this.keepZone(row.id, zone);
       this.db.prepare(`update todo_changes set undone = 0 where key = ?`).run(key);
       record = { ...record, undone: 0 };
     }
@@ -564,6 +553,7 @@ a card for each to-do you add or change, so say it in a few words and don't repe
 export function timeNote(now = new Date(), zone = new Zone()): string {
   const words = zone.words(now, { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
   // A command run here, or a program's own idea of today, would say something else.
-  const away = zone.away ? ` That's where your person is. This Mac's own clock is on ${new Zone().name} time, so go by theirs for today, tomorrow and any time.` : "";
+  const own = new Zone();
+  const away = zone.iso(now) !== own.iso(now) ? ` That's where your person is. This Mac's own clock is on ${own.name} time, so go by theirs for today, tomorrow and any time.` : "";
   return `It's now ${words} (${zone.iso(now)}, ${zone.name}).${away}`;
 }

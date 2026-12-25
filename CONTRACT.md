@@ -33,7 +33,7 @@ halfwild://pair?host=sams-macbook-air.tail1234.ts.net&code=<code>
 - Dates are ISO 8601 strings with a zone, with or without fractions of a second: `2026-11-10T15:30:00Z` or `2026-11-10T08:30:00.250-07:00`. The app sends dates in UTC (`Z`). A few fields say otherwise.
 - Fields the app doesn't know are ignored, so you can always send more than this file lists.
 - Required fields are required. Most lists fail whole when one row is missing a required field, or has a `role` or `part` value the app doesn't know (an unknown thread `kind` or message `via` is read as the plain default). Two lists read each row on its own and drop a bad one: to-dos and cards.
-- `timeZone` is the name of the phone's time zone. It goes with a send, the hello and the to-do calls that carry a time (see Time zones).
+- `timeZone` is the name of the phone's time zone. It goes with a send, the hello, a follow-up and the to-do calls that carry a time (see Time zones).
 - Ids in paths are percent-encoded. In query strings, `+` is sent as `%2B`.
 - The app waits 60 seconds for an answer unless a call says otherwise. The send stream waits 10 minutes.
 
@@ -461,6 +461,7 @@ Rules of the stream:
 - `POST threads/:id/messages`, however it was sent: typed, a voice memo, the share sheet, a card's answer, a notification's Reply, and each of those tried again. It's the zone the words were written in, so one that waited goes by its own.
 - `POST connect`.
 - `POST reminders`, `PATCH reminders/:id`, `POST reminders/:id/later`, `POST reminders/:id/reopen` and `POST reminders/update`. It's the zone the phone is in when the call goes.
+- `POST threads/:id/messages/:mid/follow-up`, for a server that has follow-ups: `tomorrow` is tomorrow there. The starter doesn't.
 
 When it's missing (an older app, another client) or it's a name you don't know, use your server's own zone, and never turn the call down for it. An offset like `+05:30` isn't a name: it can't say when the clocks change.
 
@@ -468,24 +469,27 @@ What to do with it:
 
 - **A time without an offset** (`2026-12-25T18:00`) is on a clock in that zone. One with an offset is a moment already, and the offset wins.
 - **A day without a time** pings at 9 in the morning there.
-- **The night the clocks change.** An hour that never comes is as much later as the clocks moved: 2:30 AM on March 14, 2027 in New York is 3:30. One that comes twice is the first of the two.
+- **The night the clocks change.** An hour that never comes is as much later as the clocks moved: 2:30 AM on March 14, 2027 in New York is 3:30. One that comes twice is the first of the two, or the second once the first has passed.
 - **A to-do keeps its moment.** Keep the moment, and no clock time to work out again later: a to-do set for 6 PM at home still pings then, which is 10 the next morning in Tokyo.
 - **What the agent is told and says.** Tell it the date and time there with each message, by name, since "today" may be another day than the Mac's. Show it each to-do's time on that clock, and read the times it gives on the same one. That way "tomorrow at 6", the card and the ping are one moment.
+- **Later on a ping.** Nobody says where the phone is when a ping goes, and the zone its to-do was set in may be a trip that's over. So work the `later` choices out on your server's clock, and write each `at` with that clock's offset (`-07:00`). When the phone's clock has another offset then, and every label is one of the starter's (`In an hour`, `This evening`, `Tomorrow morning`, `This weekend`, `Next week`, with `In an hour` among them), the app works them out again on the phone's clock, from when the ping went. Labels of your own, and times in UTC (`Z`), keep the moments you sent.
 - **Nothing more than the name.** The zone is all the app says about where someone is. Keep it out of your log, and no longer than you need it.
 
 How the starter does it:
 
-- The zone is held in memory for the turn and isn't stored with the message. A to-do made or moved from another zone keeps the name of it while it's open, since the ping's Later choices ("Tomorrow morning") are worked out with nobody there to ask. The name goes when the to-do is done, let go or taken back, and there's none when the zone is the Mac's.
-- Every agent gets it the same way, in the words before the message: `It's now Friday, December 25, 2026 at 10:15 AM (2026-12-25T10:15:00+09:00, Asia/Tokyo).`, and that the Mac is on another clock, when it is. An agent module finds the name in `turn.timeZone` too (`server/agents/agent.ts`). An agent of your own behind this contract reads `timeZone` in the send's body.
+- The zone is held in memory for the turn. It isn't in `data.db`, with the message or with a to-do, and it isn't in the log.
+- An agent that keeps a history of its own does have it: the words below are part of what it's sent, so Claude in a folder, Codex and Antigravity may keep them, zone and all, in their own files on the Mac.
+- Every agent gets it the same way, in the words after the message: `It's now Friday, December 25, 2026 at 10:15 AM (2026-12-25T10:15:00+09:00, Asia/Tokyo).`, and that the Mac's clock says something else, when it does. An agent module finds the name in `turn.timeZone` too (`server/agents/agent.ts`). An agent of your own behind this contract reads `timeZone` in the send's body.
 - A plan's limit that comes back at a time says it on the person's clock.
 
 What it leaves on the Mac's clock:
 
 - The daily limit's day, midnight to midnight, and its words, and a time in the `problem` of `GET health`.
 - `due` and `moment` go out with the Mac's offset. They're moments, and the app shows them on the phone's own clock.
-- A day's to-do pings at the 9 in the morning it was set for, even after its person travels on. Moving it, even to the same day, sets it for 9 where they are.
+- A day's to-do pings at the 9 in the morning it was set for, even after its person travels on, and that can be the day before. January 5 set in Tokyo pings at 5 PM on January 4 in Denver, and set in London, at 2 AM on the 5th. Moving it, even to the same day, sets it for 9 where they are.
 - A typed to-do for a day that waited on the phone without a connection goes by the zone the phone is in once it's sent. One with a time carries its offset, so its moment never changes.
-- An agent that runs as its own program (Claude Code, Codex) may see the Mac's date by itself, say with `date`. The words before the message tell it to go by the person's.
+- An agent that runs as its own program (Claude Code, Codex) may see the Mac's date by itself, say with `date`. The words after the message tell it to go by the person's.
+- When a country changes its clocks, the starter goes by the rules that came with its Node, which can be older than the phone's. Until that Node is updated, a time there can be an hour off: Node 22.22.1 doesn't have the changes of 2026 for Vancouver, Edmonton, Winnipeg and Morocco. `node -p process.versions.tz` says which rules it has.
 
 ### Cards
 
@@ -585,7 +589,7 @@ Moves the exchange the message belongs to (the person's message and its answer) 
 
 **`POST threads/:id/messages/:markerId/unmove`** with `{}` answers `{"messages": [message, ...]}`: the messages put back, oldest first.
 
-**`POST threads/:id/messages/:mid/follow-up`** with `{"moment": "tomorrow"}` answers `{"followUp": {"id": "fu_9", "at": "2026-11-11T16:00:00Z"}}`. The agent comes back to this message at that moment, in a new turn. Moments are `tonight`, `tomorrow`, `weekend` and `next-week`; your server picks the time. One per message, so a new one replaces the last. Answer `400` when the moment has passed. The message then carries `followUp`, and the answer carries `followUpOf` (the message's id).
+**`POST threads/:id/messages/:mid/follow-up`** with `{"moment": "tomorrow", "timeZone": "America/New_York"}` answers `{"followUp": {"id": "fu_9", "at": "2026-11-11T16:00:00Z"}}`. The agent comes back to this message at that moment, in a new turn. Moments are `tonight`, `tomorrow`, `weekend` and `next-week`; your server picks the time, where the phone is (see Time zones). One per message, so a new one replaces the last. Answer `400` when the moment has passed. The message then carries `followUp`, and the answer carries `followUpOf` (the message's id).
 
 **`DELETE threads/:id/messages/:mid/follow-up`** (no body). Any 2xx. Lets it go.
 
@@ -703,7 +707,7 @@ When the list changes on your side, send the `reminders` wake (see Pushes) so th
 How the starter does it (`server/todos.ts`):
 - To-dos live in a `todos` table in `data.db`. A time without an offset is read in the zone the phone names (see Time zones). `due` goes out as the server computer's local time with its offset and seconds (`2026-11-12T09:00:00-07:00`; the app's ISO 8601 reader needs the seconds), with a matching `moment`, or as a bare date for a day.
 - Each open to-do pings once when its time comes: the `AGENT_REMINDER` alert to every phone, with `title`, `why`, `moment` and `later`. A day's to-do pings at 9 in the morning where it was set. A clock reads the table every 15 seconds, so a restart loses nothing. When no phone took a ping and that may pass (Apple can't be reached, or answers `429` or `5xx`), it goes again, waiting longer each time up to a minute, under the same `apns-collapse-id`, so a phone that had it already shows one. A ping more than a day late is skipped. A new time still ahead pings again. Pings need Apple's key; the list works without it.
-- `later` is filled on every open to-do: In an hour, This evening (before 4 PM), Tomorrow morning, and This weekend or Next week, in the zone the to-do was last set from.
+- `later` is filled on every open to-do: In an hour, This evening (before 4 PM), Tomorrow morning, and This weekend or Next week, on the server computer's clock (see Time zones, Later on a ping).
 - `GET reminders` lists open to-dos, soonest first, then those done in the last two days.
 - Only time moments are kept. Any other moment answers `400` with words. A due it can't read answers `400`. `later` on a let-go to-do answers `400`. An unknown id answers `404`.
 - `remove` marks the to-do `removed` and keeps its row, so `reopen` brings it back as it was. `stop` changes nothing (the starter's agent never does a to-do itself) and answers the to-do.
@@ -748,7 +752,7 @@ Any alert with a top-level `threadId` opens that thread on a tap, except a to-do
 | Category | Keys | Buttons and what they call |
 |---|---|---|
 | `AGENT_REPLY` | `threadId`, `messageId` | Reply: sends the words into `threadId` with `fromNotification: true`, quoting `messageId`. Asks for Face ID. |
-| `AGENT_REMINDER` | `reminderId`, `threadId`?, `title`, `why`, `moment`, `dueLabel`, `later` | Done: `POST reminders/:id/done`. Later: `POST reminders/:id/later` with the first `later` moment still ahead, or an hour from now when every one has passed. Reply: sends the words into `threadId` (or the home thread) quoting `reminder:<id>`, with `reminderId`. A long press shows the to-do with every `later` choice still ahead, and `In an hour` is counted from then. On a later day than the push, the others show their own day and time (`Today 9:00 AM`) in place of their labels. |
+| `AGENT_REMINDER` | `reminderId`, `threadId`?, `title`, `why`, `moment`, `dueLabel`, `later` | Done: `POST reminders/:id/done`. Later: `POST reminders/:id/later` with the first `later` moment still ahead, or an hour from now when every one has passed. Reply: sends the words into `threadId` (or the home thread) quoting `reminder:<id>`, with `reminderId`. A long press shows the to-do with every `later` choice still ahead, and `In an hour` is counted from then. On a later day than the push, the others show their own day and time (`Today 9:00 AM`) in place of their labels. Away from the server's clock, the starter's choices are worked out on the phone's (see Time zones). |
 | `AGENT_VOICE` | `threadId`, `voice` | A voice note. Set `"mutable-content": 1`. |
 
 A to-do alert:

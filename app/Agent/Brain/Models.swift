@@ -606,6 +606,13 @@ enum ReminderMoment: Hashable, Sendable {
         self = moment
     }
 
+    /// How far ahead of UTC the clock was that wrote an `at`, in seconds: "-07:00". Nil for one that
+    /// doesn't say, and for "Z", which many servers write whatever their clock.
+    static func offset(_ raw: String) -> Int? {
+        guard let match = raw.wholeMatch(of: /.+T.+([+-])(\d{2}):?(\d{2})/), let hours = Int(match.2), let minutes = Int(match.3) else { return nil }
+        return (match.1 == "-" ? -1 : 1) * (hours * 60 + minutes) * 60
+    }
+
     /// A moment's `at`: ISO 8601 with an offset, or your local time without one.
     static func date(_ raw: String) -> Date? {
         if let date = try? Date(raw, strategy: .iso8601) { return date }
@@ -656,13 +663,41 @@ struct ReminderLater: Codable, Hashable, Sendable {
     let moment: ReminderMoment
 
     /// The push's `later`, each read loosely: one the server gets wrong is left out, not the rest.
-    static func list(_ payload: Any?) -> [ReminderLater] {
+    /// On this phone's clock, wherever the server is (`onThisClock`). `pinged`: when its to-do was due.
+    static func list(_ payload: Any?, pinged: Date? = nil, calendar: Calendar = .current) -> [ReminderLater] {
         guard let items = payload as? [[String: Any]] else { return [] }
-        return items.compactMap { item in
+        var fromElsewhere = false
+        let choices: [ReminderLater] = items.compactMap { item in
             guard let label = (item["label"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty,
                   let moment = ReminderMoment(payload: item["moment"]) else { return nil }
+            if let at = moment.date, let raw = (item["moment"] as? [String: Any])?["at"] as? String,
+               let ahead = ReminderMoment.offset(raw), ahead != calendar.timeZone.secondsFromGMT(for: at) { fromElsewhere = true }
             return ReminderLater(label: label, moment: moment)
         }
+        return fromElsewhere ? onThisClock(choices, pinged: pinged, calendar: calendar) : choices
+    }
+
+    /// The starter server's choices, worked out again on this phone's clock. Away from the Mac, its "This
+    /// evening" is 6 there, which can be 2 in the morning here, and only the label shows. A server with
+    /// words of its own keeps the moments it sent.
+    private static func onThisClock(_ choices: [ReminderLater], pinged: Date?, calendar: Calendar) -> [ReminderLater] {
+        let evening = "This evening", morning = "Tomorrow morning", weekend = "This weekend", week = "Next week"
+        guard let anHour = choices.first(where: { $0.label == inAnHour }), let hour = anHour.moment.date,
+              Set(choices.map(\.label)).isSubset(of: [inAnHour, evening, morning, weekend, week]) else { return choices }
+        // When the push went: an hour before its "In an hour", which may have been rounded up by five minutes.
+        let anHourBefore = hour.addingTimeInterval(-3600)
+        let made = pinged.flatMap { (0..<300).contains(anHourBefore.timeIntervalSince($0)) ? $0 : nil } ?? anHourBefore
+        func on(_ days: Int, _ hour: Int) -> ReminderMoment {
+            let day = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: made)) ?? made
+            return .time(calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? day)
+        }
+        let weekday = calendar.component(.weekday, from: made) // 1 is Sunday
+        var here = [anHour]
+        if calendar.component(.hour, from: made) < 16 { here.append(ReminderLater(label: evening, moment: on(0, 18))) }
+        here.append(ReminderLater(label: morning, moment: on(1, 9)))
+        here.append((2...5).contains(weekday) ? ReminderLater(label: weekend, moment: on(7 - weekday, 10))
+                                              : ReminderLater(label: week, moment: on(weekday == 1 ? 1 : 9 - weekday, 9)))
+        return here
     }
 
     /// The server's words for the choice counted from now.

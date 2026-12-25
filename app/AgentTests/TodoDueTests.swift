@@ -94,6 +94,63 @@ struct TodoDueTests {
         }
     }
 
+    /// A ping from a Mac in Denver, as its server writes it, on a phone somewhere else: its evening, morning
+    /// and weekend are the phone's. The label alone shows, and "This evening" could be 2 in the morning.
+    @Test func laterIsOnThisPhonesClockAwayFromTheMac() throws {
+        // Noon on Tuesday, January 5 in Denver.
+        let pinged = try Date("2027-01-05T12:00:00-07:00", strategy: .iso8601)
+        let sent = [("In an hour", "2027-01-05T13:00:00-07:00"), ("This evening", "2027-01-05T18:00:00-07:00"),
+                    ("Tomorrow morning", "2027-01-06T09:00:00-07:00"), ("This weekend", "2027-01-09T10:00:00-07:00")]
+        func payload(_ choices: [(String, String)]) -> [[String: Any]] {
+            choices.map { ["label": $0.0, "moment": ["kind": "time", "at": $0.1]] }
+        }
+        func read(_ choices: [(String, String)], in zone: String, pinged: Date) throws -> [String] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: zone))
+            let style = Date.ISO8601FormatStyle(timeZone: calendar.timeZone)
+            return ReminderLater.list(payload(choices), pinged: pinged, calendar: calendar).map { "\($0.label) \(($0.moment.date ?? .distantPast).formatted(style))" }
+        }
+        #expect(try read(sent, in: "America/Denver", pinged: pinged) == sent.map { "\($0) \($1.replacing("-07:00", with: "-0700"))" })
+        // 7 PM there, so this evening has gone by.
+        #expect(try read(sent, in: "Europe/London", pinged: pinged) == [
+            "In an hour 2027-01-05T20:00:00Z", "Tomorrow morning 2027-01-06T09:00:00Z", "This weekend 2027-01-09T10:00:00Z"])
+        // 4 AM on Wednesday already.
+        #expect(try read(sent, in: "Asia/Tokyo", pinged: pinged) == [
+            "In an hour 2027-01-06T05:00:00+0900", "This evening 2027-01-06T18:00:00+0900",
+            "Tomorrow morning 2027-01-07T09:00:00+0900", "This weekend 2027-01-09T10:00:00+0900"])
+        // Midnight exactly on Saturday the 9th in Kolkata, and two minutes before it: each on its own day.
+        for (minute, morning) in [("2027-01-08T11:30:00-07:00", "2027-01-10"), ("2027-01-08T11:28:00-07:00", "2027-01-09")] {
+            let late = [("In an hour", "2027-01-08T12:30:00-07:00"), ("This evening", "2027-01-08T18:00:00-07:00"),
+                        ("Tomorrow morning", "2027-01-09T09:00:00-07:00"), ("Next week", "2027-01-11T09:00:00-07:00")]
+            let shown = try read(late, in: "Asia/Kolkata", pinged: Date(minute, strategy: .iso8601))
+            #expect(shown.contains("Tomorrow morning \(morning)T09:00:00+0530") && shown.last == "Next week 2027-01-11T09:00:00+0530")
+        }
+        // Another server's own words, and times in UTC, are left as they came.
+        let own = [("In an hour", "2027-01-05T13:00:00-07:00"), ("After lunch", "2027-01-05T14:00:00-07:00")]
+        #expect(ReminderLater.list(payload(own)).map(\.moment) == own.compactMap { ReminderMoment.date($0.1).map(ReminderMoment.time) })
+        let inUTC = [("In an hour", "2027-01-05T20:00:00Z"), ("This evening", "2027-01-06T01:00:00Z")]
+        #expect(ReminderLater.list(payload(inUTC)).map(\.moment) == inUTC.compactMap { ReminderMoment.date($0.1).map(ReminderMoment.time) })
+    }
+
+    /// Later on the notification itself, two hours after a ping from a Mac on another clock: its hour has
+    /// passed, so it's this phone's evening or morning, and the long press offers the same.
+    @Test func laterFromAMacElsewhereIsOurEvening() throws {
+        let pinged = Date.now.addingTimeInterval(-7200)
+        // Three and a half hours from here, whichever zone this runs in.
+        let there = try #require(TimeZone(secondsFromGMT: TimeZone.current.secondsFromGMT() + 12_600))
+        let write = Date.ISO8601FormatStyle(timeZoneSeparator: .colon, timeZone: there)
+        func choice(_ label: String, _ hours: Double) -> [String: Any] {
+            ["label": label, "moment": ["kind": "time", "at": pinged.addingTimeInterval(hours * 3600).formatted(write)]]
+        }
+        let userInfo: [String: Any] = ["reminderId": "r", "title": "Water the beans", "moment": ["kind": "time", "at": pinged.formatted(write)],
+                                       "later": [choice("In an hour", 1), choice("This evening", 5.25), choice("Tomorrow morning", 20.25)]]
+        guard case .reminderLater("r", .time(let next))? = NotificationActions.request(action: NotificationActions.reminderLaterAction, userInfo: userInfo, text: nil)
+        else { Issue.record("Later did nothing"); return }
+        #expect(next > .now)
+        #expect([9, 18].contains(Calendar.current.component(.hour, from: next)) && Calendar.current.component(.minute, from: next) == 0)
+        #expect(ReminderLater.ahead(ReminderLater.list(userInfo["later"], pinged: pinged), pinged: pinged).contains { $0.moment == .time(next) })
+    }
+
     /// Long-pressed the morning after: "Tomorrow morning" was this morning, and said so only once it pinged
     /// again two hours later. Each says its own day by then, also from a server that has no "In an hour".
     @Test func laterFromLastNightSaysItsOwnDay() throws {

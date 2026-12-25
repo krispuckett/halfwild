@@ -21,8 +21,9 @@ struct ReminderNote: Equatable, Sendable {
         guard let id = string("reminderId") else { return nil }
         let words = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let title = string("title") ?? (words.isEmpty ? nil : words) else { return nil }
-        self.init(id: id, title: title, why: string("why"), moment: ReminderMoment(payload: userInfo["moment"]),
-                  dueLabel: string("dueLabel"), threadId: string("threadId"), later: ReminderLater.list(userInfo["later"]))
+        let moment = ReminderMoment(payload: userInfo["moment"])
+        self.init(id: id, title: title, why: string("why"), moment: moment, dueLabel: string("dueLabel"),
+                  threadId: string("threadId"), later: ReminderLater.list(userInfo["later"], pinged: moment?.date))
     }
 
     init(id: String, title: String, why: String? = nil, moment: ReminderMoment? = nil, dueLabel: String? = nil,
