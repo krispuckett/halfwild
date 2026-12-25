@@ -358,9 +358,10 @@ struct VoiceMemoTests {
         let recorder = MemoRecorder(), first = Listener(), second = Listener()
         first.standIn = .init()
         second.standIn = .init()
-        async let one = recorder.recordInIsland(thread: "t1", with: first)
-        async let two = recorder.recordInIsland(thread: "t2", with: second)
-        #expect(await [one, two] == [true, false])
+        // Begun here and now, so it's the first: two let go side by side began in either order.
+        let one = Task.immediate { await recorder.recordInIsland(thread: "t1", with: first) }
+        #expect(await recorder.recordInIsland(thread: "t2", with: second) == false)
+        #expect(await one.value)
         #expect(first.isActive && !second.isActive)
         await recorder.discard()
 
