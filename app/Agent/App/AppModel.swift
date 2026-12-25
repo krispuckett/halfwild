@@ -1373,4 +1373,8 @@ enum VoiceOver {
     /// A test's own ear.
     static var says: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
     static func say(_ words: String) { says(words) }
+
+    /// VoiceOver or Switch Control is on, where stepping to a button takes longer than a button that
+    /// leaves by itself stays. A test's own answer goes here.
+    static var needsTime: () -> Bool = { UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning }
 }

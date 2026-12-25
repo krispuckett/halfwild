@@ -126,7 +126,7 @@ struct TodoList: View {
     private func row(_ placed: TodoItem, in group: TodoGroup, listed: [String: TodoItem]) -> some View {
         let item = checked[placed.id] ?? listed[placed.id] ?? placed
         if undoable.contains(item.id) {
-            UndoLine(words: lettingGo.contains(item.id) ? "Let go: \(item.title)" : "Done: \(item.title)",
+            UndoLine(words: undoWords(item),
                      symbol: lettingGo.contains(item.id) ? "xmark" : "checkmark") { undo(item) }
                 .transition(.opacity)
         } else {
@@ -156,6 +156,7 @@ struct TodoList: View {
         if checked[item.id] != nil { return undo(item) }
         problem = nil
         guard let id = item.agentID else { return }
+        finishUndos()
         let sent = model.changeTodo(id, .done(at: .now))
         let token = taps.tap(item.id)
         Task {
@@ -174,17 +175,37 @@ struct TodoList: View {
         }
     }
 
-    /// Four seconds with its Undo showing, then the row is gone.
+    private func undoWords(_ item: TodoItem) -> String {
+        lettingGo.contains(item.id) ? "Let go: \(item.title)" : "Done: \(item.title)"
+    }
+
+    /// Four seconds with its Undo showing, then the row is gone. With VoiceOver or Switch Control it
+    /// waits for the next one, or for the card to close: nobody got to it in four seconds.
     private func waitForUndo(_ item: TodoItem, token: UUID) async {
+        VoiceOver.say("\(undoWords(item)). Undo is available.")
+        guard !VoiceOver.needsTime() else { return }
         try? await Task.sleep(for: .seconds(4))
         guard taps.isLatest(token, for: item.id), undoable.contains(item.id) else { return }
         taps.finish(token, for: item.id)
+        moving { leave(item.id) }
+    }
+
+    /// The Undos that waited for VoiceOver or Switch Control go as another to-do is done or let go.
+    private func finishUndos() {
+        guard VoiceOver.needsTime(), !undoable.isEmpty else { return }
         moving {
-            checked[item.id] = nil
-            undoable.remove(item.id)
-            lettingGo.remove(item.id)
-            gone.insert(item.id)
+            for id in undoable {
+                taps.clear(id)
+                leave(id)
+            }
         }
+    }
+
+    private func leave(_ id: String) {
+        checked[id] = nil
+        undoable.remove(id)
+        lettingGo.remove(id)
+        gone.insert(id)
     }
 
     /// Open again on the server (POST reminders/:id/reopen), at its own moment: one with no
@@ -207,6 +228,7 @@ struct TodoList: View {
     private func letGo(_ item: TodoItem) {
         guard let id = item.agentID else { return }
         problem = nil
+        finishUndos()
         let sent = model.changeTodo(id, .letgo)
         let token = taps.tap(item.id)
         moving {

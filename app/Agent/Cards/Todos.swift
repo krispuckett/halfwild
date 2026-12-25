@@ -356,9 +356,12 @@ extension AppModel {
     }
 
     /// Done or Let go by hand, on the page or a to-do's own: its Undo waits on the To-dos page for
-    /// six seconds.
+    /// six seconds. With VoiceOver or Switch Control that was over before you got to it, so there it
+    /// stays until the next Done or until you leave the page (TodosPage).
     func offerUndo(_ undo: TodoUndo) {
         todoUndo = undo
+        VoiceOver.say("\(undo.words). Undo is available.")
+        guard !VoiceOver.needsTime() else { return }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
             if self?.todoUndo == undo { self?.todoUndo = nil }

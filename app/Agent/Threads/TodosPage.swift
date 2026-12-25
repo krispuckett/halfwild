@@ -166,6 +166,10 @@ struct TodosPage: View {
         .task {
             if model.agentReminders == nil { await model.refreshTodos() }
         }
+        .onDisappear {
+            // One that waits for VoiceOver or Switch Control has no clock of its own (offerUndo).
+            if VoiceOver.needsTime() { model.todoUndo = nil }
+        }
         .onChange(of: model.agentReminders) {
             // Once the server's list leaves out what was ticked here, it needn't be held out.
             let listed = Set((model.agentReminders ?? []).filter(\.isOpen).map(\.id))

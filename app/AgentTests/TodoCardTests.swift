@@ -107,6 +107,37 @@ struct TodoCardTests {
         #expect(model.agentReminders?.first?.title == "Call the plumber")
     }
 
+    /// A to-do's Undo leaves by itself after six seconds, and waits for VoiceOver and Switch Control:
+    /// until the next one, or until the page is left. It's said either way.
+    @Test func theUndoWaitsForVoiceOver() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var heard: [String] = []
+        let (says, needsTime) = (VoiceOver.says, VoiceOver.needsTime)
+        VoiceOver.says = { heard.append($0) }
+        defer { (VoiceOver.says, VoiceOver.needsTime) = (says, needsTime) }
+        let model = AppModel(client: StandInClient(), offlineFolder: folder), quick = AppModel(client: StandInClient(), offlineFolder: folder)
+        model.agentReminders = [AgentReminder(id: "r3", title: "Water the beans")]
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: NavigationStack { TodosPage(open: { _ in }) }.environment(model))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        VoiceOver.needsTime = { false }
+        quick.offerUndo(.done(["Call Sam"], ids: ["r1"]))
+        VoiceOver.needsTime = { true }
+        model.offerUndo(.letGo("Call Ana", id: "r2"))
+        #expect(heard == ["Done: Call Sam. Undo is available.", "Let go: Call Ana. Undo is available."])
+        try await Task.sleep(for: .seconds(6.5))
+        #expect(quick.todoUndo == nil && model.todoUndo?.ids == ["r2"])
+        model.offerUndo(.done(["Water the beans"], ids: ["r3"]))
+        #expect(model.todoUndo?.ids == ["r3"])
+        window.rootViewController = nil
+        await until { model.todoUndo == nil }
+        #expect(model.todoUndo == nil)
+    }
+
     private static func fields(in view: UIView) -> [UITextView] {
         (view as? UITextView).map { [$0] } ?? view.subviews.flatMap(fields)
     }
