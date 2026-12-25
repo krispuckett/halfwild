@@ -519,17 +519,21 @@ function noteConnected(id: string, pretend = false) {
   jobs.forgetNote("keep-running");
 }
 
-/** Notes an iPhone that connected between two of a coding agent's commands, when nobody was looking, and answers whether one did. A link from long ago says nothing about who's connected since. */
-export async function catchUp(): Promise<boolean> {
+/**
+ * Notes an iPhone that connected between two of a coding agent's commands, when nobody was looking, and answers whether
+ * one did. `early`: one that's still on its first hello counts too, as the pretend one always does. A link from long ago
+ * says nothing about who's connected since.
+ */
+export async function catchUp(early = false): Promise<boolean> {
   const pretend = jobs.justNoted("pairing", "simulator");
   const now = pretend || jobs.justNoted("pairing", "iphone") ? await server.progress().catch(() => undefined) : undefined;
-  if (now?.stage !== "ready" || !now.phone) return false;
+  if (!now?.phone || !(now.stage === "ready" || early || pretend)) return false;
   noteConnected(now.phone.id, pretend);
   return true;
 }
 
-/** Only the pretend iPhone is connected, out of all the server's phones. */
-export const onlyPretend = (phones: server.PhoneRow[]) => phones.every((p) => jobs.noteText("connected").split("\n").includes(`simulator ${p.id}`));
+/** These are the pretend iPhone, and no other. */
+export const onlyPretend = (phones: { id: string }[]) => phones.every((p) => jobs.noteText("connected").split("\n").includes(`simulator ${p.id}`));
 
 /** Whether the app on this iPhone has a connection. Without a note of any, it's the one iPhone there is, and it has. */
 async function isConnected(phone: here.Phone): Promise<boolean> {
@@ -544,6 +548,8 @@ async function isConnected(phone: here.Phone): Promise<boolean> {
 async function onItsWay(g: Guide): Promise<boolean> {
   const now = await server.progress().catch(() => undefined);
   if (!now || now.stage === "idle" || now.stage === "ready") return false;
+  // The pretend one, not done yet when a real one is set up.
+  if (isOnRoad() && (now.phone ? onlyPretend([now.phone]) : jobs.justNoted("pairing", "simulator"))) return false;
   // The app changed before the phone opened it, so it's built and put on first. Or the phone wouldn't open it yet, so that's
   // tried again. One the guide never put there is left as it is.
   if (now.stage === "waiting" && jobs.hasNote("installed") && (jobs.hasNote("unopened") || !jobs.noteEnds("installed", `|${appNow()}`))) return false;
