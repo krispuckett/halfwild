@@ -853,8 +853,8 @@ test("a coding agent with two iPhones plugged in puts the app on the one that's 
   mac.set({ iphone: JSON.stringify({ result: { devices: both } }) });
   let { need } = await coder(mac, ["phone"]);
   assert.deepEqual([need.at, need.then], ["which-iphone", `./halfwild phone --phone "<Sam's iPhone|Pat's iPhone>"`]);
-  // Short, so its build is still going and the next command names the iPhone again.
-  for (let i = 0; i < 20 && need.needs !== null; i++) need = (await coder(mac, following(need.then, "Pat's iPhone"), { HALFWILD_PATIENCE: "1", SLOW: "3" })).need;
+  // Short, so its build is still going and the next command names the iPhone again. Nothing else is asked: Robin runs already.
+  for (let i = 0; i < 20 && need.needs !== null; i++) need = (await coder(mac, following(need.then, "Pat's iPhone"), { HALFWILD_PATIENCE: "1", SLOW: "3" })).need, assert.notEqual(need.at, "keep-running");
   // It's new there, so it's connected as well. After that it stays connected.
   assert.match(need.say, /^Robin is on Pat's iPhone and connected\.$/);
   const links = () => mac.calls().filter((l) => /process launch .*--payload-url/.test(l)).map((l) => l.match(/--device (\S+)/)![1]);

@@ -611,7 +611,8 @@ export async function phone(g: Guide, picked?: here.Phone): Promise<{ kept: bool
   if (!it) return "simulator";
   await sign(g);
   await putOnPhone(g, it);
-  const kept = await keep(g);
+  // Whoever was asked which iPhone has the agent running already.
+  const kept = picked ? false : await keep(g);
   const link = await server.pairingLink();
   jobs.note("pairing", "iphone");
   const open = await openApp(g, it, link);
