@@ -17,7 +17,8 @@ import { halfwild, run } from "./this-mac.ts";
 const key = () => loadConfig().macToken ?? loadConfig().token ?? "";
 const url = (path: string) => `http://127.0.0.1:${loadConfig().port}/app/v1/${path}`;
 
-export type Health = { name: string; model: string; agent?: { id: string; label: string; state: string; auth?: string; access?: string; problem?: { code: string; message: string } | null } };
+/** `code` is the mark of the code it started with (code.ts). A server from before that has none. */
+export type Health = { name: string; model: string; code?: string; agent?: { id: string; label: string; state: string; auth?: string; access?: string; problem?: { code: string; message: string } | null } };
 
 /** GET health. Nothing when nobody answers, or when whoever does isn't ours. */
 export async function health(host?: string): Promise<Health | undefined> {

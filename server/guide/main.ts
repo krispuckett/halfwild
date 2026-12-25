@@ -14,6 +14,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { codeMark } from "../code.ts";
 import { changeConfig, dailyReplies, file, httpsPort, loadConfig, pairingHost, type AgentSettings } from "../config.ts";
 import { configModelLine, makeAgent } from "../agents/index.ts";
 import { access, agentName, choose, claudeParts, getClaudeParts, hasPrice, inSwitch, introduce, isBegun, isProven, noServer, openAccessWindow, openKeyWindow, planIsHere, prove, ready, save, settingsNow, signInLine, toolKey, type Guide } from "./agent-steps.ts";
@@ -152,12 +153,12 @@ function repliesToday(): number {
   } catch { return 0; }
 }
 
-/** Whether the running server is on these settings. One that started before a change isn't. */
+/** Whether the running server is on these settings and this code. One that started before a change isn't. */
 function isOn(health: server.Health, settings: AgentSettings): boolean {
   const agent = makeAgent(settings);
   // Codex and Antigravity choose their own model as they go, so it's only held to one that was asked for.
   const named = settings.model || ["claude", "api", "fake"].includes(agent.id);
-  return health.name === loadConfig().name && health.agent?.id === agent.id && health.agent.label === agent.label && health.agent.auth === agent.auth && (!agent.folder || health.agent.access === agent.access) && (!named || health.model === agent.model);
+  return health.code === codeMark() && health.name === loadConfig().name && health.agent?.id === agent.id && health.agent.label === agent.label && health.agent.auth === agent.auth && (!agent.folder || health.agent.access === agent.access) && (!named || health.model === agent.model);
 }
 
 /** Mends what's wrong, then says how things are in a few lines. Nothing here costs anything. */
@@ -170,7 +171,7 @@ async function status(g: Guide, justStarted: boolean, already?: string) {
   if (JSON.stringify(settings) !== JSON.stringify(settingsNow())) { await save(settings); await server.restart(); }
   await claudeParts(g, settings);
   let health = await server.health();
-  // The server looked before this did, or it's still on settings from before a change.
+  // The server looked before this did, or it's still on settings or code from before a change.
   if (health && (health.agent?.state === "problem" || !isOn(health, settings))) { await server.restart(); health = await server.health(); }
   if (!health) throw noServer();
   if (isOnRoad()) await road(g);

@@ -35,6 +35,7 @@ import { Todos, TodoError, pingName, pingPayload, startPings, stillAhead } from 
 import { zoneFrom } from "./zone.ts";
 import { Activities } from "./activities.ts";
 import { daysLeft, ensureCert, trustLine, RENEW_DAYS } from "./tls.ts";
+import { codeMark } from "./code.ts";
 import { mac } from "./mac.ts";
 import { lockLogs, log, logError } from "./log.ts";
 
@@ -49,6 +50,8 @@ log(modelLine(agent));
 if (!config.macToken) changeConfig((c) => { c.macToken = newToken(); });
 // A daily limit that can't be read is said now, before it's needed.
 dailyReplies();
+/** The code this server started with, for ./halfwild on this Mac. */
+const code = codeMark();
 const store = new Store(file("data.db"), config.name);
 // Every message is in it, so it's readable by this account alone. So are the person's own line in
 // persona.md, and the photos, files and memos in workspace/.
@@ -202,7 +205,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
 
   if (method === "GET" && path === "health") {
     return json(res, 200, { ok: true, name: config.name, model: agent.model, now: new Date().toISOString(),
-      features: features(), agent: state.health(), reads: reads(), mac });
+      features: features(), agent: state.health(), reads: reads(), mac,
+      ...(caller.id === "mac" ? { code } : {}) });
   }
   if (method === "GET" && path === "threads") {
     return json(res, 200, { threads: store.threads().map(threadJSON) });

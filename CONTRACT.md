@@ -102,6 +102,8 @@ The starter's check is free: it asks whether the key, the program and the model 
 
 `mac` is the computer the server runs on: `name`, as its owner named it, and `command`, the full path to `./halfwild` there, written so it can be pasted whole. The app keeps both, and uses `command` in its own words when one tells the person to run something.
 
+To `./halfwild` on the Mac itself, the starter also answers `code`, a short mark of the code it started with. When the files have changed since, `./halfwild` starts the server again. A phone never gets it, and your server can leave it out.
+
 The app asks this to learn whether your server can be reached. Any answer counts as reachable, except a 502, 503, 504 or 520 to 530 with no `{"error"}` body, which reads as a tunnel's error page. While your server can't be reached, what the person sends waits in the app's outbox and goes when it's back.
 
 ### Connect

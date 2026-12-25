@@ -433,6 +433,23 @@ test("a server that's on another agent than config.json says is started again", 
   assert.ok(!/billed|hello/.test(out), "looking at how things are never asks for money");
 }));
 
+test("a server from before an update is started again on the new code, once", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  await practicing(mac);
+  const { port, macToken } = config(mac);
+  const updated = async () => (await (await fetch(`http://127.0.0.1:${port}/app/v1/health`, { headers: { authorization: `Bearer ${macToken}` } })).json() as any).updated;
+  const starts = () => mac.read("server/logs/server.log").match(/is listening/g)!.length;
+  // What a git pull leaves: other words in the same file, with the old server still running.
+  const path = join(mac.kit, "server/server.ts");
+  writeFileSync(path, readFileSync(path, "utf8").replace("{ ok: true, name: config.name", "{ ok: true, updated: true, name: config.name"));
+  assert.equal(await updated(), undefined);
+  const before = starts();
+  assert.equal((await coder(mac, [])).need.at, "done");
+  assert.equal(await updated(), true);
+  assert.equal(starts(), before + 1);
+  assert.equal((await coder(mac, [])).need.at, "done");
+  assert.equal(starts(), before + 1, "nothing changed since, so it was left alone");
+}));
+
 /** The Claude Code on this pretend Mac. It says hello to anything. `near`: only where its installer puts it, before the Terminal knows its name. */
 function withClaude(mac: Mac, near = false, first: object[] = []) {
   const path = join(temp("halfwild fixture"), "hello.jsonl"), text = "Hi Sam, I'm here.";
