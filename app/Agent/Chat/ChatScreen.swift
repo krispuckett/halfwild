@@ -140,7 +140,7 @@ struct ChatScreen: View {
                     // No swipe-up line above the field: it drew over whatever scrolled under it. The swipe itself
                     // is unchanged.
                     Composer(text: draft, focused: $composerFocused, attachments: attachments, attachMode: $attachMode,
-                             restingHeight: $composerHeight, isResponding: conversation.isResponding,
+                             restingHeight: roomForTheBar(conversation), isResponding: conversation.isResponding,
                              placeholder: model.isOnMessages ? "Message \(Brand.name)" : "Message this thread",
                              quote: conversation.replyingTo,
                              quoteWords: conversation.replyingTo.map(conversation.quotedWords),
@@ -248,6 +248,19 @@ struct ChatScreen: View {
         // -demoUpcoming YES: the card open, for screenshots. The same gate the swipe flips.
         .task { if Self.demoUpcoming != nil { upcomingOpen = true } }
         #endif
+    }
+
+    /// The room kept over the bar. The first message of a thread, sent from a starter, opens the bar's second
+    /// row while the starters fade: they ride up with it, where they had jumped. The thread's own list keeps
+    /// to its own way of following the bar.
+    private func roomForTheBar(_ conversation: Conversation) -> Binding<CGFloat> {
+        Binding { composerHeight } set: { height in
+            if conversation.isResponding, conversation.entries.count <= 2, !reduceMotion {
+                withAnimation(Theme.spring) { composerHeight = height }
+            } else {
+                composerHeight = height
+            }
+        }
     }
 
     private struct Failed: Equatable {
