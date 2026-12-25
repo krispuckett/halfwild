@@ -133,6 +133,8 @@ struct TodoCardTests {
         #expect(quick.todoUndo == nil && model.todoUndo?.ids == ["r2"])
         model.offerUndo(.done(["Water the beans"], ids: ["r3"]))
         #expect(model.todoUndo?.ids == ["r3"])
+        // Turned off before the page is left: the Undo stayed for good.
+        VoiceOver.needsTime = { false }
         window.rootViewController = nil
         await until { model.todoUndo == nil }
         #expect(model.todoUndo == nil)

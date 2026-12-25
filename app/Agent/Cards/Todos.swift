@@ -321,6 +321,9 @@ struct TodoUndo: Equatable {
     let ids: [String]
     let words: String
     let at = Date()
+    /// VoiceOver or Switch Control was on as it was offered: it has no clock, and goes as the page is left. Settled
+    /// then: with VoiceOver turned off before the page was left, the Undo stayed for good.
+    var waits = false
 
     static func done(_ titles: [String], ids: [String]) -> TodoUndo {
         TodoUndo(ids: ids, words: titles.count == 1 ? "Done: \(titles[0])" : "Done: \(titles.count) to-dos")
@@ -361,10 +364,12 @@ extension AppModel {
     /// Done or Let go by hand, on the page or a to-do's own: its Undo waits on the To-dos page for
     /// six seconds. With VoiceOver or Switch Control that was over before you got to it, so there it
     /// stays until the next Done or until you leave the page (TodosPage).
-    func offerUndo(_ undo: TodoUndo) {
+    func offerUndo(_ offered: TodoUndo) {
+        var undo = offered
+        undo.waits = VoiceOver.needsTime()
         todoUndo = undo
         VoiceOver.say("\(undo.words). Undo is available.")
-        guard !VoiceOver.needsTime() else { return }
+        guard !undo.waits else { return }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
             if self?.todoUndo == undo { self?.todoUndo = nil }

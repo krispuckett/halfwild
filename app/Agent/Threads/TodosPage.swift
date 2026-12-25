@@ -168,7 +168,7 @@ struct TodosPage: View {
         }
         .onDisappear {
             // One that waits for VoiceOver or Switch Control has no clock of its own (offerUndo).
-            if VoiceOver.needsTime() { model.todoUndo = nil }
+            if model.todoUndo?.waits == true { model.todoUndo = nil }
         }
         .onChange(of: model.agentReminders) {
             // Once the server's list leaves out what was ticked here, it needn't be held out.
