@@ -66,8 +66,12 @@ struct MemoBubbleTests {
         model.heard(nil)
         await until { await asked() == 2 }
         #expect(await asked() == 2)
-        // In already, it isn't asked for again.
-        #expect(try await AudioClips.load(.path(path), client: client).duration == 1)
+        // In already, it isn't asked for again. Read with a Mac out of reach, which has nothing to give: with
+        // this one it was asked for a third time when it wasn't in yet.
+        let none = StandInClient()
+        func kept() async -> Double? { try? await AudioClips.load(.path(path), client: none).duration }
+        await until { await kept() == 1 }
+        #expect(await kept() == 1)
         model.heard(URLError(.cannotConnectToHost))
         model.heard(nil)
         try await Task.sleep(for: .milliseconds(200))

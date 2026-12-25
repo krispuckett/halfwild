@@ -228,13 +228,17 @@ struct ThreadViewTests {
         model.heard(URLError(.cannotConnectToHost))
         let path = "/app/v1/uploads/\(UUID().uuidString).jpg"
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: MessagePhoto(path: path).environment(model))
+        let host = UIHostingController(rootView: MessagePhoto(path: path).environment(model))
+        window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }
         func asked() async -> Int { await client.log.count { $0 == "photo \(path)" } }
         await until { await asked() == 1 }
         try await Task.sleep(for: .milliseconds(200))
         #expect(await asked() == 1)
+        // The row's own size says whether the photo is in: it gives way to little room, and the wait for one doesn't.
+        func isIn() -> Bool { host.sizeThatFits(in: CGSize(width: 20, height: 20)).width < 200 }
+        #expect(!isIn())
 
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { $0.fill(CGRect(x: 0, y: 0, width: 40, height: 40)) }
         await client.set(photo: picture.pngData())
@@ -242,9 +246,10 @@ struct ThreadViewTests {
         model.heard(nil)
         await until { await asked() == 2 }
         #expect(await asked() == 2)
-        // In already, it isn't asked for again.
-        await until { await model.image(path) != nil }
-        try await Task.sleep(for: .milliseconds(100))
+        // In already, it isn't asked for again. The model isn't asked whether it's in: that was a third time
+        // when it wasn't yet.
+        await until { isIn() }
+        #expect(isIn())
         model.heard(URLError(.cannotConnectToHost))
         model.heard(nil)
         try await Task.sleep(for: .milliseconds(200))
