@@ -283,6 +283,8 @@ struct ChatScreen: View {
     /// accessibility action).
     private func closeUpcoming() {
         guard upcomingOpen else { return }
+        // First, or it went in one frame with the row that was being written.
+        RootView.dropKeyboard()
         todosFull = false
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         withAnimation(reduceMotion ? Theme.content : Theme.panelExpand) { upcomingOpen = false }
@@ -302,6 +304,7 @@ struct ChatScreen: View {
 
     private func closeTodosPage() {
         guard todosFull else { return }
+        RootView.dropKeyboard()
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         withAnimation(reduceMotion ? Theme.content : Theme.panelExpand) { todosFull = false }
     }
