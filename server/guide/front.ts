@@ -59,6 +59,9 @@ export interface Front {
   close(last?: string): void;
 }
 
+/** A flag's value as it's typed in a command: in quotes when it holds anything the shell would read. */
+const inCommand = (value: string, bare = value) => (/^[\w./:@-]+$/.test(bare) ? value : `"${value.replace(/["\\$`]/g, "\\$&")}"`);
+
 /** Flags with nothing after them. */
 export const BARE = new Set(["hello"]);
 
@@ -119,7 +122,7 @@ export class Agent implements Front {
   }
 
   private command(more = "") {
-    const flags = [...this.carry].map(([flag, value]) => (value === "yes" && BARE.has(flag) ? `--${flag}` : `--${flag} ${/^[\w./:@-]+$/.test(value) ? value : `"${value.replace(/["\\$`]/g, "\\$&")}"`}`));
+    const flags = [...this.carry].map(([flag, value]) => (value === "yes" && BARE.has(flag) ? `--${flag}` : `--${flag} ${inCommand(value)}`));
     return [COMMAND, this.verb, ...flags, more].filter(Boolean).join(" ");
   }
   /** From here on, the next command is this one. */
@@ -144,7 +147,7 @@ export class Agent implements Front {
     }
     throw new Needed({
       at: q.at, needs: "answer", say: this.say([...q.text, ...(q.usual === undefined ? [] : [q.usual ? `Or leave it as ${q.usual}.` : "You can skip this."])]), ...(q.usual === undefined ? {} : { usual: q.usual }), ...(q.choices ? { choices: q.choices } : {}), ...q.more,
-      then: this.command(q.flag && BARE.has(q.flag) ? `--${q.flag}` : q.flag && `--${q.flag} ${q.choices ? `<${q.choices.join("|")}>` : '"<their answer>"'}`),
+      then: this.command(q.flag && BARE.has(q.flag) ? `--${q.flag}` : q.flag && `--${q.flag} ${q.choices ? inCommand(`<${q.choices.join("|")}>`, q.choices.join("")) : '"<their answer>"'}`),
     });
   }
 

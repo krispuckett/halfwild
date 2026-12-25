@@ -1257,7 +1257,8 @@ case $cmd in
   pair) pair "$@" ;;
   push) push "$@" ;;
   verify) verify "$@" ;;
-  phone) if (( $# )) && [[ $1 != --json ]]; then phone "$@"; else guide phone "$@"; fi ;;
+  # The guide's own flags, which it gives a coding agent for its next command, go to the guide too.
+  phone) if (( $# )) && [[ $1 != --(json|phone|team|keep-running)(|=*) ]]; then phone "$@"; else guide phone "$@"; fi ;;
   _do) do_piece "$@" ;;
   help|-h|--help) usage "$@" ;;
   *)

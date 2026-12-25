@@ -89,7 +89,7 @@ case $me in
         [ -f "$S/iphone" ] || { echo '{"result":{"devices":[]}}' > "$out"; [ -f "$S/iphone-comes" ] && later "mv '$S/iphone-comes' '$S/iphone'"; exit 0; }
         mode=disabled; [ -f "$S/developer" ] && mode=enabled
         [ -f "$S/developer" ] || later "touch '$S/developer'"
-        sed "s/MODE/$mode/" "$S/iphone" > "$out" ;;
+        sed "s/MODE/$mode/g" "$S/iphone" > "$out" ;;
       "devicectl device install app"*) [ -f "$S/install-fails" ] && { rm "$S/install-fails"; echo "The device was locked" >&2; exit 1; }; exit 0 ;;
       "devicectl device process launch"*)
         if [ -f "$S/untrusted" ]; then

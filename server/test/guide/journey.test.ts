@@ -793,6 +793,18 @@ test("the app is put on a connected iPhone again with no code to scan", onMac, (
   assert.equal(mac.calls().filter((l) => /xcodebuild .*build$/.test(l)).length, 3);
 }));
 
+test("a coding agent with two iPhones plugged in puts the app on the one that's picked, by following only what it's told", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  await practicing(mac);
+  const both = [iphone(), iphone("Pat's iPhone", "27.2", "00008150-0002")].flatMap((one) => JSON.parse(one).result.devices);
+  mac.set({ iphone: JSON.stringify({ result: { devices: both } }) });
+  let { need } = await coder(mac, ["phone"]);
+  assert.deepEqual([need.at, need.then], ["which-iphone", `./halfwild phone --phone "<Sam's iPhone|Pat's iPhone>"`]);
+  // Short, so its build is still going and the next command names the iPhone again.
+  for (let i = 0; i < 20 && need.needs !== null; i++) need = (await coder(mac, following(need.then, "Pat's iPhone"), { HALFWILD_PATIENCE: "1", SLOW: "3" })).need;
+  assert.match(need.say, /^Robin is .*on Pat's iPhone\b/);
+  assert.ok(mac.calls().some((l) => l.includes("device install app --device 00008150-0002")));
+}));
+
 test("./halfwild phone builds the app again after a window was closed partway, whenever that was", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set({ teams: team(true) });
   await practicing(mac);
