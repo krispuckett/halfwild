@@ -138,6 +138,12 @@ export function suite(bench: Bench) {
     assert.ok(!sent.includes("nobody-else-should-see-this"), "and nothing from the server's own environment");
   });
 
+  it("append", "someone away from the Mac is told of on their own clock", async (r, { asked }) => {
+    const heard = await r.send("What time is it?", { timeZone: "Asia/Kathmandu" });
+    assert.equal(heard.at(-1)!.event, "done", JSON.stringify(heard.at(-1)));
+    assert.match(asked()[0], /It's now .*\+05:45, Asia\/Kat/);
+  });
+
   it("append", "the words a message is about reach it", async (r, { asked }) => {
     const id = r.store.addReply("messages", "Bring a trowel and gloves.", [], "suite-quoted", 1);
     const heard = await r.send("What's this?", { quote: { id, excerpt: "trowel", passage: true } });

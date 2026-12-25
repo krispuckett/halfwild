@@ -65,24 +65,24 @@ export class Connect {
 
   /** POST connect with no token: the code from the link is what lets it in. */
   async withCode(req: IncomingMessage, res: ServerResponse) {
-    const { code, clientId, phone } = await body(req, LIMIT);
+    const { code, clientId, phone, timeZone } = await body(req, LIMIT);
     if (code === undefined) throw new HttpError(404, "not found");
     const traded = this.phones.trade(code, clientId, phoneInfo(phone));
     log(traded.again ? `${traded.phone.name} (${traded.phone.id}) asked again with its code.` : `${traded.phone.name} (${traded.phone.id}) paired.`);
     // The code is used now, so the Mac isn't waiting for it any more.
     if (!traded.again) this.attempt = { stage: "trusted", phone: traded.phone };
     if (!traded.again && this.practice("drop")) { res.destroy(); return; }
-    await this.run(res, traded.phone, traded.token);
+    await this.run(res, traded.phone, timeZone, traded.token);
   }
 
   /** POST connect with a token: a phone trying again, or one that opened an older link. */
   async withToken(req: IncomingMessage, res: ServerResponse, caller: Caller) {
-    const { phone } = await body(req, LIMIT);
+    const { phone, timeZone } = await body(req, LIMIT);
     this.phones.describe(caller.id, phoneInfo(phone));
-    await this.run(res, caller);
+    await this.run(res, caller, timeZone);
   }
 
-  private async run(res: ServerResponse, phone: Caller, token?: string) {
+  private async run(res: ServerResponse, phone: Caller, timeZone?: string, token?: string) {
     const stream = this.open(phone.id, res);
     const attempt: Attempt = { stage: "trusted", phone };
     // While a code waits, a phone that's paired already isn't the one the Mac is waiting for. The
@@ -111,7 +111,7 @@ export class Connect {
           if (event === "done") { attempt.stage = "ready"; stream.emit("done", { id: data.id, first: true, durationMs: data.durationMs }); }
           if (event === "error") problem({ stage: "hello", ...data });
         },
-      });
+      }, timeZone);
       if (!said) { attempt.stage = "ready"; stream.emit("done", { first: false }); }
     } finally { stream.close(); }
   }

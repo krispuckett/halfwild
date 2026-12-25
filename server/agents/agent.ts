@@ -72,13 +72,15 @@ export type Turn = {
   threadId: string;
   /** The send's clientId: the same again when a turn is retried. */
   turnId: string;
+  /** The person's time zone by name, "America/New_York"; this computer's when left out. The time there is in `notes`, and the to-do tools go by it already. */
+  timeZone?: string;
   /** For the system or developer slot, and the same words every turn: the voice (left out for an agent in its own folder), cards, to-dos. */
   instructions: string;
   /** The conversation strictly before this message, oldest first. Use it all when there's no session. */
   history: { role: "person" | "agent"; text: string }[];
   message: {
     text: string;
-    /** True now and not worth remembering: the time, which message or to-do this answers, that this was a voice memo. */
+    /** True now and not worth remembering: the time where they are, which message or to-do this answers, that this was a voice memo. */
     notes: string[];
     images: TurnImage[];
     files: TurnFile[];

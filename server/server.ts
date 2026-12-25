@@ -32,6 +32,7 @@ import { HttpError, body, idFrom, json } from "./http.ts";
 import { saveMedia, saveAudio, serveUpload, Refused, sendBody } from "./media.ts";
 import { mayPass, send as sendPush, replyPayload, wakePayload, type PushKind } from "./apns.ts";
 import { Todos, TodoError, pingName, pingPayload, startPings, stillAhead } from "./todos.ts";
+import { zoneFrom } from "./zone.ts";
 import { Activities } from "./activities.ts";
 import { daysLeft, ensureCert, trustLine, RENEW_DAYS } from "./tls.ts";
 import { mac } from "./mac.ts";
@@ -303,23 +304,24 @@ async function reminders(read: () => Promise<Record<string, any>>, res: ServerRe
     const b = await read();
     if (typeof b.clientId !== "string" || !b.clientId || typeof b.title !== "string") throw new HttpError(400, "A to-do needs a clientId and words.");
     if (b.placeId || b.desk === true) throw new HttpError(400, "This server keeps to-dos by time only, not by place or desk.");
-    return answer(todos.create({ clientId: b.clientId, title: b.title, due: typeof b.due === "string" ? b.due : null,
+    return answer(todos.create({ clientId: b.clientId, title: b.title, due: typeof b.due === "string" ? b.due : null, zone: zoneFrom(b.timeZone),
       notes: typeof b.notes === "string" ? b.notes : undefined, origin: { kind: "typed", label: "You added it" } }));
   }
   if (method === "POST" && path === "reminders/update") {
-    const { card, op } = await read();
-    const result = todos.update(card, typeof op === "string" ? op : "state");
+    const { card, op, timeZone } = await read();
+    const result = todos.update(card, typeof op === "string" ? op : "state", zoneFrom(timeZone));
     return json(res, 200, { state: result.state, ...(result.reminder ? { reminder: todos.json(result.reminder) } : {}) });
   }
   const m = path.match(/^reminders\/([^/]+)(?:\/(done|later|reopen|letgo|remove|stop))?$/);
   if (!m || (method === "PATCH") !== !m[2] || (method !== "PATCH" && method !== "POST")) return json(res, 404, { error: "not found" });
   const id = idFrom(m[1]);
   const b = await read();
+  const zone = zoneFrom(b.timeZone);
   switch (m[2]) {
-    case undefined: return answer(todos.patch(id, b));
+    case undefined: return answer(todos.patch(id, b, zone));
     case "done": return answer(todos.done(id));
-    case "later": return answer(todos.later(id, stillAhead(b.moment)));
-    case "reopen": return answer(todos.reopen(id, b.moment));
+    case "later": return answer(todos.later(id, stillAhead(b.moment, new Date(), zone), zone));
+    case "reopen": return answer(todos.reopen(id, b.moment, zone));
     case "letgo": return answer(todos.letgo(id));
     case "remove": todos.remove(id); return answer(undefined);
     // The agent doesn't do to-dos itself here, so there's nothing to stop; the to-do stays.

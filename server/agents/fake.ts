@@ -36,7 +36,7 @@ import { loadConfig, type AgentSettings } from "../config.ts";
 import { AgentError, CODES, onStop, type Agent, type AgentEvent, type Code, type Turn } from "./agent.ts";
 import { steps } from "./words.ts";
 import { seconds } from "../media.ts";
-import { localISO } from "../todos.ts";
+import { Zone, zoneFrom } from "../zone.ts";
 import { cut } from "../store.ts";
 
 /** What connecting should do on purpose: `{agent: "auth"}`, `{slow: "70"}`. Empty most of the time. */
@@ -113,9 +113,9 @@ export function fakeHello(instructions: string): string {
 
 /**
  * The to-do in "remind me to call the dentist tomorrow at 9": its words, and a due time when the
- * words give one (in N minutes or hours, tomorrow, at a time). Nil without "remind me".
+ * words give one (in N minutes or hours, tomorrow, at a time), on the clock in `zone`. Nil without "remind me".
  */
-export function fakeTodo(text: string, now = new Date()): { title: string; due?: string } | null {
+export function fakeTodo(text: string, now = new Date(), zone = new Zone()): { title: string; due?: string } | null {
   const asked = text.match(/\bremind me (?:to |about )?(.+)/i);
   if (!asked) return null;
   let rest = asked[1];
@@ -131,17 +131,18 @@ export function fakeTodo(text: string, now = new Date()): { title: string; due?:
   if (after) {
     due = new Date(now.getTime() + Number(after[1]) * (after[2].toLowerCase() === "hour" ? 3_600_000 : 60_000));
   } else if (tomorrow || clock) {
-    due = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (tomorrow ? 1 : 0), 9);
+    let hour = 9;
     if (clock) {
-      let hour = Number(clock[1]) % 12;
+      hour = Number(clock[1]) % 12;
       if (clock[3]?.toLowerCase() === "pm" || (!clock[3] && hour < 7)) hour += 12;
-      due.setHours(hour, Number(clock[2] ?? 0));
-      if (!tomorrow && due <= now) due.setDate(due.getDate() + 1);
     }
+    const on = (days: number) => zone.on(now, days, hour, Number(clock?.[2] ?? 0));
+    due = on(tomorrow ? 1 : 0);
+    if (clock && !tomorrow && due <= now) due = on(1);
   }
   const words = rest.replace(/\s+/g, " ").replace(/^[\s,]+|[\s,.!?]+$/g, "");
   const title = words ? words[0].toUpperCase() + words.slice(1) : "Something you asked about";
-  return { title, ...(due ? { due: localISO(due) } : {}) };
+  return { title, ...(due ? { due: zone.iso(due) } : {}) };
 }
 
 /** The change asked for in "rename the dentist one to Call the vet" or "let go of the dentist one", as the to-do tool it needs. Nil without either. */
@@ -198,7 +199,7 @@ async function* answer(turn: Turn): AsyncGenerator<AgentEvent> {
     answered = given ? tool.run(given) : "No to-do has those words.";
     await pause(150, signal);
   };
-  const todo = fakeTodo(text);
+  const todo = fakeTodo(text, new Date(), zoneFrom(turn.timeZone));
   const change = todo ? null : fakeChange(text);
   if (todo) yield* use("todo_add", () => todo);
   if (change) {

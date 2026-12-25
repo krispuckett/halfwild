@@ -23,7 +23,8 @@ import type { ToolServer } from "./agents/tool-server.ts";
 import { CARD_RULES, cardNotes, cards, visible } from "./cards.ts";
 import { firstWords, nameIn, NAME_NOTE, ONLY_A_NAME } from "./names.ts";
 import { noMedia, ownWords, personText, preview, memoNote, type Media } from "./media.ts";
-import { todoTools, timeNote, TODO_RULES, type Todos } from "./todos.ts";
+import { dueIn, todoTools, timeNote, TODO_RULES, type Todos } from "./todos.ts";
+import { zoneFrom, type Zone } from "./zone.ts";
 import { mac } from "./mac.ts";
 import { log, logError } from "./log.ts";
 import type { TurnInfo, TurnEnd } from "./activities.ts";
@@ -43,6 +44,8 @@ export type Send = {
   /** Typed into a to-do ping's Reply: which to-do it's about. */
   reminderId?: string;
   fromNotification?: boolean;
+  /** The name of the zone the phone was in when it was written: "America/New_York". It isn't stored. */
+  timeZone?: string;
 };
 
 /** One open stream listening to a job, and the phone it's on. Emitting to one that has closed does nothing. */
@@ -145,6 +148,8 @@ class Job {
   readonly purpose: Turn["purpose"];
   readonly send: Send;
   readonly media: Media;
+  /** The person's own, or this computer's when the send names none. */
+  readonly zone: Zone;
 
   constructor(clientId: string, threadId: string, personId: string, purpose: Turn["purpose"], send: Send, media: Media) {
     this.clientId = clientId;
@@ -153,6 +158,7 @@ class Job {
     this.purpose = purpose;
     this.send = send;
     this.media = media;
+    this.zone = zoneFrom(send.timeZone);
     this.stoppedInLine = new Promise((resolve) => (this.endInLine = resolve));
   }
 
@@ -243,16 +249,16 @@ export class Turns {
    * The first words on a new phone, in the home thread. It runs once: a phone that connects while
    * it's going joins it, and one that connects while it's still the only message gets it again.
    * False when the thread already has a conversation, so there's no hello. Practice isn't one: the
-   * first real agent after it says its own.
+   * first real agent after it says its own. `timeZone`: the phone's, as in a send.
    */
-  async hello(listener: Listener): Promise<boolean> {
+  async hello(listener: Listener, timeZone?: string): Promise<boolean> {
     const going = this.jobs.get(HELLO);
     if (going) { await this.join(going, listener); return true; }
     const rows = this.store.counted("messages", 2, this.practice);
     if (rows.length === 1 && rows[0].client_id === HELLO) { this.replay(rows[0], listener); return true; }
     if (rows.length) return false;
     this.store.leavePracticeHello();
-    await this.start(new Job(HELLO, "messages", "", "hello", {}, noMedia()), listener);
+    await this.start(new Job(HELLO, "messages", "", "hello", { timeZone }, noMedia()), listener);
     return true;
   }
 
@@ -338,7 +344,7 @@ export class Turns {
   /** Ends a send the agent couldn't answer, in the person's words. */
   private fail(job: Job, code: Code, { variant, ...more }: { variant?: Variant; limit?: number; back?: Date } = {}) {
     job.state = "finished";
-    const words = failure(code, { agent: this.agent, name: this.config.name, mac, ...more }, variant);
+    const words = failure(code, { agent: this.agent, name: this.config.name, mac, zone: job.zone, ...more }, variant);
     job.broadcast("error", words);
     this.tell("finished", job, { failed: words.message });
     if (!PASSING.includes(code)) this.extras.failed?.(code);
@@ -357,10 +363,10 @@ export class Turns {
   }
 
   /** A reply typed into a to-do's ping: which to-do it answers, so the agent knows what "done" means. */
-  private aboutTodo(send: Send): string {
+  private aboutTodo({ send, zone }: Job): string {
     const todo = typeof send.reminderId === "string" ? this.extras.todos?.get(send.reminderId) : undefined;
     if (!todo) return "";
-    return `Their message is a reply to the ping for their to-do "${todo.title}" (id ${todo.id}${todo.due ? `, due ${todo.due}` : ""}, ${todo.state}).`;
+    return `Their message is a reply to the ping for their to-do "${todo.title}" (id ${todo.id}${todo.due ? `, due ${dueIn(todo.due, zone)}` : ""}, ${todo.state}).`;
   }
 
   /**
@@ -390,6 +396,7 @@ export class Turns {
       purpose,
       threadId: job.threadId,
       turnId: job.clientId,
+      timeZone: job.zone.name,
       instructions: this.instructions(tools),
       history: past.map((m) => {
         const photos = m.images ? JSON.parse(m.images).length : 0;
@@ -400,7 +407,7 @@ export class Turns {
       }),
       message: {
         text: ask || personText(send.text ?? "", media),
-        notes: [timeNote(), quote ? quoteNote(quote) : "", this.aboutTodo(send), media.memo ? memoNote(media.memo) : "",
+        notes: [timeNote(new Date(), job.zone), quote ? quoteNote(quote) : "", this.aboutTodo(job), media.memo ? memoNote(media.memo) : "",
           purpose === "reply" && this.store.wantsName(job.threadId) ? NAME_NOTE : ""].filter(Boolean),
         images: media.images.map(({ path, mediaType, text }) => ({ path, mediaType, words: text })),
         files: media.files.map(({ name, path, kind, mediaType }) => ({ name, path, kind, mediaType })),
@@ -460,6 +467,7 @@ export class Turns {
       threadId: home,
       threadTitle: this.store.thread(home)?.title ?? "",
       messageId: job.personId,
+      zone: job.zone,
       // A turn that ran twice, because its session was lost, may have done the same thing twice.
       card: (c) => { if (!job.toolCards.some((have) => isDeepStrictEqual(have, c))) job.toolCards.push(c); },
       changed: this.extras.todosChanged ?? (() => {}),

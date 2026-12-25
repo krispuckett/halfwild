@@ -4,11 +4,12 @@
 import type { Agent, AgentTool, Code, Variant } from "./agent.ts";
 import type { Mac } from "../mac.ts";
 import { cut } from "../store.ts";
+import { Zone } from "../zone.ts";
 
 export type Failure = { code: Code; message: string; retryable: boolean };
 
 /** What the sentences are about: the agent, what the person calls it, and the command on their Mac. */
-export type About = { agent: Pick<Agent, "label" | "model" | "who" | "folder">; name: string; mac: Mac; limit?: number; back?: Date };
+export type About = { agent: Pick<Agent, "label" | "model" | "who" | "folder">; name: string; mac: Mac; limit?: number; back?: Date; zone?: Zone };
 
 const last = (path: string) => path.replace(/\/+$/, "").split("/").pop() || path;
 
@@ -17,12 +18,12 @@ export const folderName = last;
 
 const DAY = 86_400_000;
 
-/** A time to come, by this Mac's clock: "at 3:45 PM", "Monday at 12:00 AM", "January 4 at 9:00 AM". */
-export function timeAt(at: Date, now = new Date()): string {
-  const time = `at ${at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s/g, " ")}`;
-  if (at.toDateString() === now.toDateString()) return time;
+/** A time to come, by the clock where they are: "at 3:45 PM", "Monday at 12:00 AM", "January 4 at 9:00 AM". */
+export function timeAt(at: Date, now = new Date(), zone = new Zone()): string {
+  const time = `at ${zone.words(at, { hour: "numeric", minute: "2-digit" }).replace(/\s/g, " ")}`;
+  if (zone.iso(at).slice(0, 10) === zone.iso(now).slice(0, 10)) return time;
   const soon = at.getTime() - now.getTime() < 6 * DAY;
-  return `${at.toLocaleDateString("en-US", soon ? { weekday: "long" } : { month: "long", day: "numeric" })} ${time}`;
+  return `${zone.words(at, soon ? { weekday: "long" } : { month: "long", day: "numeric" })} ${time}`;
 }
 
 /** What the person reads when the agent can't answer, and whether Try again is worth offering: it is unless the
@@ -46,7 +47,7 @@ export function failure(code: Code, about: About, variant?: Variant): Failure {
       return say(`${provider} didn't accept the key. On your Mac, run ${halfwild} key.`);
     case "billing": return say(`Your ${bare} account is out of credit.${creditAt ? ` Add some at ${creditAt}.` : ""}`);
     case "rate_limit":
-      if (variant === "plan") return say(`Your ${agent.label} plan's limit is used up. ${about.back ? `It comes back ${timeAt(about.back)}. Try again then.` : "Try again later."}`);
+      if (variant === "plan") return say(`Your ${agent.label} plan's limit is used up. ${about.back ? `It comes back ${timeAt(about.back, new Date(), about.zone)}. Try again then.` : "Try again later."}`);
       return say(`${provider} asked for a short break. Try again in a minute.`);
     case "busy": return say(`${provider} is having trouble right now. Try again in a minute.`);
     case "model":
