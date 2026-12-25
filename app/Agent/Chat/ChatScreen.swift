@@ -78,7 +78,11 @@ struct ChatScreen: View {
                                RootView.dropKeyboard()
                                model.showsThreads = true
                            },
-                           newThread: { Task { await model.newThread() } },
+                           newThread: {
+                               // Or it went in one frame with the thread it was up in.
+                               RootView.dropKeyboard()
+                               Task { await model.newThread() }
+                           },
                            titleCovered: titleCovered, onTitleCenter: { titleCenterY = $0 })
             }
             // On paper to the screen's top, as the panel's foot is: the words scrolled up fade out over
