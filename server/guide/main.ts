@@ -37,6 +37,9 @@ let staysOn: string | undefined;
 /** The guide is over, and this window keeps the server going. */
 let staying = false;
 
+/** Makes sure the server is up, and on the code that's here: one from before an update is started again. `now` is its health. Answers false when it wouldn't start. */
+const onThisCode = (now?: server.Health) => (now && now.code !== codeMark() ? server.restart() : server.ensure());
+
 // MARK: From the start, or from wherever it was
 
 type Args = { flags: Map<string, string>; words: string[] };
@@ -51,7 +54,7 @@ async function guide(g: Guide, args: Args, again = args.flags.has("agent")) {
 
   if (isBegun()) {
     const was = await server.health();
-    if (!was && !(await server.ensure())) throw noServer();
+    if (!(await onThisCode(was))) throw noServer();
     const phones = await server.phoneList().catch(() => []);
     // An iPhone that's connected needs nothing more. One that isn't yet is what --iphone yes is for.
     const connected = isOnRoad() && phones.find((p) => jobs.noted("iphone", p.id));
@@ -318,7 +321,7 @@ async function accessCommand(g: Guide, args: Args) {
 /** The app again on an iPhone that's connected already: a free account's needs it every week. Anyone else goes on to connect one. */
 async function phoneCommand(g: Guide, args: Args) {
   if (isBegun()) {
-    if (!(await server.ensure())) throw noServer();
+    if (!(await onThisCode(await server.health()))) throw noServer();
     if (isOnRoad() && (await server.phoneList()).length) {
       await startXcode(g, await checkMac());
       await headStart();

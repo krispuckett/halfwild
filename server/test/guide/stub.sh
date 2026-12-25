@@ -93,7 +93,8 @@ case $me in
       "devicectl device install app"*) [ -f "$S/install-fails" ] && { rm "$S/install-fails"; echo "The device was locked" >&2; exit 1; }; exit 0 ;;
       "devicectl device process launch"*)
         if [ -f "$S/untrusted" ]; then
-          echo x >> "$S/untrusted"; [ "$(wc -l < "$S/untrusted")" -gt 3 ] && rm "$S/untrusted"
+          # Trusted after a few looks, unless it says "stays".
+          grep -q stays "$S/untrusted" || { echo x >> "$S/untrusted"; [ "$(wc -l < "$S/untrusted")" -gt 3 ] && rm "$S/untrusted"; }
           echo "ERROR: the profile has not been explicitly trusted by the user" >&2; exit 1
         fi
         [ -f "$S/no-payload" ] && { echo "ERROR: unknown option" >&2; exit 64; }

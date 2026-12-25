@@ -470,6 +470,43 @@ test("a server from before an update is started again on the new code, once", on
   assert.equal(starts(), before + 1, "nothing changed since, so it was left alone");
 }));
 
+/** A free account's app that nobody trusts yet, which stops a setup right before the iPhone is connected. */
+const UNTRUSTED = { untrusted: "stays\n", teams: team(true) };
+/** Where a coding agent has to stop, once what's going on by itself is done. */
+async function comesTo(mac: Mac, args: string[]): Promise<string> {
+  for (let i = 0; ; i++) {
+    const { need, out } = await coder(mac, args, { HALFWILD_PATIENCE: "2" });
+    if (i === 9 || !["build", "install"].includes(need?.at)) return need?.at ?? out;
+  }
+}
+const PRACTICE = ["--iphone", "yes", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x", "--keep-running", "no"];
+
+test("an update before the iPhone is connected starts the server again on the new code too, once", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  const path = join(mac.kit, "server/server.ts");
+  const update = (n: number) => writeFileSync(path, readFileSync(path, "utf8").replace(/\{ ok: true, (updated: \d, )?name: config\.name/, `{ ok: true, updated: ${n}, name: config.name`));
+  const updated = async () => { const { port, macToken } = config(mac); return ((await (await fetch(`http://127.0.0.1:${port}/app/v1/health`, { headers: { authorization: `Bearer ${macToken}` } })).json()) as any).updated; };
+  const starts = () => mac.read("server/logs/server.log").match(/is listening/g)!.length;
+  // With nothing changed it waits for the link it made before, to connect.
+  const stops = async (args: string[], at = "trust-app") => assert.equal(await comesTo(mac, args), at);
+  mac.set(UNTRUSTED);
+  await stops(PRACTICE);
+  const before = starts();
+  update(1);
+  assert.equal(await updated(), undefined);
+  await stops(["--keep-running", "no"]);
+  assert.deepEqual([await updated(), starts()], [1, before + 1]);
+  await stops(["--keep-running", "no"], "connect");
+  assert.equal(starts(), before + 1, "nothing changed since, so it was left alone");
+  update(2);
+  await stops(["phone"], "keep-running");
+  assert.equal(await updated(), 2, "./halfwild phone does the same");
+  // Someone at the keyboard, asked during the run.
+  update(3);
+  let during: unknown;
+  await person(mac, [], [], { shows: [/type n: $/, async (stop) => { during = await updated(); stop(); }] });
+  assert.equal(during, 3);
+}));
+
 /** The Claude Code on this pretend Mac. It says hello to anything. `near`: only where its installer puts it, before the Terminal knows its name. */
 function withClaude(mac: Mac, near = false, first: object[] = []) {
   const path = join(temp("halfwild fixture"), "hello.jsonl"), text = "Hi Sam, I'm here.";
