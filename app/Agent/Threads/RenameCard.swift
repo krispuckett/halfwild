@@ -17,8 +17,10 @@ struct RenameCard: View {
     init(current: String, fieldLabel: String = "Thread name", save: @escaping (String) -> Void, close: @escaping () -> Void) {
         self.current = current
         self.fieldLabel = fieldLabel
-        self.save = save
-        self.close = close
+        // The keyboard goes down with the card. Left to notice its field had gone, it stayed up over
+        // nothing for half a second after.
+        self.save = { RootView.dropKeyboard(); save($0) }
+        self.close = { RootView.dropKeyboard(); close() }
     }
 
     @State private var title = ""
