@@ -1,0 +1,24 @@
+# The server's own checks, on each push and pull request: no key in a tracked file, every server file parses,
+# and the server's and the guide's tests on the free practice model.
+name: check
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    # A Mac: the guide's tests need one. The app isn't built here. It needs Xcode 27, so ./halfwild verify on
+    # your own Mac does that.
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: server
+      - run: ./halfwild verify --server
