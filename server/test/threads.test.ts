@@ -102,12 +102,18 @@ test("search finds words in either side of a conversation, by the start of a wor
 });
 
 test("search takes punctuation and quotes without breaking, and an empty search finds nothing", async () => {
-  for (const q of ['"', "AND OR NOT", "dentist)", "*", "  "]) {
+  for (const q of ['"', "AND OR NOT", "dentist)", "*", "  ", "\0", "den\0tist"]) {
     const res = await call(s, "GET", `search/messages?q=${encodeURIComponent(q)}`);
     assert.equal(res.status, 200, q);
     assert.ok(Array.isArray(res.body.hits), q);
   }
   assert.deepEqual((await call(s, "GET", "search/messages?q=")).body.hits, []);
+});
+
+test("a limit that isn't a whole number still answers", async () => {
+  for (const limit of ["2.5", "0.2", "-3", "Infinity", "many", ""]) {
+    for (const path of ["search/messages?q=dentist&", "threads/messages/messages?"]) assert.equal((await call(s, "GET", `${path}limit=${limit}`)).status, 200, path + limit);
+  }
 });
 
 test("search words: markdown marks and links are left out; each word is a quoted prefix", () => {
@@ -121,4 +127,6 @@ test("a name cut where an emoji sits keeps the whole emoji", async () => {
   const made = (await call(s, "POST", "threads", {})).body;
   const renamed = await call(s, "PATCH", `threads/${made.id}`, { title: "x".repeat(199) + "\u{1f331} and more" });
   assert.equal(renamed.body.title, "x".repeat(199) + "\u{1f331}");
+  // The same as one that starts with a name.
+  assert.equal((await call(s, "POST", "threads", { title: "x".repeat(199) + "\u{1f331} and more" })).body.title, renamed.body.title);
 });

@@ -90,7 +90,8 @@ const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script
  * for anywhere: letters and digits alone, with nothing in them that LIKE reads its own way.
  */
 export function searchWords(q: string): { match: string; inside: string[] } {
-  const words = plainWords(q).split(/\s+/).flatMap((w) => (UNSPACED.test(w) ? w.split(/[^\p{L}\p{M}\p{N}]+/u) : [w.replace(/"/g, "")])).filter(Boolean);
+  // SQLite ends its words at a zero byte, which leaves a quote open.
+  const words = plainWords(q.replaceAll("\0", " ")).split(/\s+/).flatMap((w) => (UNSPACED.test(w) ? w.split(/[^\p{L}\p{M}\p{N}]+/u) : [w.replace(/"/g, "")])).filter(Boolean);
   return {
     match: words.filter((w) => !UNSPACED.test(w)).map((w) => `"${w}"*`).join(" "),
     inside: words.filter((w) => UNSPACED.test(w)),

@@ -142,6 +142,10 @@ const connect = new Connect({
 
 // MARK: HTTP
 
+/** `limit` in an address: a whole number from 1 to `most`, or `usual` when it isn't a number. */
+const limitFrom = (url: URL, usual: number, most: number) =>
+  Math.min(Math.max(Math.trunc(Number(url.searchParams.get("limit"))) || usual, 1), most);
+
 /** A send's body, checked: `text` is words when it's there, and there's something to answer. */
 function checkSend(send: Record<string, any>) {
   if (send.text != null && typeof send.text !== "string") throw new HttpError(400, "text should be words.");
@@ -201,7 +205,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   if (method === "POST" && path === "threads") {
     const { title } = await read();
-    return json(res, 200, threadJSON(store.createThread(typeof title === "string" && title.trim() ? title.trim() : undefined)));
+    return json(res, 200, threadJSON(store.createThread(typeof title === "string" && title.trim() ? cut(title.trim(), 200) : undefined)));
   }
 
   const one = path.match(/^threads\/([^/]+)(?:\/(read|unseen))?$/);
@@ -217,7 +221,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, threadJSON(store.updateThread(id, threadChange(id, await read()))!));
   }
   if (method === "GET" && path === "search/messages") {
-    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 20, 1), 50);
+    const limit = limitFrom(url, 20, 50);
     const hits = store.search(url.searchParams.get("q") ?? "", limit).map((h) => ({
       threadId: h.thread_id, threadTitle: h.thread_title, messageId: h.message_id, role: h.role, at: h.at, snippet: h.snippet,
     }));
@@ -236,7 +240,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const m = path.match(/^threads\/([^/]+)\/(messages|stop)$/);
   const threadId = m && idFrom(m[1]);
   if (m && method === "GET" && m[2] === "messages") {
-    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 200);
+    const limit = limitFrom(url, 50, 200);
     const page = store.messages(threadId!, limit, url.searchParams.get("before"));
     return json(res, 200, { messages: page.rows.map(messageJSON), before: page.before });
   }
