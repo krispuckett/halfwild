@@ -33,6 +33,7 @@ halfwild://pair?host=sams-macbook-air.tail1234.ts.net&code=<code>
 - Dates are ISO 8601 strings with a zone, with or without fractions of a second: `2026-11-10T15:30:00Z` or `2026-11-10T08:30:00.250-07:00`. The app sends dates in UTC (`Z`). A few fields say otherwise.
 - Fields the app doesn't know are ignored, so you can always send more than this file lists.
 - Required fields are required. Most lists fail whole when one row is missing a required field, or has a `role` or `part` value the app doesn't know (an unknown thread `kind` or message `via` is read as the plain default). Two lists read each row on its own and drop a bad one: to-dos and cards.
+- `timeZone` is the name of the phone's time zone. It goes with a send, the hello and the to-do calls that carry a time (see Time zones).
 - Ids in paths are percent-encoded. In query strings, `+` is sent as `%2B`.
 - The app waits 60 seconds for an answer unless a call says otherwise. The send stream waits 10 minutes.
 
@@ -113,16 +114,18 @@ With a code from the link, and no `Authorization` header:
 
 ```json
 {"code": "9f2c4be17a0d4c6e8b35d1f07a62c9e4", "clientId": "0B7E5A52-3C1D-4F7E-9A66-5D2F8E1B4C90",
- "phone": {"name": "iPhone", "model": "iPhone18,2", "system": "iOS 27.2"}}
+ "phone": {"name": "iPhone", "model": "iPhone18,2", "system": "iOS 27.2"},
+ "timeZone": "America/New_York"}
 ```
 
-With a token (the phone's own, or the one in an older link), the header `Authorization: Bearer <token>` and `{}`, or `phone` alone.
+With a token (the phone's own, or the one in an older link), the header `Authorization: Bearer <token>` and `{}`, or `phone` and `timeZone` alone.
 
 | Field | |
 |---|---|
 | `code` | The one time code from the link. |
 | `clientId` | Required with `code`. The retry key: made once for each link opened, and never shown. The same `code` and `clientId` again, inside the code's 10 minutes, answers a new token for the same phone and drops the one before, so a phone that lost the connection before `hello` isn't locked out. |
 | `phone` | Optional, and so is each field in it. What `./halfwild phones` calls this phone. |
+| `timeZone` | Optional. The zone the hello is said in (see Time zones). |
 
 The events:
 
@@ -382,7 +385,7 @@ A message from the person, and a reply from the agent:
 The body:
 
 ```json
-{"text": "When does the farmers market open on Saturday?", "clientId": "6F1C2D9E-7A4B-4C55-9E0A-2B1D3C4E5F60"}
+{"text": "When does the farmers market open on Saturday?", "clientId": "6F1C2D9E-7A4B-4C55-9E0A-2B1D3C4E5F60", "timeZone": "America/New_York"}
 ```
 
 | Field | |
@@ -395,6 +398,7 @@ The body:
 | `quote` | `{"id", "role", "excerpt", "passage"?}`: the message being answered. `passage: true` means `excerpt` is a few words the person selected and asked about. An id starting `reminder:` is a to-do (see `reminderId`). The starter keeps a quote when its `id` is a message in the same thread, takes `role` from that message, and holds `excerpt` to 1,000 characters. |
 | `reminderId` | Typed into a to-do notification's Reply: which to-do it's about. |
 | `fromNotification` | `true` when typed into a notification's Reply. Nobody is watching the stream, so push the answer. |
+| `timeZone` | The zone the person wrote it in. Go by it for this turn, so "remind me at 6" is 6 where they are (see Time zones). A send that waited in the phone's outbox carries the zone it was written in, wherever the phone is by then. |
 
 The events:
 
@@ -449,6 +453,39 @@ Rules of the stream:
 - The starter reads `images`, `imageText`, `files` and `memo` (see Photos, files and voice), tells the model which message or words a `quote` is about, in that turn and wherever the message comes up again as history, and which to-do a `reminderId` reply is about. It ignores a quote of a message that isn't in the thread. It refuses a send with `400` and words when `text` isn't a string, or when there are no words, photos, files or memo to answer. It pushes the reply when nobody watched it land (the phone hung up), and always when it was typed into a notification (`fromNotification`). Such a reply also counts as unread (see Threads, more).
 - **The fake model.** With `HALFWILD_MODEL=fake` in the server's environment, or `"agent": {"id": "fake"}` in `config.json` (an older setup says `"model": "fake"`), the starter answers every turn with a scripted reply on this same stream, with no API key and no cost. It says back what the server saved and would send a real agent (the words, the message or words they reply to, how many images and the words read off them, each file's name and how the agent reads it, a memo's transcript or that it had none). Words in the message steer it: `list` adds a checklist card, `pick` a choice card, `search` a search step, `slow` a long slow reply for trying Stop, `earlier` says back the messages the agent was given from before this one, `name this thread ...` names a new thread the way an agent does, `remind me to ...` a to-do through the agent's own to-do tool (with a time from `in 5 minutes`, `in 2 hours`, `tomorrow` or `at 3pm`), `rename the dentist one to Call the vet` and `let go of the dentist one` the same way, and `fail:<code>` (`fail:busy`, `fail:auth`, any code under Connect) that error, with its words.
 - A share from the share sheet is an ordinary send into the home thread, `threads/messages/messages`, with a `clientId` starting `share-`: the shared link or words as `text`, and any pictures as `images` with `imageText`. The sheet closes once `accepted` arrives, so finish the turn on your own and let the person know (see Live Activities for turns).
+
+### Time zones
+
+**In the starter server** (`server/zone.ts`). The Mac stays home while its person travels. The app sends the name of the phone's zone, `timeZone`, an IANA name like `America/New_York` or `Asia/Kathmandu`, at the top of these bodies:
+
+- `POST threads/:id/messages`, however it was sent: typed, a voice memo, the share sheet, a card's answer, a notification's Reply, and each of those tried again. It's the zone the words were written in, so one that waited goes by its own.
+- `POST connect`.
+- `POST reminders`, `PATCH reminders/:id`, `POST reminders/:id/later`, `POST reminders/:id/reopen` and `POST reminders/update`. It's the zone the phone is in when the call goes.
+
+When it's missing (an older app, another client) or it's a name you don't know, use your server's own zone, and never turn the call down for it. An offset like `+05:30` isn't a name: it can't say when the clocks change.
+
+What to do with it:
+
+- **A time without an offset** (`2026-12-25T18:00`) is on a clock in that zone. One with an offset is a moment already, and the offset wins.
+- **A day without a time** pings at 9 in the morning there.
+- **The night the clocks change.** An hour that never comes is as much later as the clocks moved: 2:30 AM on March 14, 2027 in New York is 3:30. One that comes twice is the first of the two.
+- **A to-do keeps its moment.** Keep the moment, and no clock time to work out again later: a to-do set for 6 PM at home still pings then, which is 10 the next morning in Tokyo.
+- **What the agent is told and says.** Tell it the date and time there with each message, by name, since "today" may be another day than the Mac's. Show it each to-do's time on that clock, and read the times it gives on the same one. That way "tomorrow at 6", the card and the ping are one moment.
+- **Nothing more than the name.** The zone is all the app says about where someone is. Keep it out of your log, and no longer than you need it.
+
+How the starter does it:
+
+- The zone is held in memory for the turn and isn't stored with the message. A to-do made or moved from another zone keeps the name of it while it's open, since the ping's Later choices ("Tomorrow morning") are worked out with nobody there to ask. The name goes when the to-do is done, let go or taken back, and there's none when the zone is the Mac's.
+- Every agent gets it the same way, in the words before the message: `It's now Friday, December 25, 2026 at 10:15 AM (2026-12-25T10:15:00+09:00, Asia/Tokyo).`, and that the Mac is on another clock, when it is. An agent module finds the name in `turn.timeZone` too (`server/agents/agent.ts`). An agent of your own behind this contract reads `timeZone` in the send's body.
+- A plan's limit that comes back at a time says it on the person's clock.
+
+What it leaves on the Mac's clock:
+
+- The daily limit's day, midnight to midnight, and its words, and a time in the `problem` of `GET health`.
+- `due` and `moment` go out with the Mac's offset. They're moments, and the app shows them on the phone's own clock.
+- A day's to-do pings at the 9 in the morning it was set for, even after its person travels on. Moving it, even to the same day, sets it for 9 where they are.
+- A typed to-do for a day that waited on the phone without a connection goes by the zone the phone is in once it's sent. One with a time carries its offset, so its moment never changes.
+- An agent that runs as its own program (Claude Code, Codex) may see the Mac's date by itself, say with `date`. The words before the message tell it to go by the person's.
 
 ### Cards
 
@@ -639,10 +676,11 @@ Calls on one to-do wait 20 seconds and answer `{"reminder": to-do}`; any other 2
 **`POST reminders`** with:
 
 ```json
-{"clientId": "A1B2C3D4-...", "title": "Pick up the dry cleaning", "due": "2026-11-11T17:00", "notes": "Two shirts"}
+{"clientId": "A1B2C3D4-...", "title": "Pick up the dry cleaning", "due": "2026-11-11T17:00", "notes": "Two shirts",
+ "timeZone": "America/New_York"}
 ```
 
-A to-do the person typed. Only `clientId` and `title` are required. **The id must be `t-` followed by the first 12 hex digits of the SHA-1 of `clientId`**: the phone works it out too, so the row it shows at once is the row you keep, and a resend lands on the same row.
+A to-do the person typed. Only `clientId` and `title` are required. `timeZone` goes with every call here that can set a time (see Time zones). **The id must be `t-` followed by the first 12 hex digits of the SHA-1 of `clientId`**: the phone works it out too, so the row it shows at once is the row you keep, and a resend lands on the same row.
 
 **`POST reminders/:id/done`** with `{}`. Done.
 
@@ -663,13 +701,13 @@ A to-do the person typed. Only `clientId` and `title` are required. **The id mus
 When the list changes on your side, send the `reminders` wake (see Pushes) so the phone catches up.
 
 How the starter does it (`server/todos.ts`):
-- To-dos live in a `todos` table in `data.db`. Times are read and written in the server computer's time zone: `due` goes out as local time with its offset and seconds (`2026-11-12T09:00:00-07:00`; the app's ISO 8601 reader needs the seconds), with a matching `moment`, or as a bare date for a day.
-- Each open to-do pings once when its time comes: the `AGENT_REMINDER` alert to every phone, with `title`, `why`, `moment` and `later`. A day's to-do pings at 9 in the morning. A clock reads the table every 15 seconds, so a restart loses nothing. When no phone took a ping and that may pass (Apple can't be reached, or answers `429` or `5xx`), it goes again, waiting longer each time up to a minute, under the same `apns-collapse-id`, so a phone that had it already shows one. A ping more than a day late is skipped. A new time still ahead pings again. Pings need Apple's key; the list works without it.
-- `later` is filled on every open to-do: In an hour, This evening (before 4 PM), Tomorrow morning, and This weekend or Next week.
+- To-dos live in a `todos` table in `data.db`. A time without an offset is read in the zone the phone names (see Time zones). `due` goes out as the server computer's local time with its offset and seconds (`2026-11-12T09:00:00-07:00`; the app's ISO 8601 reader needs the seconds), with a matching `moment`, or as a bare date for a day.
+- Each open to-do pings once when its time comes: the `AGENT_REMINDER` alert to every phone, with `title`, `why`, `moment` and `later`. A day's to-do pings at 9 in the morning where it was set. A clock reads the table every 15 seconds, so a restart loses nothing. When no phone took a ping and that may pass (Apple can't be reached, or answers `429` or `5xx`), it goes again, waiting longer each time up to a minute, under the same `apns-collapse-id`, so a phone that had it already shows one. A ping more than a day late is skipped. A new time still ahead pings again. Pings need Apple's key; the list works without it.
+- `later` is filled on every open to-do: In an hour, This evening (before 4 PM), Tomorrow morning, and This weekend or Next week, in the zone the to-do was last set from.
 - `GET reminders` lists open to-dos, soonest first, then those done in the last two days.
 - Only time moments are kept. Any other moment answers `400` with words. A due it can't read answers `400`. `later` on a let-go to-do answers `400`. An unknown id answers `404`.
 - `remove` marks the to-do `removed` and keeps its row, so `reopen` brings it back as it was. `stop` changes nothing (the starter's agent never does a to-do itself) and answers the to-do.
-- The agent gets six tools: `todo_add` (a title, and a due time or day when the person said one), `todo_list`, `todo_complete`, `todo_move`, `todo_rename` and `todo_letgo`. To-dos can't repeat, and it's told to say so. An agent that runs as its own program reaches them over MCP, on a port only this Mac can reach (`server/agents/tool-server.ts`). Each turn tells it the time now. When a time it gives has already passed, the tool's answer says the to-do won't ping. A turn that's tried again finds the to-do it already made instead of adding it twice. Each add puts a `reminder` card under the reply; every other change a `reminder-update` card with the to-do's `id`, and as `match` the title it had. A rename's `title` is exactly what was saved, since Undo finds the change by it. `POST reminders/update` answers those cards from what the tool did, and Undo and Redo put back only what that change touched: undoing a rename leaves a to-do that's been done since done, and an Undo never sets off a ping for a time that has passed. A tool's change sends the `reminders` wake a second after the last one.
+- The agent gets six tools: `todo_add` (a title, and a due time or day when the person said one), `todo_list`, `todo_complete`, `todo_move`, `todo_rename` and `todo_letgo`. To-dos can't repeat, and it's told to say so. An agent that runs as its own program reaches them over MCP, on a port only this Mac can reach (`server/agents/tool-server.ts`). Each turn tells it the time now, where the person is. When a time it gives has already passed, the tool's answer says the to-do won't ping. A turn that's tried again finds the to-do it already made instead of adding it twice. Each add puts a `reminder` card under the reply; every other change a `reminder-update` card with the to-do's `id`, and as `match` the title it had. A rename's `title` is exactly what was saved, since Undo finds the change by it. `POST reminders/update` answers those cards from what the tool did, and Undo and Redo put back only what that change touched: undoing a rename leaves a to-do that's been done since done, and an Undo never sets off a ping for a time that has passed. A tool's change sends the `reminders` wake a second after the last one.
 
 ### Live Activities for turns
 
