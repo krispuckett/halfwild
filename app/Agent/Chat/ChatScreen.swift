@@ -351,11 +351,15 @@ struct ChatScreen: View {
             return
         }
         draft.wrappedValue = ""
+        // The photos leave the bar once the message is on its way. Before that the bar had no photo and
+        // no reply to wait for, so it began to fold to one line, then hopped back up to two.
         // The keyboard stays up after a send, as in Messages: dropping it
         // while the new message landed pushed the thread up, then back down.
-        withAnimation(reduceMotion ? nil : Theme.spring) {
-            attachMode = .closed
-            attachments.wrappedValue = []
+        func clearTray() {
+            withAnimation(reduceMotion ? nil : Theme.spring) {
+                attachMode = .closed
+                attachments.wrappedValue = []
+            }
         }
         // Said or typed while the agent is still answering, or while the server can't be reached:
         // it goes when it can, instead of sitting in the field behind a Stop button.
@@ -366,6 +370,7 @@ struct ChatScreen: View {
         guard let quote = conversation.replyingTo, !reduceMotion,
               flight.launch(quote, words: conversation.quotedWords(quote)) else {
             model.send(text, attachments: outgoing, spoken: spoken, quote: conversation.takeReply())
+            clearTray()
             return
         }
         // Its well lifts off first: the copy takes the strip's place in this frame, and the send
@@ -374,6 +379,7 @@ struct ChatScreen: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(30))
             model.send(text, attachments: outgoing, spoken: spoken, quote: conversation.takeReply())
+            clearTray()
             let bubble = conversation.entries.last {
                 $0.id.hasPrefix("local-") && $0.message.quote?.id == quote.id && $0.message.at >= sentAt
             }
