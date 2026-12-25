@@ -113,6 +113,30 @@ private struct AnimalHomeScene: View {
     }
 }
 
+/// The animals' shaders, compiled away from the main thread before they're first drawn. Left to the first
+/// drawing, which compiles on the main thread, the first new thread after installing caught for a moment.
+/// iOS keeps what it compiled, so later launches ask for next to nothing.
+enum AnimalShaders {
+    /// These animals' own, which their homes, the island and the Animal page share, and what every home is
+    /// painted with. Only the kind of each argument counts here. The answer is the ones it couldn't compile:
+    /// each is compiled as it's drawn, as before.
+    @concurrent @discardableResult
+    static func prepare(_ animals: [IslandAnimal]) async -> [String] {
+        let four = Shader.Argument.float4(0, 0, 0, 0)
+        var failed: [String] = []
+        func compile(_ name: String, _ arguments: [Shader.Argument], as type: Shader.UsageType) async {
+            let shader = Shader(function: ShaderFunction(library: .default, name: name), arguments: arguments)
+            do { try await shader.compile(as: type) } catch { failed.append(name) }
+        }
+        for animal in animals {
+            await compile(animal.shader, [four, four, four, four, .floatArray([0])], as: .colorEffect)
+        }
+        await compile("animalHome", [.float2(1, 1), .float(1), .float(0), four, four, four], as: .colorEffect)
+        await compile("animalHomeUp", [.float(1), .float(1)], as: .layerEffect)
+        return failed
+    }
+}
+
 /// The animal in a new thread. It's the island's simulation a while after its answer, when it rests.
 @MainActor
 final class AnimalResident {

@@ -64,6 +64,11 @@ struct IslandAnimalTests {
         for name in ["animalHome", "animalHomeUp"] { #expect(library.functionNames.contains(name)) }
     }
 
+    /// They're compiled ahead of their first drawing, away from the main thread.
+    @Test func everyAnimalIsPrepared() async {
+        #expect(await AnimalShaders.prepare(IslandAnimal.all) == [])
+    }
+
     /// At home in a new thread the animal stands inside the window at any size, its whole height
     /// under the top edge: the tall window, and the low one over the keyboard.
     @Test func everyAnimalFitsItsHome() {

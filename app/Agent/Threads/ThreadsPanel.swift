@@ -1252,6 +1252,9 @@ extension ThreadsPanel {
         .background(Theme.paper)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        // From here and not from the Animal page, which draws the first five as it opens: asked for there,
+        // they came too late to help.
+        .task { await AnimalShaders.prepare(IslandAnimal.all) }
         // In the palette's ink, as Threads sets its own.
         .toolbar {
             ToolbarItem(placement: .principal) {
