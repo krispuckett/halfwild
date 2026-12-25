@@ -470,8 +470,9 @@ struct RefusedTakeTests {
         listener.recordsAudio = true
         #expect(await listener.begin())
         recorder.lock(listener)
-        let pausing = Task { await recorder.pause() }
-        await until { listener.phase == .finishing }
+        // Begun here and now, so it's pausing by the next line, however busy the Mac is.
+        let pausing = Task.immediate { await recorder.pause() }
+        #expect(listener.phase == .finishing)
         await recorder.discard()
         await pausing.value
         #expect(!listener.isActive && listener.problem == nil)
