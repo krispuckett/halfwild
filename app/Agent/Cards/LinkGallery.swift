@@ -78,6 +78,9 @@ struct LinkTile: View {
                                 .font(.system(.subheadline, design: .monospaced, weight: .medium))
                                 .foregroundStyle(Theme.ink)
                                 .lineLimit(1)
+                                // Whole at every text size: the store's name gives way first.
+                                .minimumScaleFactor(0.6)
+                                .layoutPriority(1)
                         }
                     }
                 }
