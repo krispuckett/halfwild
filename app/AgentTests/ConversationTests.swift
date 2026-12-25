@@ -1562,6 +1562,16 @@ struct LaunchTests {
         #expect(Push.zone(for: .background) == nil)
     }
 
+    /// Written before a flight and sent after it, a message says both places. Tried again at home, only the one.
+    @Test func aMessageThatWaitedSaysWhereThePhoneIsNow() throws {
+        var request = SendRequest(text: "pay the rent on the 6th", clientId: "c-1")
+        request.timeZone = "America/Denver"
+        let landed = request.sent(from: "Asia/Tokyo")
+        #expect(landed.timeZone == "America/Denver" && landed.phoneZone == "Asia/Tokyo")
+        #expect(landed.sent(from: "America/Denver").phoneZone == nil)
+        #expect(!String(decoding: try JSONEncoder.brain.encode(request.sent(from: "America/Denver")), as: UTF8.self).contains("phoneZone"))
+    }
+
     /// With where it is, the phone's token goes every time: another phone may have said another place since.
     /// Without, it goes once.
     @Test func whereThePhoneIsGoesEachTime() async {

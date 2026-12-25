@@ -46,6 +46,8 @@ export type Send = {
   fromNotification?: boolean;
   /** The name of the zone the phone was in when it was written: "America/New_York". It isn't stored. */
   timeZone?: string;
+  /** The one the phone is in as it goes out, when that's another: it waited while they flew. It isn't stored either. */
+  phoneZone?: string;
 };
 
 /** One open stream listening to a job, and the phone it's on. Emitting to one that has closed does nothing. */
@@ -158,7 +160,7 @@ class Job {
     this.purpose = purpose;
     this.send = send;
     this.media = media;
-    this.zone = zoneFrom(send.timeZone);
+    this.zone = zoneFrom(send.timeZone, send.phoneZone);
     this.stoppedInLine = new Promise((resolve) => (this.endInLine = resolve));
   }
 

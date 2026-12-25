@@ -556,11 +556,7 @@ final class AppModel {
             }
             // The agent added, completed or moved a to-do: the list is asked again, since without
             // push no reminders wake comes.
-            if conversation.finishedWithTodoCard {
-                Task { await self.refreshTodos() }
-                // Asked for before a flight and sent after it, a to-do for a day pings by the clock there.
-                if self.isLive { Task { await Push.register() } }
-            }
+            if conversation.finishedWithTodoCard { Task { await self.refreshTodos() } }
             // Out of reach, the rest wait in the outbox until the server is back. A memo you made before
             // the first of them goes first: the thread starts it once this
             // returns, and they follow when its reply is done.

@@ -137,7 +137,7 @@ struct LiveBrainClient: BrainClient {
                     var request = try makeRequest("threads/\(threadID)/messages", method: "POST")
                     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                     request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-                    request.httpBody = try JSONEncoder.brain.encode(body)
+                    request.httpBody = try JSONEncoder.brain.encode(body.sent())
                     request.timeoutInterval = 600
                     let (bytes, response) = try await session.bytes(for: request, delegate: upload)
                     if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {

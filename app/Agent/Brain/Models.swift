@@ -424,6 +424,16 @@ struct SendRequest: Codable, Sendable {
     /// Mac is at home. Only its name. It's the one from then however long the send waits; nil in one
     /// kept by an older build, which the server hears as the Mac's.
     var timeZone: String? = TimeZone.current.identifier
+    /// The zone the phone is in as it goes out, when that's another: a to-do for a day pings by the clock
+    /// there. Set by `sent()`, and kept nowhere.
+    private(set) var phoneZone: String?
+
+    /// As it goes to the server now, from wherever the phone is.
+    func sent(from zone: String = TimeZone.current.identifier) -> SendRequest {
+        var request = self
+        request.phoneZone = timeZone == nil || timeZone == zone ? nil : zone
+        return request
+    }
 
     /// The quote for your words, as the server takes it: a message's by its id.
     mutating func carry(_ quote: MessageQuote?) {

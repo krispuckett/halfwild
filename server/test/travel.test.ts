@@ -204,6 +204,26 @@ test("an Undo at home of a change made on a trip is a morning at home", async ()
   assert.deepEqual([todos.list()[0].due, utc(todos.list()[0].ping_at)], ["2027-01-07", "2027-01-07T16:00"]);
 });
 
+test("a day asked for before a flight and sent after it pings at 9 in the morning where they landed", async () => {
+  const run = (_turn: Turn, tool: (name: string, args: object) => string) => tool("todo_add", { title: "Pay the rent", due: "2027-01-06" })
+    + tool("todo_move", { id: tool("todo_list", {}).split(":")[0], due: "2027-01-07" }) + tool("todo_add", { title: "Call Ana", due: "2027-01-08T18:00" });
+  for (const [from, to, morning] of [
+    ["America/Denver", "Asia/Tokyo", "2027-01-07T00:00"],
+    // 9 has passed in Tokyo on the 7th, and is still to come where they are.
+    ["Asia/Tokyo", "America/Los_Angeles", "2027-01-07T17:00"],
+    [undefined, "Asia/Tokyo", "2027-01-07T00:00"],
+    ["Asia/Tokyo", "Nowhere/Land", "2027-01-07T00:00"],
+  ] as const) {
+    const { send, sent, todos } = bench(from === "Asia/Tokyo" && to !== "Nowhere/Land" ? "2027-01-07T00:30:00Z" : "2027-01-05T20:00:00Z", run);
+    await send("pay the rent on the 7th", from, { phoneZone: to });
+    const [rent, call] = todos.list();
+    assert.deepEqual([rent.due, utc(rent.ping_at), rent.pinged], ["2027-01-07", morning, 0], `${from} to ${to}`);
+    // The words were written there: a time in them is on that clock, and so is what the agent's told.
+    assert.equal(utc(call.ping_at), from === "Asia/Tokyo" ? "2027-01-08T09:00" : "2027-01-09T01:00");
+    assert.match(sent[0].message.notes[0], new RegExp(from ?? "America/Denver"));
+  }
+});
+
 test("an Undo after 9 where they are now never pings for the morning it puts back", async () => {
   const { send, todos } = bench("2027-01-04T03:00:00Z", (_turn, tool) => tool("todo_move", { id: todos.list()[0].id, due: "2027-01-20" }));
   todos.create({ title: "Pay the rent", due: "2027-01-06", zone: new Zone("America/Denver") });

@@ -11,11 +11,14 @@ export class Zone {
   readonly name: string;
   /** The name it was made with, or nothing for this computer's own. */
   readonly given?: string;
+  /** Where the phone was as the words went out, when they were written here and waited for a flight. Else this one. */
+  readonly now: Zone;
   private readonly clock: Intl.DateTimeFormat;
 
   /** This computer's zone without a name. Throws for a name that isn't one. */
-  constructor(name?: string) {
+  constructor(name?: string, now?: Zone) {
     this.given = name;
+    this.now = now ?? this;
     this.clock = new Intl.DateTimeFormat("en-US", {
       timeZone: name, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
     });
@@ -71,13 +74,15 @@ export class Zone {
   }
 }
 
-/** The zone a phone named, or this computer's when it named none, or one nobody knows. */
-export function zoneFrom(name: unknown): Zone {
+/** The zone a phone named, or this computer's when it named none, or one nobody knows. `now`: the one it's in by now, when it named another. */
+export function zoneFrom(name: unknown, now?: unknown): Zone {
+  const moved = now === undefined ? undefined : zoneFrom(now);
+  const later = moved?.given ? moved : undefined;
   // Names only: "+05:30" would be taken too, and says nothing about daylight saving.
   if (typeof name === "string" && /^[A-Za-z][\w+/-]{0,63}$/.test(name)) {
-    try { return new Zone(name); } catch { /* not one this computer knows */ }
+    try { return new Zone(name, later); } catch { /* not one this computer knows */ }
   }
-  return new Zone();
+  return new Zone(undefined, later);
 }
 
 function pad(n: number, to = 2) { return String(n).padStart(to, "0"); }

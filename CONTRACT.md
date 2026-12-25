@@ -401,6 +401,7 @@ The body:
 | `reminderId` | Typed into a to-do notification's Reply: which to-do it's about. |
 | `fromNotification` | `true` when typed into a notification's Reply. Nobody is watching the stream, so push the answer. |
 | `timeZone` | The zone the person wrote it in. Go by it for this turn, so "remind me at 6" is 6 where they are (see Time zones). A send that waited in the phone's outbox carries the zone it was written in, wherever the phone is by then. |
+| `phoneZone` | The zone the phone is in as the send goes, only when that's another than `timeZone`: it waited while the person flew. A to-do for a day that comes of it pings at 9 there. Everything else in the turn goes by `timeZone`. |
 
 The events:
 
@@ -462,7 +463,7 @@ Rules of the stream:
 
 - `POST threads/:id/messages`, however it was sent: typed, a voice memo, the share sheet, a card's answer, a notification's Reply, and each of those tried again. It's the zone the words were written in, so one that waited goes by its own.
 - `POST connect`.
-- `POST devices`: the zone the phone is in now. The app sends it each time it's opened, when your server is back in reach, and after a reply that changed a to-do. A phone iOS wakes by itself leaves it out.
+- `POST devices`: the zone the phone is in now. The app sends it each time it's opened, and when your server is back in reach. A phone iOS wakes by itself leaves it out.
 - `POST reminders`, `PATCH reminders/:id`, `POST reminders/:id/later`, `POST reminders/:id/reopen` and `POST reminders/update`. It's the zone the phone is in when the call goes.
 - `POST threads/:id/messages/:mid/follow-up`, for a server that has follow-ups: `tomorrow` is tomorrow there. The starter doesn't.
 
@@ -471,7 +472,7 @@ When it's missing (an older app, another client) or it's a name you don't know, 
 What to do with it:
 
 - **A time without an offset** (`2026-12-25T18:00`) is on a clock in that zone. One with an offset is a moment already, and the offset wins.
-- **A day without a time** pings at 9 in the morning, wherever the person is by then. Set those still to ping by the zone in `POST devices`. When 9 has passed there on that day, it pings at once.
+- **A day without a time** pings at 9 in the morning, wherever the person is by then. Set those still to ping by the zone in `POST devices`, and one from a send that waited by its `phoneZone`. When 9 has passed there on that day, it pings at once.
 - **The night the clocks change.** An hour that never comes is as much later as the clocks moved: 2:30 AM on March 14, 2027 in New York is 3:30. One that comes twice is the first of the two, or the second once the first has passed.
 - **A to-do with a time keeps its moment.** Keep the moment, and no clock time to work out again later: a to-do set for 6 PM at home still pings then, which is 10 the next morning in Tokyo.
 - **What the agent is told and says.** Tell it the date and time there with each message, by name, since "today" may be another day than the Mac's. Show it each to-do's time on that clock, and read the times it gives on the same one. That way "tomorrow at 6", the card and the ping are one moment.
