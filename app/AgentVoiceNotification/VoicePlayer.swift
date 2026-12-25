@@ -31,6 +31,16 @@ struct VoiceBubble: View {
             .buttonStyle(PressStyle())
             .disabled(clip == nil)
             .accessibilityLabel(isPlaying ? "Pause" : "Play")
+            // The waveform is a finger's to scrub: VoiceOver swipes up or down here.
+            .accessibilityValue(spokenTimeLeft)
+            .accessibilityAdjustableAction { direction in
+                guard let clip else { return }
+                switch direction {
+                case .increment: playback.skip(clip, by: 10)
+                case .decrement: playback.skip(clip, by: -10)
+                @unknown default: break
+                }
+            }
 
             LineWave(levels: clip?.levels ?? AudioClip.placeholder, progress: progress)
                 .opacity(clip == nil ? 0.4 : 1)
@@ -59,12 +69,19 @@ struct VoiceBubble: View {
         return playback.elapsed / clip.duration
     }
 
-    private var timeLeft: String {
+    private var secondsLeft: Int? {
         let total = clip?.duration ?? duration
-        guard total > 0 else { return "" }
+        guard total > 0 else { return nil }
         let left = clip.map { playback.current == $0.id ? max(0, $0.duration - playback.elapsed) : $0.duration } ?? total
-        let seconds = Int(left.rounded(.up))
-        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+        return Int(left.rounded(.up))
+    }
+
+    private var timeLeft: String {
+        secondsLeft.map { String(format: "%d:%02d", $0 / 60, $0 % 60) } ?? ""
+    }
+
+    private var spokenTimeLeft: String {
+        secondsLeft.map { Duration.seconds($0).formatted(.units(allowed: [.minutes, .seconds], width: .wide)) + " left" } ?? ""
     }
 }
 
@@ -199,8 +216,13 @@ final class AudioPlayback: NSObject, AVAudioPlayerDelegate {
         tick()
     }
 
+    /// To its end, it's over: a player put exactly there and told to play starts again from the top.
     func seek(_ clip: AudioClip, to fraction: Double) {
         let time = max(0, min(1, fraction)) * clip.duration
+        guard time < clip.duration - 0.05 else {
+            if current == clip.id { stop() }
+            return
+        }
         if current == clip.id, let player {
             player.currentTime = time
             elapsed = time
@@ -208,6 +230,12 @@ final class AudioPlayback: NSObject, AVAudioPlayerDelegate {
         } else {
             play(clip, from: time)
         }
+    }
+
+    /// Forward or back from where it is, held to its ends.
+    func skip(_ clip: AudioClip, by seconds: Double) {
+        guard clip.duration > 0 else { return }
+        seek(clip, to: ((current == clip.id ? elapsed : 0) + seconds) / clip.duration)
     }
 
     func pause() {
