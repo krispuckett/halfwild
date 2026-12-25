@@ -222,6 +222,11 @@ struct TodosPage: View {
     private func done(_ chosen: [TodoItem]) {
         let ids = chosen.compactMap(\.agentID)
         guard !ids.isEmpty else { return }
+        // Before the list drops them: after, they were gone at once with nothing left to fade.
+        withAnimation(reduceMotion ? nil : Theme.spring) {
+            gone.formUnion(ids)
+            model.offerUndo(.done(chosen.map(\.title), ids: ids))
+        }
         for item in chosen {
             guard let id = item.agentID else { continue }
             let sent = model.changeTodo(id, .done(at: .now))
@@ -231,10 +236,6 @@ struct TodosPage: View {
                 moving { _ = gone.remove(id) }
                 problem = (item.id, "Couldn't reach \(Brand.name).")
             }
-        }
-        withAnimation(reduceMotion ? nil : Theme.spring) {
-            gone.formUnion(ids)
-            model.offerUndo(.done(chosen.map(\.title), ids: ids))
         }
     }
 
@@ -272,11 +273,11 @@ struct TodosPage: View {
     private func letGo(_ item: TodoItem) {
         problem = nil
         guard let id = item.agentID else { return }
-        let sent = model.changeTodo(id, .letgo)
         moving {
             gone.insert(id)
             model.offerUndo(.letGo(item.title, id: id))
         }
+        let sent = model.changeTodo(id, .letgo)
         Task {
             guard !(await sent.value) else { return }
             moving { _ = gone.remove(id) }
