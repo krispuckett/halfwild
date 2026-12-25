@@ -343,7 +343,7 @@ A thread:
 {"messages": [message, ...], "before": "m_2a71"}
 ```
 
-Oldest first. `before` is what the app sends to get the page before this one, or `null` when there's nothing older.
+Oldest first. `before` is what the app sends to get the page before this one, or `null` when there's nothing older. The starter sends 50 unless `limit` asks for another number, 200 at most, and an empty page for a thread it doesn't have.
 
 A message from the person, and a reply from the agent:
 
