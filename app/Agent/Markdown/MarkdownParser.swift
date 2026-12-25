@@ -42,6 +42,11 @@ enum MarkdownParser {
             return min(open.count - 1, 2)
         }
 
+        /// A row of names with the rule under it.
+        func startsTable(at i: Int) -> Bool {
+            i + 1 < lines.count && lines[i].trimmingCharacters(in: .whitespaces).hasPrefix("|") && isTableSeparator(lines[i + 1])
+        }
+
         func flushParagraph() {
             if !paragraph.isEmpty {
                 blocks.append(.paragraph(paragraph.joined(separator: "\n")))
@@ -104,7 +109,7 @@ enum MarkdownParser {
                 continue
             }
 
-            if trimmed.hasPrefix("|"), i + 1 < lines.count, isTableSeparator(lines[i + 1]) {
+            if startsTable(at: i) {
                 flushParagraph()
                 let header = cells(trimmed)
                 var rows: [[String]] = []
@@ -151,7 +156,7 @@ enum MarkdownParser {
                         }
                         items.append(item)
                         i += 1
-                    } else if !spaced, nextIndent >= 2, !opensFence(nextTrimmed), !items.isEmpty {
+                    } else if !spaced, nextIndent >= 2, !opensFence(nextTrimmed), !nextTrimmed.hasPrefix(">"), !startsTable(at: i), !items.isEmpty {
                         // Indented continuation joins the previous item.
                         items[items.count - 1].text += " " + nextTrimmed
                         i += 1

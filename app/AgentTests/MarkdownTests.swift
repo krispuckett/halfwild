@@ -125,6 +125,21 @@ struct MarkdownTests {
                 == [.list([step(1, "Run:")]), .code("ls"), .list([bullet("as yourself", 1), step(2, "Read")])])
     }
 
+    /// A quote or a table set in under a step is its own block, as code there is. Its marks ran on in the step's
+    /// words, bars and all.
+    @Test(arguments: ["  ", "   ", "\t"], ["", "\n"])
+    func aQuoteOrTableUnderAStepIsItsOwn(_ indent: String, blank: String) {
+        #expect(MarkdownParser.parse("1. Say:\n\(blank)\(indent)> Hello\n\(indent)> there\n\(blank)2. Wait\n\(indent)- a minute") == [
+            .list([step(1, "Say:")]), .quote(text: "Hello\nthere", attribution: nil), .list([step(2, "Wait"), bullet("a minute", 1)]),
+        ])
+        #expect(MarkdownParser.parse("1. Pick:\n\(blank)\(indent)| Size | Price |\n\(indent)|---|---|\n\(indent)| Small | $90 |\n\(indent)- either\n2. Pay") == [
+            .list([step(1, "Pick:")]), .table(header: ["Size", "Price"], rows: [["Small", "$90"]]),
+            .list([bullet("either", 1), step(2, "Pay")]),
+        ])
+        // A bar with no table under it is only words.
+        #expect(MarkdownParser.parse("1. Type\n\(indent)| to pipe") == [.list([step(1, "Type | to pipe")])])
+    }
+
     /// Only the step's own indent comes off.
     @Test func codeKeepsItsOwnIndent() {
         #expect(MarkdownParser.parse("1. Save:\n   ```\ndef f():\n    return 1\n   ```") == [.list([step(1, "Save:")]), .code("def f():\n    return 1")])
