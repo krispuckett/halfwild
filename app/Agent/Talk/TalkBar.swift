@@ -8,7 +8,8 @@ import UIKit
 /// It's a row of the bar under the words (TalkRows), as tall as `height` while you talk and nothing the
 /// rest of the time. The scene is far taller, so it's behind the whole bar, cut to the bar's shape:
 /// the bar names itself with `TalkBar.bar`.
-/// An animal with no TalkSimulation of its own has the voice in lines instead (TalkStrip).
+/// An animal with no TalkSimulation of its own has the voice in lines instead (TalkStrip), and so does a
+/// phone that can't draw the scene.
 struct TalkBar: View {
     let talking: Bool
     let bands: VoiceBands?
@@ -29,25 +30,38 @@ struct TalkBar: View {
     /// When what stays on the bar changes color: about as the scene's edge passes its left side, and
     /// how much later the edge is at the button on the right.
     private static let darkens = Duration.milliseconds(120), lightens = Duration.milliseconds(200)
+    /// The least time from the scene's first picture to that. A picture that's prompt, as they are but for the
+    /// first of all, leaves `darkens` as it is; a late one holds the words back with the night.
+    private static let follows = Duration.milliseconds(80)
     static let toTheRight = 0.2
 
     @AppStorage(IslandAnimal.key) private var picked = IslandAnimal.own.id
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The animal on screen, kept until it has left.
     @State private var showing: IslandAnimal?
+    /// When this take began, and when the scene's first picture came.
+    @State private var began = ContinuousClock.now
+    @State private var drawn: ContinuousClock.Instant?
+    /// The scene couldn't be drawn, so the voice is in lines.
+    @State private var plain = false
+
+    /// What the words' color waits on.
+    private enum Moment { case quiet, waiting, there }
+    private var moment: Moment { !talking ? .quiet : drawn == nil ? .waiting : .there }
 
     var body: some View {
         Color.clear
             .overlay(alignment: .topLeading) {
                 if let showing {
-                    TalkScene(animal: showing, trace: bands?.trace, leaving: !talking, left: { if !talking { left() } })
+                    TalkScene(animal: showing, trace: bands?.trace, leaving: !talking, shown: { shown($0) },
+                              left: { if !talking { left() } })
                         .id(showing.id)
                         // It goes where the glass goes, and moves by itself.
                         .transaction { $0.animation = nil }
                 }
             }
             .overlay(alignment: .top) {
-                if talking, showing == nil, !IslandAnimal.named(picked).talks, let bands {
+                if talking, showing == nil, plain || !IslandAnimal.named(picked).talks, let bands {
                     TalkStrip(bands: bands)
                         .padding(.horizontal, 18)
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
@@ -59,14 +73,16 @@ struct TalkBar: View {
             .onChange(of: talking, initial: true) { _, talking in
                 guard talking else { return }
                 let animal = IslandAnimal.named(picked)
+                if showing?.id != animal.id { drawn = nil }
+                (began, plain) = (.now, false)
                 showing = animal.talks ? animal : nil
                 night.up = animal.talks
                 bands?.isDrawn = !animal.talks
             }
-            .task(id: talking) {
-                guard showing != nil else { return }
-                if talking {
-                    if !reduceMotion { try? await Task.sleep(for: Self.darkens) }
+            .task(id: moment) {
+                guard showing != nil, moment != .waiting else { return }
+                if talking, let drawn {
+                    if !reduceMotion { try? await Task.sleep(until: Self.dark(began: began, drawn: drawn)) }
                     if !Task.isCancelled { night.dark = true }
                 } else {
                     if !reduceMotion { try? await Task.sleep(for: Self.lightens) }
@@ -80,8 +96,24 @@ struct TalkBar: View {
             .onDisappear { night = Night() }
     }
 
+    /// When the words go light: `darkens` into the take, or later behind a scene that came late. They went
+    /// light on time over a bar that was still pale.
+    nonisolated static func dark(began: ContinuousClock.Instant, drawn: ContinuousClock.Instant) -> ContinuousClock.Instant {
+        max(began + darkens, drawn + follows)
+    }
+
+    /// The scene's first picture is up, or there will be none.
+    private func shown(_ there: Bool) {
+        guard showing != nil, drawn == nil else { return }
+        if there { return drawn = .now }
+        left()
+        plain = talking
+        bands?.isDrawn = talking
+    }
+
     private func left() {
         showing = nil
+        drawn = nil
         night = Night()
     }
 }
@@ -96,6 +128,8 @@ private struct TalkScene: View {
     let animal: IslandAnimal
     let trace: VoiceTrace?
     let leaving: Bool
+    /// Its first picture is up, or false when it can't be drawn.
+    let shown: @MainActor @Sendable (Bool) -> Void
     /// It's all the way off the bar, however long a busy phone took over it.
     let left: () -> Void
 
@@ -119,7 +153,8 @@ private struct TalkScene: View {
             TimelineView(.everyMinute) { minute in
                 TalkPicture(gone: leaving ? 1 : 0) { gone in
                     TalkSurface(animal: animal, sky: WorldSky.at(minute.date), trace: trace, columns: columns,
-                                leaving: leaving, gone: gone, still: reduceMotion, lowPower: lowPower, away: scenePhase == .background)
+                                leaving: leaving, gone: gone, still: reduceMotion, lowPower: lowPower, away: scenePhase == .background,
+                                shown: shown)
                         .onChange(of: gone >= 1) { _, isGone in if isGone { left() } }
                 }
                 .animation(leaving && !reduceMotion ? TalkCrossing.leaves : nil, value: leaving)
@@ -168,10 +203,11 @@ private struct TalkSurface: UIViewRepresentable {
     let still: Bool
     let lowPower: Bool
     let away: Bool
+    let shown: @MainActor @Sendable (Bool) -> Void
 
     func makeUIView(context: Context) -> Surface {
         let view = Surface()
-        let stage = TalkStage(layer: view.layer as! CAMetalLayer, animal: animal)
+        let stage = TalkStage(layer: view.layer as! CAMetalLayer, animal: animal, shown: shown)
         view.stage = stage
         tell(stage)
         stage.start()

@@ -70,6 +70,14 @@ final class TalkStage: NSObject, @unchecked Sendable {
     private let animal: IslandAnimal
     /// Kept between takes, one for each animal that's been picked.
     private static let renderers = OSAllocatedUnfairLock(initialState: [String: TalkRenderer]())
+    /// Makes one, or nil on a phone that can't draw the scene. A test's own goes here.
+    static let maker = OSAllocatedUnfairLock<@Sendable (IslandAnimal) -> TalkRenderer?>(initialState: { animal in
+        guard let device = MTLCreateSystemDefaultDevice(), let library = device.makeDefaultLibrary() else { return nil }
+        return TalkRenderer(device: device, library: library, shader: animal.shader)
+    })
+    /// Told once whether the scene is there: as its first picture goes to the screen, or when it can't be
+    /// drawn at all.
+    private let shown: @MainActor @Sendable (Bool) -> Void
 
     /// Set once, on the main thread, before the scene's has started.
     private var thread: Thread?
@@ -82,10 +90,12 @@ final class TalkStage: NSObject, @unchecked Sendable {
     private var left = false
     private var last = 0.0
     private var level: Float = 0
+    private var told = false
 
-    init(layer: CAMetalLayer, animal: IslandAnimal) {
+    init(layer: CAMetalLayer, animal: IslandAnimal, shown: @escaping @MainActor @Sendable (Bool) -> Void) {
         self.layer = layer
         self.animal = animal
+        self.shown = shown
         super.init()
     }
 
@@ -106,7 +116,7 @@ final class TalkStage: NSObject, @unchecked Sendable {
 
     func start() {
         let thread = Thread { [self] in
-            guard let renderer = Self.renderer(for: animal) else { return }
+            guard let renderer = Self.renderer(for: animal) else { return tell(false) }
             self.renderer = renderer
             layer.device = renderer.device
             let link = CADisplayLink(target: self, selector: #selector(tick))
@@ -126,12 +136,23 @@ final class TalkStage: NSObject, @unchecked Sendable {
 
     func stop() { set { $0.ended = true } }
 
+    private func tell(_ there: Bool) {
+        guard !told else { return }
+        told = true
+        Task { @MainActor [shown] in shown(there) }
+    }
+
     private static func renderer(for animal: IslandAnimal) -> TalkRenderer? {
         if let made = renderers.withLock({ $0[animal.id] }) { return made }
-        guard let device = MTLCreateSystemDefaultDevice(), let library = device.makeDefaultLibrary(),
-              let made = TalkRenderer(device: device, library: library, shader: animal.shader) else { return nil }
+        guard let made = maker.withLock({ $0 })(animal) else { return nil }
         renderers.withLock { $0[animal.id] = made }
         return made
+    }
+
+    /// The animal's scene made ready ahead of the first take, whose night waited for it.
+    @concurrent
+    static func prepare(_ animal: IslandAnimal) async {
+        if animal.talks { _ = renderer(for: animal) }
     }
 
     @objc private func tick(_ link: CADisplayLink) {
@@ -182,7 +203,10 @@ final class TalkStage: NSObject, @unchecked Sendable {
                 moon: SIMD4(Float(sky.moonCycle), Float(sky.moonAltitude), sky.moonRising ? -1 : 1, sky.south ? 1 : 0),
                 top: Float(Self.over - kind.lift), opened: Float(min(cross.opened, 1e6)), closed: Float(min(cross.closed, 1e6)),
                 edge: Float(TalkCrossing.edge))
-            renderer?.draw(field, numbers, into: drawable.texture) { $0.present(drawable) }
+            renderer?.draw(field, numbers, into: drawable.texture) {
+                $0.present(drawable)
+                tell(true)
+            }
         }
     }
 }

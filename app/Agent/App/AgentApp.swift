@@ -220,11 +220,12 @@ struct RootView: View {
             Self.dropKeyboard()
             Task { if open { await model.loadThreads() } else { await model.chatUncovered() } }
         }
-        // The picked animal, ready before the first new thread or reply shows it.
+        // The picked animal, ready before the first new thread, reply or take shows it.
         .task {
             guard await launchGate.opened() else { return }
             let animal = IslandAnimal.named(UserDefaults.standard.string(forKey: IslandAnimal.key) ?? "")
             await AnimalShaders.prepare([animal])
+            await TalkStage.prepare(animal)
         }
         .task {
             // Before the inbox: a Talk waiting in it starts a conversation, which sends through the model.

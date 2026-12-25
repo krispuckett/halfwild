@@ -141,6 +141,7 @@ struct AnimalPage: View {
         taps += 1
         withAnimation(reduceMotion ? nil : Theme.spring) { stored = animal.id }
         show = AnimalShow(animal: animal.id, tap: taps)
+        Task { await TalkStage.prepare(animal) }
     }
 
     /// Its turn is over and nobody touched the page: the next one on screen goes.

@@ -309,3 +309,55 @@ struct TalkAnimalTests {
         #expect(try lit(after(0.9), closed: 1e6).solid == 0)
     }
 }
+
+/// The words in the bar go light once the night is behind them, and never without it.
+@MainActor
+@Suite(.serialized)
+struct TalkNightTests {
+    @Observable final class Bar { var talking = false; var night = TalkBar.Night() }
+
+    private struct Host: View {
+        @Bindable var bar: Bar
+        let bands: VoiceBands
+        var body: some View {
+            TalkBar(talking: bar.talking, bands: bands, night: $bar.night)
+                .frame(width: 370, height: TalkBar.height)
+                .coordinateSpace(TalkBar.bar)
+                // A window of its own has no scene to tell it the app is in front.
+                .environment(\.scenePhase, .active)
+        }
+    }
+
+    @Test func theWordsWaitForALateScene() {
+        let began = ContinuousClock.now
+        #expect(TalkBar.dark(began: began, drawn: began + .milliseconds(30)) == began + .milliseconds(120), "as it was")
+        #expect(TalkBar.dark(began: began, drawn: began + .milliseconds(400)) > began + .milliseconds(400))
+    }
+
+    /// With no scene there's no night: the bar and its words stay as they are, and the voice is in lines.
+    @Test(arguments: [true, false]) func aPhoneThatCantDrawItKeepsTheLines(_ draws: Bool) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let was = TalkStage.maker.withLock { $0 }, picked = UserDefaults.standard.string(forKey: IslandAnimal.key)
+        // One no other test has drawn: what's made is kept.
+        UserDefaults.standard.set(draws ? "wolf" : "lion", forKey: IslandAnimal.key)
+        if !draws { TalkStage.maker.withLock { $0 = { _ in Thread.sleep(forTimeInterval: 0.3); return nil } } }
+        defer {
+            TalkStage.maker.withLock { $0 = was }
+            UserDefaults.standard.set(picked, forKey: IslandAnimal.key)
+        }
+        let bar = Bar(), bands = VoiceBands()
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Host(bar: bar, bands: bands))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(200))
+        bar.talking = true
+        await until { draws ? bar.night.dark : bar.night.up }
+        if draws { return #expect(bar.night == TalkBar.Night(up: true, dark: true)) }
+        #expect(!bands.isDrawn)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(bar.night.up && !bar.night.dark, "still waiting for the scene")
+        await until { !bar.night.up }
+        #expect(bar.night == TalkBar.Night() && bands.isDrawn)
+    }
+}
