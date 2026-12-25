@@ -18,6 +18,16 @@ struct SpokenTests {
         #expect(spoken("Run this:\n\n```sh\n./halfwild doctor\n```") == "Run this:\n./halfwild doctor")
     }
 
+    /// Every sign in code is said: its bars, arrows, underscores and dashes were taken for marks.
+    @Test func codeKeepsItsSigns() {
+        #expect(spoken("Try `git log --oneline | head -3 > my_log` first.") == "Try git log --oneline | head -3 > my_log first.")
+        #expect(spoken("```sh\n# the *big* ones\nls ~/a_b | grep '^- [x](y)' > out\n```") == "# the *big* ones\nls ~/a_b | grep '^- [x](y)' > out")
+        #expect(spoken("~~~yaml\n---\n- one\n1. two\n~~~\n**Done.**") == "---\n- one\n1. two\nDone.")
+        #expect(spoken("Set max_retries, _then_ `**run**` it.") == "Set max_retries, then **run** it.")
+        // Still coming in, with its end not here yet.
+        #expect(spoken("Run:\n```sh\nnpm test | tail") == "Run:\nnpm test | tail")
+    }
+
     /// A command fenced on one line shows as words, so it's read and quoted too, and what's around it stays.
     @Test func aCommandOnOneLineIsRead() {
         #expect(spoken("Run this:\n```npm install```\nThen open it.") == "Run this:\nnpm install\nThen open it.")

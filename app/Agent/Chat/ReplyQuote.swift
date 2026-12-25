@@ -62,9 +62,34 @@ extension MessageQuote {
     /// its code, which a quote leaves out. Not kept: a reply still coming in is new at every word.
     static func spoken(_ message: Message) -> String {
         var message = message
-        message.markdown = message.markdown?.replacingOccurrences(of: "(?m)^[ \\t]*(`{3,}[^`\\n]*|[ \\t|:-]*-{2,}[ \\t|:-]*)$", with: "",
-                                                                  options: .regularExpression)
-        return wholeWords(message)
+        message.markdown = message.markdown.map {
+            codeKept($0).replacingOccurrences(of: "(?m)^[ \\t]*[ \\t|:-]*-{2,}[ \\t|:-]*$", with: "", options: .regularExpression)
+        }
+        return String(String.UnicodeScalarView(wholeWords(message).unicodeScalars.map { signs[$0] ?? $0 }))
+    }
+
+    /// Code's signs are its words: taken out as marks, `git log --oneline | head -3 > my_log` was read without
+    /// its bar, its arrow and its underscore. Each stands aside as one no pattern knows, and comes back at the end.
+    private static let asides: [Unicode.Scalar: Unicode.Scalar] = Dictionary(uniqueKeysWithValues: "*_~|#>-+.`[]()!".unicodeScalars.map {
+        ($0, Unicode.Scalar(0xE000 + $0.value)!)
+    })
+    private static let signs = Dictionary(uniqueKeysWithValues: asides.map { ($1, $0) })
+    /// A block of code without its fences, a span in backticks, and the underscore inside a name.
+    private static let code = [("(?ms)^[ \\t]*(`{3,}|~{3,})[^`\\n]*\\n(.*?)(?:^[ \\t]*\\1[`~]*[ \\t]*$|\\z)", 2),
+                               ("(?<!`)(`+)(?!`)([^\\n]*?[^`\\n])\\1(?!`)", 2),
+                               ("(?<=[\\p{L}\\p{N}])(_+)(?=[\\p{L}\\p{N}])", 1)]
+        .map { (find: try! NSRegularExpression(pattern: $0.0), words: $0.1) }
+
+    private static func codeKept(_ markdown: String) -> String {
+        guard markdown.contains(where: { "`_~".contains($0) }) else { return markdown }
+        let text = NSMutableString(string: markdown)
+        for (find, words) in code {
+            for match in find.matches(in: text as String, range: NSRange(location: 0, length: text.length)).reversed() {
+                let kept = text.substring(with: match.range(at: words)).unicodeScalars.map { asides[$0] ?? $0 }
+                text.replaceCharacters(in: match.range, with: String(String.UnicodeScalarView(kept)))
+            }
+        }
+        return text as String
     }
 }
 
