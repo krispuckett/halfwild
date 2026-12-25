@@ -43,6 +43,7 @@ test("the first run writes config.json (private), persona.md and the key, with a
   assert.equal(c.token, undefined, "new setups have no token for phones to share");
   assert.equal(statSync(join(home, "config.json")).mode & 0o777, 0o600);
   assert.equal(statSync(join(home, ".env")).mode & 0o777, 0o600);
+  assert.equal(statSync(join(home, "persona.md")).mode & 0o777, 0o600);
   assert.match(read(home, "persona.md"), /Robin, Sam's personal agent/);
   assert.match(read(home, "persona.md"), /Early riser/);
   assert.match(read(home, ".env"), /^ANTHROPIC_API_KEY=sk-ant-api03-abc/m);

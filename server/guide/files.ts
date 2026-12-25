@@ -78,7 +78,7 @@ export function writePersona(name: string, you: string, about: string): string |
     copyFileSync(persona, file(backup()));
     saved = backup();
   }
-  writeFileSync(persona, text);
+  writeFileSync(persona, text, { mode: 0o600 });
   return saved;
 }
 
