@@ -473,7 +473,8 @@ async function openApp(g: Guide, phone: here.Phone, link?: string): Promise<bool
   if (state === "locked") {
     state = await g.front.wait({ at: "unlock", for: "person", every: 3000, text: [bold(`Unlock ${phone.name}.`)], look: async () => { const now = reads(await launch()); return now === "locked" ? undefined : now; } });
   }
-  jobs.forgetNote("unopened");
+  // Another iPhone's app opened again, with no link, leaves the one that waits as it is.
+  if (link) jobs.forgetNote("unopened");
   return state === "open";
 }
 

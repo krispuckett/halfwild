@@ -906,6 +906,17 @@ test("a coding agent whose app another Apple account signs gets it connected, wh
   assert.equal(links(mac).length, 2);
 }));
 
+test("an iPhone that has to trust first is still opened by its next command when another one was renewed in between", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  await practicing(mac);
+  mac.set({ iphone: BOTH, untrusted: "stays\n" });
+  const next = (name: string) => comesTo(mac, ["phone", "--phone", name]);
+  assert.equal(await next("Pat's iPhone"), "trust-app");
+  mac.set({ untrusted: null });
+  assert.equal(await next("Sam's iPhone"), "done");
+  assert.equal(await next("Pat's iPhone"), "done");
+  assert.ok(!existsSync(join(mac.kit, "server/pair-qr.png")), "with no code to scan");
+}));
+
 test("./halfwild phone builds the app again after a window was closed partway, whenever that was", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set({ teams: team(true) });
   await practicing(mac);
