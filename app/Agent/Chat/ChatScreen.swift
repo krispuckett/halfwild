@@ -553,8 +553,14 @@ private struct EmptyThreadView: View {
     /// under the header and took the animal's head with it.
     private func fitting(_ height: CGFloat) -> ArraySlice<String> {
         guard compact, !dynamicTypeSize.isAccessibilitySize else { return starters[...] }
-        return starters.prefix(max(Int((height - Self.low - 36) / (max(row, 50) + 10)), 0))
+        return starters.prefix(min(room(height), fewest ?? .max))
     }
+
+    private func room(_ height: CGFloat) -> Int { max(Int((height - Self.low - 36) / (max(row, 50) + 10)), 0) }
+
+    /// The fewest there has been room for since the keyboard came up. They come back once it's gone: one by
+    /// one as a finger pulled it down, each one threw the window up the screen.
+    @State private var fewest: Int?
 
     var body: some View {
         GeometryReader { geometry in
@@ -606,10 +612,12 @@ private struct EmptyThreadView: View {
             }
             // Starters sit just above the composer; glass never stacks on glass.
             .defaultScrollAnchor(.bottom)
-            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .defaultScrollAnchor(compact ? nil : .bottom, for: .sizeChanges)
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .animation(reduceMotion ? nil : Theme.spring, value: compact)
+            .onChange(of: room(geometry.size.height)) { _, now in if compact { fewest = min(now, fewest ?? now) } }
+            .onChange(of: compact) { _, up in if !up { fewest = nil } }
         }
     }
 }
