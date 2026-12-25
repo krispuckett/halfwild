@@ -242,11 +242,14 @@ struct SendingTests {
         #expect(kept.timeZone == "Asia/Tokyo")
         #expect(QueuedMessage(unsent: kept, spoken: false).timeZone == "Asia/Tokyo")
 
-        // An older build's: no zone in the file.
-        let file = folder.appending(path: "outbox.json")
+        // An older build's: no zone in the file. In a folder of its own: the app above may still be writing its
+        // outbox, and wrote over this one.
+        let before = scratchFolder(), file = before.appending(path: "outbox.json")
+        defer { try? FileManager.default.removeItem(at: before) }
+        try FileManager.default.createDirectory(at: before, withIntermediateDirectories: true)
         let older = [["id": UUID().uuidString, "clientId": "old", "text": "Water the beans", "spoken": false, "photos": [], "files": []] as [String: Any]]
         try JSONSerialization.data(withJSONObject: ["t_2": older]).write(to: file)
-        #expect(OfflineStore(folder: folder).outbox()["t_2"]?.map(\.timeZone) == [TimeZone.current.identifier])
+        #expect(OfflineStore(folder: before).outbox()["t_2"]?.map(\.timeZone) == [TimeZone.current.identifier])
         let request = try JSONDecoder.brain.decode(SendRequest.self, from: Data(#"{"text":"Hi","clientId":"c"}"#.utf8))
         #expect(request.timeZone == nil && QueuedMessage(unsent: request, spoken: false).timeZone == TimeZone.current.identifier)
     }
