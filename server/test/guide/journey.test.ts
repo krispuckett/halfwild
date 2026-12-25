@@ -287,6 +287,18 @@ const links = (mac: Mac) => mac.calls().filter((l) => /process launch .*--payloa
 /** Sam's iPhone and Pat's, both plugged in. */
 const BOTH = JSON.stringify({ result: { devices: [iphone(), iphone("Pat's iPhone", "27.2", "00008150-0002")].flatMap((one) => JSON.parse(one).result.devices) } });
 
+test("a real iPhone that connects between two commands counts when an update came in between too", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  for (let i = 0; i < 10 && (await comesTo(mac, ["--iphone", "simulator", ...PRACTICE.slice(2)])) !== "done"; i++);
+  mac.set({ deaf: "" });
+  assert.equal(await comesTo(mac, ["--iphone", "yes", "--keep-running", "no"]), "connect");
+  await takes(mac, mac.calls().findLast((l) => /--payload-url/.test(l))!.match(/code=([0-9a-f]+)/)![1]);
+  const path = join(mac.kit, "server/server.ts");
+  writeFileSync(path, readFileSync(path, "utf8") + "// newer\n");
+  const { need } = await coder(mac, ["--iphone", "yes", "--keep-running", "no"], { HALFWILD_PATIENCE: "2" });
+  assert.match(need.say, /^Robin is ready\./);
+  assert.equal(links(mac).length, 1);
+}));
+
 test("an iPhone connected with ./halfwild pair counts beside the pretend one", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   for (let i = 0; i < 10 && (await comesTo(mac, ["--iphone", "simulator", ...PRACTICE.slice(2)])) !== "done"; i++);
   assert.equal(await comesTo(mac, ["--iphone", "yes"], "build", { SLOW: "5" }), "build");

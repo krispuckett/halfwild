@@ -55,9 +55,10 @@ async function guide(g: Guide, args: Args, again = args.flags.has("agent")) {
 
   if (isBegun()) {
     const was = await server.health();
+    // Before it may start again: only a server that was there knows which phone took the link.
+    const caught = await catchUp(true);
     if (!(await onThisCode(was))) throw noServer();
     const phones = await server.phoneList().catch(() => []);
-    const caught = await catchUp(true);
     // An iPhone that's connected needs nothing more. One that isn't yet is what --iphone yes is for.
     const connected = isOnRoad() && phones.find((p) => jobs.noted("iphone", p.id));
     const wanted = args.flags.get("iphone") === "yes";
