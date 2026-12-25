@@ -124,7 +124,8 @@ struct TodoDueTests {
             let parts = try #require(TodoDue.parts(due, calendar: calendar))
             #expect(TodoDue.string(parts, calendar: calendar)?.hasPrefix(due) == true)
         }
-        let typed = try #require(TodoWords.parse("Pay the rent on December 24, 2026", calendar: calendar).due)
+        // Read from days before it: a day that has gone isn't taken.
+        let typed = try #require(TodoWords.parse("Pay the rent on December 24, 2026", now: try at(2026, 12, 20), calendar: calendar).due)
         #expect(TodoDue.string(typed, calendar: calendar) == "2026-12-24")
     }
 

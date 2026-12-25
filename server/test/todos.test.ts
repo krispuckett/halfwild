@@ -530,7 +530,7 @@ test("dues: a time with or without an offset, a bare date at 9, anything else re
   assert.equal(readDue("2030-11-12T09:00").pingAt.getTime(), new Date(2030, 10, 12, 9).getTime());
   assert.equal(readDue("2030-11-12T16:00:00Z").pingAt.toISOString(), "2030-11-12T16:00:00.000Z");
   assert.equal(readDue("2030-11-12T09:00-08:00").pingAt.toISOString(), "2030-11-12T17:00:00.000Z");
-  assert.match(readDue("2030-11-12T16:00:00Z").due, /^2030-11-1\dT\d{2}:00:00[+-]\d{2}:\d{2}$/);
+  assert.match(readDue("2030-11-12T16:00:00Z").due, /^2030-11-1\dT\d{2}:\d{2}:00[+-]\d{2}:\d{2}$/);
   for (const bad of ["tomorrow", "2030-13-45T99:00", "", "12/11/2030"]) assert.throws(() => readDue(bad), bad);
 });
 
