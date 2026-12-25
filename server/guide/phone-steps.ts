@@ -357,8 +357,8 @@ const buildFailed = (log: string, name: string) => new Stopped("build", [
   ...whyItFailed(log).map(quiet), quiet(`The whole log: app/build/logs/${name}.log`),
 ]);
 
-/** The app as it is now: its names, who signs it, and its code. */
-const appNow = () => [agentName(), brand("BRAND_BUNDLE_PREFIX"), brand("BRAND_TEAM"), brand("BRAND_PUSH"), appMark()].join("|");
+/** The app as it is now: its name, and its files. Brand.xcconfig is one of them, with who signs it. */
+const appNow = () => `${agentName()}|${appMark()}`;
 
 /** Runs a job on this app, and waits for it with `over`. One that began before the app changed counts for nothing, so it's run again. */
 async function onThisApp<T>(job: string, app: string, command: string[], over: () => Promise<T>): Promise<T> {

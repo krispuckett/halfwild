@@ -10,8 +10,8 @@ import { serverDir } from "./config.ts";
 /** What the server never loads. */
 const NOT_ITS = new Set(["node_modules", "test", "guide", "workspace", "logs", "tls"]);
 
-/** What the app isn't built from: what Xcode and the tests make, the pushes setup writes, and its names, which are read one by one. */
-const NOT_THE_APPS = new Set(["build", "DerivedData", "Agent.xcodeproj", "AgentTests", "scripts", "Brand.xcconfig"]);
+/** What the app isn't built from: what Xcode and the tests make, and the pushes setup writes. */
+const NOT_THE_APPS = new Set(["build", "DerivedData", "Agent.xcodeproj", "AgentTests", "scripts"]);
 
 export const codeMark = (folder = serverDir) => markOf(folder, NOT_ITS, /\.ts$|^package-lock\.json$/);
 export const appMark = (folder = join(serverDir, "..", "app")) => markOf(folder, NOT_THE_APPS, /^[^.]/);

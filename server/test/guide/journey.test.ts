@@ -537,12 +537,16 @@ test("an app that changed before the iPhone is connected is built and put on aga
   change("// two");
   assert.equal(await comesTo(mac, ["--keep-running", "no"]), "trust-app");
   assert.deepEqual(did(), [3, 2]);
+  // Its own settings count too.
+  writeFileSync(join(mac.kit, "app/Brand.xcconfig"), mac.read("app/Brand.xcconfig").replace("BRAND_URL_SCHEME = robin", "BRAND_URL_SCHEME = robins"));
+  assert.equal(await comesTo(mac, ["--keep-running", "no"]), "trust-app");
+  assert.deepEqual(did(), [4, 3]);
 
   // Someone at the keyboard, and then with nothing changed.
   change("// three");
   for (let i = 0; i < 2; i++) {
     await person(mac, [], [[/type n: $/, "n"]], { until: [/then Trust\.|at the code, then tap/, "SIGINT"] });
-    assert.deepEqual(did(), [4, 3]);
+    assert.deepEqual(did(), [5, 4]);
   }
 }));
 
