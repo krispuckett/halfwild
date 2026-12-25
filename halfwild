@@ -66,7 +66,13 @@ HERE=./halfwild
 if [[ ${PWD:A} != $ROOT ]]; then
   if [[ $ROOT == $HOME/* ]]; then HERE="~${(q)ROOT#$HOME}/halfwild"; else HERE="${(q)ROOT}/halfwild"; fi
 fi
-from_here() { print -r -- "${1//.\/halfwild/$HERE}" }
+# And for one of Apple's commands, the Xcode found below, which their own shell doesn't know of.
+XCODE_HERE=""
+from_here() {
+  local out=${1//.\/halfwild/$HERE}
+  [[ -n $XCODE_HERE ]] && out=${out//(#b)(sudo |)(xcodebuild -|xcrun )/${match[1]:+sudo env }DEVELOPER_DIR=${(q)XCODE_HERE} $match[2]}
+  print -r -- "$out"
+}
 
 # MARK: Tools of its own
 
@@ -88,7 +94,7 @@ export PATH
 if [[ -z ${DEVELOPER_DIR:-} && $(uname -s) == Darwin && $(xcode-select -p 2>/dev/null) != *.app/Contents/Developer ]]; then
   apps=${HALFWILD_APPLICATIONS:-/Applications}
   found=($apps/Xcode.app/Contents/Developer(N) $apps/Xcode*.app/Contents/Developer(NOn))
-  (( ${#found} )) && export DEVELOPER_DIR=$found[1]
+  (( ${#found} )) && export DEVELOPER_DIR=$found[1] && XCODE_HERE=$DEVELOPER_DIR
   unset apps found
 fi
 
@@ -631,7 +637,7 @@ sim() {
   # Every copy of this repo has the same id until it's given a prefix, so one replaces another here.
   local there=$(xcrun simctl get_app_container $udid $bundle app 2>/dev/null) was="" mine=$(brand BRAND_NAME)
   [[ -n $there ]] && was=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$there/Info.plist" 2>/dev/null)
-  [[ -z $was || $was == $mine ]] || note "$mine takes the place of $was on $name, since both are $bundle, and keeps its animal, settings and pairing. To start clean: xcrun simctl uninstall $udid $bundle, then this again."
+  [[ -z $was || $was == $mine ]] || note "$(from_here "$mine takes the place of $was on $name, since both are $bundle, and keeps its animal, settings and pairing. To start clean: xcrun simctl uninstall $udid $bundle, then this again.")"
   xcrun simctl terminate $udid $bundle 2>/dev/null
   xcrun simctl install $udid "$app" || die "The simulator didn't take the app." "./halfwild sim again. If it keeps failing, xcrun simctl shutdown $udid and try once more."
   forget_source_choice $udid $bundle
@@ -904,7 +910,7 @@ verify() {
   local ran=$?
   if (( ran == 2 )); then
     fail "FAIL: the simulator $(sim_name $udid) wouldn't launch the tests, twice, so none of them ran."
-    print -ru2 -- "${B}Next:${N} xcrun simctl shutdown $udid, then $HERE verify"
+    print -ru2 -- "${B}Next:${N} $(from_here "xcrun simctl shutdown $udid, then ./halfwild verify")"
     exit 1
   elif (( ran == 0 )); then
     local summary=$(grep -E 'Test run with [0-9]+ tests' "$LOGS/verify-tests.log" | tail -1 | sed -E 's/^.*(Test run with)/\1/')

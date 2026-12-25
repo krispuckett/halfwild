@@ -708,6 +708,16 @@ test("a new name moves the background service, another change starts it again, a
   assert.match((await coder(mac, ["phnes"])).out, /There's no ~\/halfwild\/halfwild phnes\. Did you mean ~\/halfwild\/halfwild phones\?\nNext: ~\/halfwild\/halfwild help\n$/);
 }));
 
+test("the doctor's Apple commands work as typed on a Mac that points at the small tools, with Xcode right there", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.set({ metal: null });
+  assert.match((await coder(mac, ["doctor"])).out, /\nNext: xcodebuild -downloadComponent MetalToolchain\n/);
+  mac.set({ "xcode-chosen": null });
+  const xcode = join(mac.root, "apps/Xcode.app/Contents/Developer").replaceAll(" ", "\\ ");
+  assert.ok((await coder(mac, ["doctor"])).out.endsWith(`\nNext: DEVELOPER_DIR=${xcode} xcodebuild -downloadComponent MetalToolchain\n`));
+  mac.set({ license: null });
+  assert.ok((await coder(mac, ["doctor"])).out.endsWith(`\nNext: sudo env DEVELOPER_DIR=${xcode} xcodebuild -license accept\n`));
+}));
+
 test("./halfwild push sends the test notification, with the Node setup got", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   await practicing(mac);
   const { code, out } = await coder(mac, ["push", "Hello"]);

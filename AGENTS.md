@@ -308,6 +308,7 @@ These keep the app looking like one app.
 | Claude Code is missing, too old, signed out, run out or billed | How Claude is connected has each one and its fix |
 | Claude works in their Terminal, and the phone says it isn't on the Mac | The server starts at login with a short PATH. It looks in PATH, `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `~/.claude/local`. For anywhere else, put the full path in `server/config.json`, as `"command"` under `"agent"`, then `./halfwild server --stop` and `./halfwild` |
 | Missing Metal Toolchain | `xcodebuild -downloadComponent MetalToolchain` |
+| `xcodebuild` or `xcrun` says it "requires Xcode, but active developer directory" is the Command Line Tools | `./halfwild` finds Xcode by itself. For a command of your own, put `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` in front |
 | `xcrun metal` says the Metal toolchain is missing, and `./halfwild doctor` says it's here | `TOOLCHAINS=Metal xcrun metal` |
 | The simulator shows another copy's animal, pairing or settings | Every copy of this repo is `com.example.agent` until it's given a prefix, so one replaces another and keeps what was there. `xcrun simctl uninstall <simulator> com.example.agent`, then `./halfwild sim`. To keep both, set `BRAND_BUNDLE_PREFIX` in this copy's `app/Brand.xcconfig` |
 | No iOS 27 simulator | `xcodebuild -downloadPlatform iOS` |
