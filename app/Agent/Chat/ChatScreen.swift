@@ -620,9 +620,10 @@ private struct EmptyThreadView: View {
                     // scrolled away under the header as a dark strip, so it steps aside for them.
                     if !(showsStarters && dynamicTypeSize.isAccessibilitySize) {
                         HomeWindow(height: compact ? low(geometry.size.height) : max(220, min(geometry.size.height * 0.5, 390)))
-                            // The keyboard takes its room a moment after `compact`: without its own spring the window
-                            // jumped to its new height, its foot cut off square until the rest caught up.
-                            .animation(reduceMotion ? nil : Theme.spring, value: low(geometry.size.height))
+                            // The keyboard takes its room a moment after `compact`, and the window goes in the
+                            // keyboard's own time, with Reduce Motion too: otherwise it jumped to its new height,
+                            // its foot cut off square until the rest caught up.
+                            .animation(Theme.keyboard, value: low(geometry.size.height))
                             .padding(.horizontal, -7)
                         Spacer(minLength: compact ? (prompts.isEmpty ? 8 : 16) : 24)
                     }
