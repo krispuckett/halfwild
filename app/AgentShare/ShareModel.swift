@@ -25,7 +25,8 @@ final class ShareModel {
     private(set) var lostLink = false
     private(set) var lostText = false
     /// Something of a kind that doesn't go from here: a PDF among photos brings the sheet up with them, and was
-    /// dropped without a word.
+    /// dropped without a word. Said only with no link: a place from Maps is a link with its own file beside it,
+    /// and the link is all of it.
     private(set) var leftFile = false
     /// How long a shared thing gets to load before it's said as not loaded: one
     /// whose app never answered held Send off for good under "Reading what you shared".
@@ -62,7 +63,7 @@ final class ShareModel {
     /// What isn't going, plainly, a line each; nil when everything is.
     var missing: String? {
         let lines = [lostWords, leftOut > 0 ? "Only 4 photos at a time" : nil,
-                     leftFile ? "Only photos, links and text go from here" : nil].compactMap(\.self)
+                     leftFile && url == nil ? "Only photos, links and text go from here" : nil].compactMap(\.self)
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 

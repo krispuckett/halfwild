@@ -79,6 +79,9 @@ struct ShareTests {
         #expect(await loaded([photo]).missing == nil)
         // Beside what else isn't going, a line each.
         #expect(await loaded(Array(repeating: photo, count: 5) + [pdf]).missing == "Only 4 photos at a time\nOnly photos, links and text go from here")
+        // An app's own file beside a link, as Maps shares a place, is the same thing twice.
+        let link = NSItemProvider(object: URL(string: "https://maps.apple.com/place?q=Cafe")! as NSURL)
+        #expect(await loaded([link, pdf]).missing == nil)
     }
 
     /// Leaving the sheet while it sends: iOS is asked for time until the server has it, or it failed, or
