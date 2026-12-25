@@ -157,7 +157,7 @@ struct TodoDetail: View {
     @ViewBuilder
     private func history(_ reminder: AgentReminder) -> some View {
         if reminder.acting, let thread = reminder.actingThreadId ?? reminder.threadId {
-            Button { model.open(threadID: thread) } label: {
+            Button { model.openThread(ofTodo: thread) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Image(systemName: Theme.agentSymbol)
                         .accessibilityHidden(true)
@@ -175,7 +175,7 @@ struct TodoDetail: View {
         }
         if let origin = reminder.origin {
             if let thread = origin.threadId {
-                Button { model.open(threadID: thread) } label: { factRow("From", Self.from(origin), opens: true) }
+                Button { model.openThread(ofTodo: thread) } label: { factRow("From", Self.from(origin), opens: true) }
                     .buttonStyle(.plain)
                     .pageRow(line: true)
             } else {
@@ -187,7 +187,7 @@ struct TodoDetail: View {
         }
         ForEach(Array(reminder.tried.enumerated()), id: \.offset) { _, tried in
             if let thread = tried.threadId {
-                Button { model.open(threadID: thread) } label: { factRow("Tried", Self.tried(tried), opens: true) }
+                Button { model.openThread(ofTodo: thread) } label: { factRow("Tried", Self.tried(tried), opens: true) }
                     .buttonStyle(.plain)
                     .pageRow(line: true)
             } else {

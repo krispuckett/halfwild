@@ -310,7 +310,7 @@ struct TodosPage: View {
     private func openActing(_ item: TodoItem) {
         guard let thread = item.agent?.actingThreadId ?? item.agent?.threadId else { return }
         pullDownToClose?()
-        model.perform(.openThread(thread))
+        model.openThread(ofTodo: thread)
     }
 
     private func refusedIfNot(_ item: TodoItem, _ sent: Task<Bool, Never>) {

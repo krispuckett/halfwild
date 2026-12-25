@@ -138,6 +138,37 @@ struct TodoCardTests {
         #expect(model.todoUndo == nil)
     }
 
+    /// "Is on it" and a to-do's From and Tried, with their thread on screen already: the card goes, as for any
+    /// other thread. It stayed up, and the tap did nothing.
+    @Test(arguments: [AppModel.messagesThreadID, "t_garden"])
+    func aTodosThreadShowsUnderTheCard(_ thread: String) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let folder = scratchFolder(), key = "demoUpcoming", was = UserDefaults.standard.object(forKey: key)
+        UserDefaults.standard.set("YES", forKey: key)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            UserDefaults.standard.set(was, forKey: key)
+        }
+        let client = StandInClient()
+        await client.set(features: ["todos"])
+        let model = AppModel(client: client, offlineFolder: folder)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: ChatScreen().environment(model))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        // The bar's own field is only there with the card away.
+        func cardIsUp() -> Bool { Self.fields(in: window).isEmpty }
+        try await Task.sleep(for: .milliseconds(600))
+        try #require(cardIsUp())
+        model.openThread(ofTodo: thread)
+        await until { !cardIsUp() }
+        #expect(!cardIsUp() && model.currentThreadID == thread)
+        // From To-dos in the panel, the panel goes.
+        model.showsThreads = true
+        model.openThread(ofTodo: thread)
+        #expect(!model.showsThreads && model.currentThreadID == thread)
+    }
+
     private static func fields(in view: UIView) -> [UITextView] {
         (view as? UITextView).map { [$0] } ?? view.subviews.flatMap(fields)
     }

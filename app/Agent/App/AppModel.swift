@@ -1163,12 +1163,21 @@ final class AppModel {
     // MARK: Requests from outside the app
 
     /// Each time something was opened from outside the app: a notification, an island, a link. What covers
-    /// the chat goes then (`putAwayFromOutside`); a request from inside the app leaves it.
+    /// the chat goes then (`putAwayFromOutside`); a request from inside the app leaves it, but for a to-do's
+    /// thread (`openThread(ofTodo:)`).
     private(set) var outsideRequests = 0
 
     func performFromOutside(_ action: IntentAction) {
         outsideRequests += 1
         perform(action)
+    }
+
+    /// The thread a to-do came from, or is being done in, from its row or its own page. The To-dos card and page go,
+    /// as they do for a notification: with that thread on screen already nothing changed, and they stayed up over it.
+    func openThread(ofTodo threadID: String) {
+        // First, or it went in one frame with the row that was being written.
+        RootView.dropKeyboard()
+        performFromOutside(.openThread(threadID))
     }
 
     /// A request from a notification or a Live Activity (Intents.swift), or from inside the app.

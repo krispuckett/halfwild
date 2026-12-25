@@ -274,7 +274,7 @@ struct TodoList: View {
     /// The thread the agent is doing it in.
     private func openActing(_ item: TodoItem) {
         guard let thread = item.agent?.actingThreadId ?? item.agent?.threadId else { return }
-        model.perform(.openThread(thread))
+        model.openThread(ofTodo: thread)
     }
 
     /// New words, on the server (PATCH reminders/:id).
