@@ -59,6 +59,8 @@ struct ThreadsPanel: View {
     /// would cut in half waits unseen until you scroll; nil once you
     /// have scrolled, and at the accessibility sizes, where the foot ends the list.
     @State private var restBottom: CGFloat?
+    /// The same, and nil while Search is open: the foot is gone then, and the row it hid left a gap.
+    private var cutAt: CGFloat? { searching ? nil : restBottom }
     /// Where the bar ends over the list, for the paper behind it at the accessibility sizes.
     @State private var barBottom: CGFloat = 0
 
@@ -294,7 +296,7 @@ struct ThreadsPanel: View {
                     .modifier(threadActions(thread, archiveSwipe: false))
                     .buttonStyle(PressStyle())
                     // Inside the row's list settings, which a wrapper outside them loses.
-                    .modifier(WholeAtRest(bottom: restBottom))
+                    .modifier(WholeAtRest(bottom: cutAt))
                     .panelHairline(last: thread.id == entries.last?.id)
                 }
             }
@@ -343,7 +345,7 @@ struct ThreadsPanel: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .bottomLeading)
             .padding(.top, 10)
             .padding(.bottom, 6)
-            .modifier(WholeAtRest(bottom: foot ? restBottom : nil))
+            .modifier(WholeAtRest(bottom: foot ? cutAt : nil))
             .listRowInsets(EdgeInsets(top: 0, leading: Self.inset, bottom: 0, trailing: Self.inset))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
@@ -668,7 +670,7 @@ struct ThreadsPanel: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityAddTraits(model.currentThreadID == thread.id ? .isSelected : [])
-        .modifier(WholeAtRest(bottom: restBottom))
+        .modifier(WholeAtRest(bottom: cutAt))
         .panelHairline(last: last)
         // A swipe right to left here closes the panel, so Archive is in the long press.
         .modifier(threadActions(thread, archiveSwipe: false))
