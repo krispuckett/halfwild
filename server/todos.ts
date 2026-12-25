@@ -262,11 +262,16 @@ export class Todos {
     return Object.fromEntries(SNAPSHOT.map((k) => [k, row[k]]));
   }
 
-  /** Takes what a change touched from one side of it to the other. A time that has passed doesn't ping over it. */
-  private restore(id: string, from: Row, to: Row) {
+  /**
+   * Takes what a change touched from one side of it to the other. A time that has passed doesn't ping over it,
+   * and a day's to-do pings by the clock where the person is now, wherever the change was made.
+   */
+  private restore(id: string, from: Row, to: Row, zone?: Zone) {
     const groups = touched(from, to);
     for (const k of groups.flat()) this.db.prepare(`update todos set ${k} = ? where id = ?`).run(to[k] ?? null, id);
-    if (groups.some((group) => group[0] !== "title")) this.letPass(id);
+    if (!groups.some((group) => group[0] !== "title")) return;
+    if (zone?.given) this.morning(id, zone);
+    this.letPass(id);
   }
 
   private static key(id: string, action: Action, card: { due?: string; title?: string }) {
@@ -292,7 +297,8 @@ export class Todos {
     }
     const after = this.snapshot(id);
     const made = this.db.prepare(`select 1 from todo_changes where key = ? and undone = 0`).get(key);
-    if (!made || touched(before, after).length) {
+    // The same day at another moment is the flight since, and no new change.
+    if (!made || GROUPS.some(([first]) => before[first] !== after[first])) {
       this.db.prepare(`insert or replace into todo_changes values (?, ?, ?, ?, 0)`).run(key, id, JSON.stringify(before), JSON.stringify(after));
     }
     return this.get(id)!;
@@ -319,16 +325,14 @@ export class Todos {
       return { state: "applied", reminder: this.get(row.id) };
     }
     if (op === "undo" && !record.undone) {
-      this.restore(row.id, JSON.parse(record.after), JSON.parse(record.before));
+      this.restore(row.id, JSON.parse(record.after), JSON.parse(record.before), zone);
       this.db.prepare(`update todo_changes set undone = 1 where key = ?`).run(key);
       record = { ...record, undone: 1 };
     } else if (op === "redo" && record.undone) {
-      this.restore(row.id, JSON.parse(record.before), JSON.parse(record.after));
+      this.restore(row.id, JSON.parse(record.before), JSON.parse(record.after), zone);
       this.db.prepare(`update todo_changes set undone = 0 where key = ?`).run(key);
       record = { ...record, undone: 0 };
     }
-    // What was put back is a morning where the change was made.
-    if (zone?.given && (op === "undo" || op === "redo")) this.mornings(zone);
     return { state: record.undone ? "undone" : "applied", reminder: this.get(row.id) };
   }
 
@@ -339,8 +343,14 @@ export class Todos {
    * When that has passed there it pings at once. Only the moments are kept, never the zone.
    */
   mornings(zone: Zone, now = new Date()) {
-    const days = this.db.prepare(`select id, due from todos where pinged = 0 and length(due) = 10 and ping_at > ?`).all(now.toISOString()) as Row[];
-    for (const { id, due } of days) this.db.prepare(`update todos set ping_at = ? where id = ?`).run(readDue(due, zone).pingAt.toISOString(), id);
+    const days = this.db.prepare(`select id from todos where pinged = 0 and length(due) = 10 and ping_at > ?`).all(now.toISOString()) as Row[];
+    for (const { id } of days) this.morning(id, zone);
+  }
+
+  /** One to-do's ping, when it's for a day and still to come. */
+  private morning(id: string, zone: Zone) {
+    const { due, pinged } = this.kept(id)!;
+    if (!pinged && due?.length === 10) this.db.prepare(`update todos set ping_at = ? where id = ?`).run(readDue(due, zone).pingAt.toISOString(), id);
   }
 
   /**

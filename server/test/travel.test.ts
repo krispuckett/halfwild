@@ -204,6 +204,30 @@ test("an Undo at home of a change made on a trip is a morning at home", async ()
   assert.deepEqual([todos.list()[0].due, utc(todos.list()[0].ping_at)], ["2027-01-07", "2027-01-07T16:00"]);
 });
 
+test("an Undo after 9 where they are now never pings for the morning it puts back", async () => {
+  const { send, todos } = bench("2027-01-04T03:00:00Z", (_turn, tool) => tool("todo_move", { id: todos.list()[0].id, due: "2027-01-20" }));
+  todos.create({ title: "Pay the rent", due: "2027-01-06", zone: new Zone("America/Denver") });
+  const card = (await send("make it the 20th", "America/Denver")).find((e) => e.event === "card")!.data;
+  // 2 PM on the 6th in Tokyo, where 9 has passed. In Denver it's still ahead.
+  mock.timers.setTime(Date.parse("2027-01-06T05:00:00Z"));
+  todos.mornings(new Zone("Asia/Tokyo"));
+  todos.update(card, "undo", new Zone("Asia/Tokyo"));
+  assert.equal(todos.list()[0].due, "2027-01-06");
+  assert.deepEqual(todos.duePings(), []);
+});
+
+test("a move tried again after a flight still puts back the day before the first one", () => {
+  const { todos } = bench("2027-01-04T03:00:00Z", () => {});
+  const denver = new Zone("America/Denver");
+  const { id } = todos.create({ title: "Pay the rent", due: "2027-01-06", zone: denver });
+  const card = { action: "move", id, due: "2027-01-20" };
+  todos.change(id, "move", card, denver);
+  todos.mornings(new Zone("Asia/Tokyo"));
+  todos.change(id, "move", card, denver);
+  todos.update(card, "undo", new Zone("Asia/Tokyo"));
+  assert.deepEqual([todos.list()[0].due, utc(todos.list()[0].ping_at)], ["2027-01-06", "2027-01-06T00:00"]);
+});
+
 test("when a plan's limit comes back is said on their clock too", async () => {
   const { send } = bench(EVENING, async function* () { throw new AgentError("rate_limit", "", "plan", new Date("2026-12-25T05:30:00Z")); } as any);
   assert.match((await send("hi", "Asia/Tokyo")).at(-1)!.data.message, /It comes back at 2:30 PM\./);

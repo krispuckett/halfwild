@@ -190,9 +190,9 @@ struct LiveBrainClient: BrainClient {
 
     /// The phone's APNs token, for replies that land after the app went away, and the zone it's in, for
     /// the to-dos that ping in the morning.
-    func registerDevice(apnsToken: String, timeZone: String) async throws {
+    func registerDevice(apnsToken: String, timeZone: String?) async throws {
         struct Done: Decodable { let ok: Bool }
-        let _: Done = try await send("devices", method: "POST", body: ["apnsToken": apnsToken, "timeZone": timeZone])
+        let _: Done = try await send("devices", method: "POST", body: ["apnsToken": apnsToken, "timeZone": timeZone].compactMapValues { $0 })
     }
 
     func attachment(path: String) async throws -> Data {

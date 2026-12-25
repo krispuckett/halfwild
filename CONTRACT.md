@@ -462,7 +462,7 @@ Rules of the stream:
 
 - `POST threads/:id/messages`, however it was sent: typed, a voice memo, the share sheet, a card's answer, a notification's Reply, and each of those tried again. It's the zone the words were written in, so one that waited goes by its own.
 - `POST connect`.
-- `POST devices`: the zone the phone is in now. The app sends it as it's opened, once for each zone it comes to.
+- `POST devices`: the zone the phone is in now. The app sends it each time it's opened, when your server is back in reach, and after a reply that changed a to-do. A phone iOS wakes by itself leaves it out.
 - `POST reminders`, `PATCH reminders/:id`, `POST reminders/:id/later`, `POST reminders/:id/reopen` and `POST reminders/update`. It's the zone the phone is in when the call goes.
 - `POST threads/:id/messages/:mid/follow-up`, for a server that has follow-ups: `tomorrow` is tomorrow there. The starter doesn't.
 
@@ -528,7 +528,7 @@ The Stop button. The app closes the stream itself first, then calls this. Stop t
 
 `POST devices` with `{"apnsToken": "a1b2c3...", "timeZone": "America/New_York"}` answers `{"ok": true}`.
 
-The phone's push token, as hex, sent when the app opens with one the server hasn't been told, or in another time zone. `timeZone` sets when a to-do for a day pings (see Time zones). Keep every token, with the phone that sent it, so removing a phone removes its pushes too (see Connect). The same push token from a newer pairing moves to that one. Drop one when Apple answers 410 or `BadDeviceToken`, as the starter does.
+The phone's push token, as hex, sent each time the app opens. `timeZone` is there when someone has the app open, and sets when a to-do for a day pings (see Time zones). Keep every token, with the phone that sent it, so removing a phone removes its pushes too (see Connect). The same push token from a newer pairing moves to that one. Drop one when Apple answers 410 or `BadDeviceToken`, as the starter does.
 
 ### The reply push
 

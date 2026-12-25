@@ -1556,14 +1556,41 @@ struct LaunchTests {
         #expect(told == 2)
     }
 
-    /// In another time zone the phone's token goes again, and once more back home.
-    @Test func aPushTokenGoesAgainInAnotherZone() async {
-        let tokens = TokensSent()
-        var told: [String] = []
-        for zone in ["America/Denver", "America/Denver", "Asia/Tokyo", "Asia/Tokyo", "America/Denver"] {
-            await tokens.once("mac key token", with: zone) { told.append(zone) }
+    /// Whoever opens the app says where they are, each time. Woken by iOS on a phone left at home, it doesn't.
+    @Test func onlyAnOpenAppSaysWhereItIs() {
+        #expect(Push.zone(for: .active) == TimeZone.current.identifier && Push.zone(for: .inactive) != nil)
+        #expect(Push.zone(for: .background) == nil)
+    }
+
+    /// With where it is, the phone's token goes every time: another phone may have said another place since.
+    /// Without, it goes once.
+    @Test func whereThePhoneIsGoesEachTime() async {
+        let settings = URLSessionConfiguration.ephemeral
+        settings.protocolClasses = [Devices.self]
+        let mac = LiveBrainClient(base: URL(string: "https://devices.test/app/v1/")!, token: "one", session: URLSession(configuration: settings))
+        let sent = TokensSent()
+        for zone in [nil, nil, "America/Denver", "America/Denver", nil] { await Push.tell(mac, "ab12", zone: zone, sent: sent) }
+        #expect(Devices.told == ["", "America/Denver", "America/Denver"])
+    }
+
+    /// A Mac that keeps the zones it was told with a phone's push token.
+    private final class Devices: URLProtocol {
+        nonisolated(unsafe) static var told: [String] = []
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func stopLoading() {}
+        override func startLoading() {
+            var body = Data(), bytes = [UInt8](repeating: 0, count: 4096)
+            if let stream = request.httpBodyStream {
+                stream.open()
+                while case let count = stream.read(&bytes, maxLength: bytes.count), count > 0 { body.append(contentsOf: bytes[..<count]) }
+            }
+            let sent = (try? JSONSerialization.jsonObject(with: body)) as? [String: String]
+            Self.told.append(sent?["timeZone"] ?? "")
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(#"{"ok":true}"#.utf8))
+            client?.urlProtocolDidFinishLoading(self)
         }
-        #expect(told == ["America/Denver", "Asia/Tokyo", "America/Denver"])
     }
 
     /// A Mac that can be asleep, and keeps what start tokens it was told, and by which phone.

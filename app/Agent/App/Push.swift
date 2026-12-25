@@ -34,14 +34,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
         guard let client = LiveBrainClient.paired() else { return }
-        // By this pairing's token too: the server forgets the phone's pushes as it unpairs. In another
-        // time zone it goes again, for the to-dos that ping at 9 in the morning.
-        let zone = TimeZone.current.identifier
-        Task {
-            await TokensSent.shared.once("\(client.base.absoluteString) \(client.token) \(hex)", with: zone) {
-                try await client.registerDevice(apnsToken: hex, timeZone: zone)
-            }
-        }
+        let zone = Push.zone(for: application.applicationState)
+        Task { await Push.tell(client, hex, zone: zone) }
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
@@ -124,13 +118,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 @MainActor
 final class TokensSent {
     static let shared = TokensSent()
-    /// What each last went with.
-    private var sent: [String: String] = [:]
+    private var sent: Set<String> = []
 
-    /// Sends it unless it went `with` the same, or is on its way. One that failed goes next time.
-    func once(_ key: String, with: String = "", _ send: () async throws -> Void) async {
-        guard sent.updateValue(with, forKey: key) != with else { return }
-        do { try await send() } catch { if sent[key] == with { sent[key] = nil } }
+    /// Sends it unless it went, or is on its way. One that failed goes next time.
+    func once(_ key: String, _ send: () async throws -> Void) async {
+        guard sent.insert(key).inserted else { return }
+        do { try await send() } catch { sent.remove(key) }
     }
 }
 
@@ -139,8 +132,29 @@ enum Push {
     /// aps-environment. Off when Brand.xcconfig sets BRAND_PUSH = NO (a free Apple Account).
     static let entitled = Brand.push
 
-    /// Registers with APNs when notifications are allowed already. Never asks: the thread does,
-    /// after the agent's first words (NotifyCard).
+    /// Where the phone is, for the to-dos that ping at 9 in the morning, when someone has the app open. iOS
+    /// starts it by itself too, on a phone left at home, and that one says nothing of where they are.
+    @MainActor
+    static func zone(for state: UIApplication.State) -> String? {
+        state == .background ? nil : TimeZone.current.identifier
+    }
+
+    /// Tells the server this phone's push token: with its `zone` every time, since another phone may have said
+    /// another one since, and without one once. By this pairing's token too: the server forgets the phone's
+    /// pushes as it unpairs.
+    @MainActor
+    static func tell(_ client: LiveBrainClient, _ hex: String, zone: String?, sent: TokensSent = .shared) async {
+        if let zone {
+            try? await client.registerDevice(apnsToken: hex, timeZone: zone)
+            return
+        }
+        await sent.once("\(client.base.absoluteString) \(client.token) \(hex)") {
+            try await client.registerDevice(apnsToken: hex, timeZone: nil)
+        }
+    }
+
+    /// Registers with APNs when notifications are allowed already, which tells the server the phone's token and
+    /// where it is. Never asks: the thread does, after the agent's first words (NotifyCard).
     @MainActor
     static func register() async {
         guard entitled, await status() == .authorized else { return }
