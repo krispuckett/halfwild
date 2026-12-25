@@ -271,7 +271,10 @@ struct ThreadViewTests {
         defer { window.isHidden = true }
         await until { !opened.isEmpty }
         #expect(opened == [UIApplication.openSettingsURLString])
-        #expect(try LinkPolicy.decide(#require(URL(string: UIApplication.openSettingsURLString))) == .blocked)
+        // The Notifications row in Settings goes the same way.
+        SettingsApp.openNotifications()
+        #expect(opened.last == UIApplication.openNotificationSettingsURLString)
+        for page in opened { #expect(try LinkPolicy.decide(#require(URL(string: page))) == .blocked) }
     }
 
     /// A sheet or a full screen photo left open.

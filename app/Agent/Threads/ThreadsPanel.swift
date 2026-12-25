@@ -1135,7 +1135,6 @@ enum PreviewText {
 private struct NotificationsRow<Row: View>: View {
     let row: (String) -> Row
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.openURL) private var openURL
     @State private var status = UNAuthorizationStatus.notDetermined
 
     var body: some View {
@@ -1144,8 +1143,8 @@ private struct NotificationsRow<Row: View>: View {
                 if status == .notDetermined {
                     await Push.enable()
                     status = await Push.status()
-                } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                    openURL(url)
+                } else {
+                    SettingsApp.openNotifications()
                 }
             }
         } label: { row(status == .authorized ? "On" : "Off") }

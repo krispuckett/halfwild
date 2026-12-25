@@ -64,6 +64,7 @@ enum SettingsApp {
 
     /// Where the camera is turned on.
     static func open() { open(UIApplication.openSettingsURLString) }
+    static func openNotifications() { open(UIApplication.openNotificationSettingsURLString) }
 
     private static func open(_ page: String) {
         if let url = URL(string: page) { opens(url) }
