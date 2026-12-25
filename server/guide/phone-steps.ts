@@ -506,14 +506,19 @@ function squares(text: string): string[] {
 const POINT = (name: string) => `Point your iPhone's camera at the code, then tap the banner to open ${name}.`;
 const SIMULATOR = (name: string) => [bold(`${name} is open on the pretend iPhone.`), "", `If it asks to open the link in ${name}, click Open.`];
 
-// The iPhones the guide connected are in a note, a line each: the iPhone's own number, or "simulator" for the pretend one, and the server's for it.
+// The iPhones the guide connected are in a note, a line each: the iPhone's own number, or "simulator" for the pretend one, and the server's for it. The newest is last.
+const connected = () => jobs.noteText("connected").split("\n").filter(Boolean);
+/** Adds one. The server gives every pairing a number of its own, so one that's there already stays as it is. */
+function addConnected(udid: string, id: string) {
+  if (udid && id && !connected().some((l) => l.endsWith(` ${id}`))) jobs.note("connected", [...connected(), `${udid} ${id}`].join("\n"));
+}
+/** The iPhone the app went on last. Not the pretend one. */
+const lastOn = () => jobs.noteText("installed").split("|")[0].replace(/^simulator$/, "");
 
 /** Notes that the iPhone the app went on last is connected, or the pretend one, as the phone the server calls `id`. */
 function noteConnected(id: string, pretend = false) {
-  const on = jobs.noteText("installed").split("|")[0];
-  const udid = pretend ? "simulator" : on === "simulator" ? "" : on;
+  addConnected(pretend ? "simulator" : lastOn(), id);
   if (!pretend) jobs.note("iphone", id);
-  if (udid) jobs.note("connected", [...jobs.noteText("connected").split("\n").filter((l) => l && !l.startsWith(`${udid} `)), `${udid} ${id}`].join("\n"));
   jobs.forgetNote("another");
   jobs.forgetNote("pairing");
   jobs.forgetNote("keep-running");
@@ -533,15 +538,18 @@ export async function catchUp(early = false): Promise<boolean> {
 }
 
 /** These are the pretend iPhone, and no other. */
-export const onlyPretend = (phones: { id: string }[]) => phones.every((p) => jobs.noteText("connected").split("\n").includes(`simulator ${p.id}`));
+export const onlyPretend = (phones: { id: string }[]) => phones.every((p) => connected().includes(`simulator ${p.id}`));
 
-/** Whether the app on this iPhone has a connection. Without a note of any, it's the one iPhone there is, and it has. */
+/**
+ * Whether the app on this iPhone has a connection. A phone the guide didn't connect, as with ./halfwild pair, may be this
+ * one, so then it counts as connected: an app that is takes no other link, and nobody could go on from there.
+ */
 async function isConnected(phone: here.Phone): Promise<boolean> {
   // From before the note was kept: the iPhone the app went on last.
   if (!jobs.hasNote("connected") && jobs.hasNote("iphone")) noteConnected(jobs.noteText("iphone"));
-  if (!jobs.hasNote("connected")) return true;
-  const lines = jobs.noteText("connected").split("\n");
-  return (await server.phoneList()).some((p) => lines.includes(`${phone.udid} ${p.id}`));
+  const known = connected();
+  const its = known.findLast((l) => l.startsWith(`${phone.udid} `));
+  return (await server.phoneList()).some((p) => its === `${phone.udid} ${p.id}` || !known.some((l) => l.endsWith(` ${p.id}`)));
 }
 
 /** A phone that's partway through connecting, for whoever comes back to it. */

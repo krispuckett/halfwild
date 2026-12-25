@@ -273,15 +273,26 @@ test("a coding agent goes from the pretend iPhone to a real one by following onl
   assert.doesNotMatch((await coder(mac, [])).need.say, /To put Robin on your iPhone/);
 }));
 
+/** The server's own calls, as this Mac makes them, or a phone with no token yet. */
+const asks = (mac: Mac, method: string, path: string, body?: object, phone = false) => {
+  const { port, macToken } = config(mac);
+  return fetch(`http://127.0.0.1:${port}/app/v1/${path}`, { method, headers: { "content-type": "application/json", accept: "text/event-stream", ...(phone ? {} : { authorization: `Bearer ${macToken}` }) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+};
+/** An iPhone that takes this code. */
+const takes = async (mac: Mac, code: string) => (await asks(mac, "POST", "connect", { code, clientId: `by-hand-${code}`, phone: { name: "Sam's iPhone" } }, true)).text();
+/** As someone scans the code ./halfwild pair makes. */
+const pairByHand = async (mac: Mac) => takes(mac, ((await (await asks(mac, "POST", "connect/code", {})).json()) as any).code);
+/** The iPhones the app was opened on with a pairing link, in order. */
+const links = (mac: Mac) => mac.calls().filter((l) => /process launch .*--payload-url/.test(l)).map((l) => l.match(/--device (\S+)/)![1]);
+/** Sam's iPhone and Pat's, both plugged in. */
+const BOTH = JSON.stringify({ result: { devices: [iphone(), iphone("Pat's iPhone", "27.2", "00008150-0002")].flatMap((one) => JSON.parse(one).result.devices) } });
+
 test("an iPhone connected with ./halfwild pair counts beside the pretend one", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   for (let i = 0; i < 10 && (await comesTo(mac, ["--iphone", "simulator", ...PRACTICE.slice(2)])) !== "done"; i++);
   assert.equal(await comesTo(mac, ["--iphone", "yes"], "build", { SLOW: "5" }), "build");
   const offers = async () => /\nTo put Robin on your iPhone:/.test((await coder(mac, [])).need.say);
   assert.equal(await offers(), true);
-  const { port, macToken } = config(mac);
-  const connect = (path: string, body: object, key = {}) => fetch(`http://127.0.0.1:${port}/app/v1/connect${path}`, { method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream", ...key }, body: JSON.stringify(body) });
-  const { code } = await (await connect("/code", {}, { authorization: `Bearer ${macToken}` })).json() as any;
-  await (await connect("", { code, clientId: "by-hand", phone: { name: "Sam's iPhone" } })).text();
+  await pairByHand(mac);
   assert.equal(await offers(), false);
 }));
 
@@ -861,21 +872,28 @@ test("the app is put on a connected iPhone again with no code to scan", onMac, (
 
 test("a coding agent with two iPhones plugged in puts the app on the one that's picked, by following only what it's told", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   await practicing(mac);
-  const both = [iphone(), iphone("Pat's iPhone", "27.2", "00008150-0002")].flatMap((one) => JSON.parse(one).result.devices);
-  mac.set({ iphone: JSON.stringify({ result: { devices: both } }) });
+  mac.set({ iphone: BOTH });
   let { need } = await coder(mac, ["phone"]);
   assert.deepEqual([need.at, need.then], ["which-iphone", `./halfwild phone --phone "<Sam's iPhone|Pat's iPhone>"`]);
   // Short, so its build is still going and the next command names the iPhone again. Nothing else is asked: Robin runs already.
   for (let i = 0; i < 20 && need.needs !== null; i++) need = (await coder(mac, following(need.then, "Pat's iPhone"), { HALFWILD_PATIENCE: "1", SLOW: "3" })).need, assert.notEqual(need.at, "keep-running");
   // It's new there, so it's connected as well. After that it stays connected.
   assert.match(need.say, /^Robin is on Pat's iPhone and connected\.$/);
-  const links = () => mac.calls().filter((l) => /process launch .*--payload-url/.test(l)).map((l) => l.match(/--device (\S+)/)![1]);
-  assert.deepEqual(links(), ["00008150-0001", "00008150-0002"]);
+  assert.deepEqual(links(mac), ["00008150-0001", "00008150-0002"]);
   for (const name of ["Sam's iPhone", "Pat's iPhone"]) {
     for (need = (await coder(mac, ["phone", "--phone", name])).need; need.needs === "time"; need = (await coder(mac, following(need.then))).need);
     assert.equal(need.say, `Robin is up to date on ${name}.\nIt's still connected.`);
   }
-  assert.equal(links().length, 2);
+  assert.equal(links(mac).length, 2);
+}));
+
+test("an iPhone connected again with ./halfwild pair gets no other link from ./halfwild phone, which its app wouldn't take", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  await practicing(mac);
+  const [{ id }] = ((await (await asks(mac, "GET", "phones")).json()) as any).phones;
+  await asks(mac, "DELETE", `phones/${id}`);
+  await pairByHand(mac);
+  assert.match((await coder(mac, ["phone"])).need.say, /^Robin is up to date on Sam's iPhone\.\nIt's still connected\.$/);
+  assert.equal(links(mac).length, 1);
 }));
 
 test("./halfwild phone builds the app again after a window was closed partway, whenever that was", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
