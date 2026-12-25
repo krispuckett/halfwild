@@ -94,6 +94,15 @@ test("the agent is told to use its tools first and answer once", async () => {
   assert.match(sent[0].instructions.replace(/\s+/g, " "), /use the tools first, then write your whole answer, once/i);
 });
 
+test("an answer in Japanese counts as one though it has fewer letters, and a short opening doesn't", async () => {
+  const answer = "牛乳一カップにレモン汁を大さじ一杯入れて、五分ほど置いてください。バターミルクの代わりになります。";
+  const { send, store } = bench((turn, n) => around(turn, n === 1 ? answer : "リストに追加しておきますね。", ["todo_add"], "追加しました。"));
+  await send("What can I use instead of buttermilk? And add milk to my list");
+  assert.equal(stored(store), `${answer}\n\n追加しました。`);
+  await send("Add eggs");
+  assert.equal(stored(store), "追加しました。");
+});
+
 test("an answer said again after its to-do is there once", async () => {
   const again = [`**Use a cup of milk** ${ANSWER.slice(18)} Milk is on your list.`, ANSWER, "Let it sit for five minutes"];
   const { send, store } = bench((turn, n) => around(turn, ANSWER, ["todo_add"], again[n - 1]));

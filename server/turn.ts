@@ -110,6 +110,8 @@ const photoMark = (count: number, read: string[]) => {
 
 /** An opening longer than this, before a to-do is added or changed, is an answer. A shorter one only says what comes next. */
 const ANSWER = 100;
+/** How long words are, as English counts. A letter of Chinese, Japanese, Korean or Thai says about as much as three of English's. */
+const lengthOf = (words: string) => words.length + 2 * (words.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/gu)?.length ?? 0);
 
 /** An answer said before its to-do, above what came after it. When one of them holds the other's words, those are there once. */
 const together = (first: string, then: string) => {
@@ -496,7 +498,7 @@ export class Turns {
           return show();
         case "restart":
           drop();
-          if (onlyTodos && visible(raw).length > ANSWER) answers.push(raw);
+          if (onlyTodos && lengthOf(visible(raw)) > ANSWER) answers.push(raw);
           else if (raw.trim()) preamble = raw;
           raw = "";
           return;
