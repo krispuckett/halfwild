@@ -57,6 +57,8 @@ export interface Front {
   end(text: string[], glad?: boolean): Promise<void>;
   /** Whether a page with this many rows and columns shows whole. Left out: it does. */
   fits?(rows: number, columns: number): boolean;
+  /** What a coding agent's command answered already with this flag. The next command has it too. */
+  given?(flag: string): string | undefined;
   /** Puts the terminal back as it was. Safe to call twice. */
   close(last?: string): void;
 }
@@ -134,6 +136,7 @@ export class Agent implements Front {
   private say(text: string[]) { return spoken([...this.told, ...text]); }
 
   tell(line: string) { this.told.push(line); }
+  given(flag: string) { const value = this.answers.get(flag); if (value) this.carry.set(flag, value); return value; }
 
   async ask(q: Question): Promise<string> {
     const given = q.flag && (this.answers.get(q.flag) ?? q.before);

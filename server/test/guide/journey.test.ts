@@ -929,6 +929,19 @@ test("an iPhone that has to trust first is still opened by its next command when
   assert.ok(!existsSync(join(mac.kit, "server/pair-qr.png")), "with no code to scan");
 }));
 
+test("a coding agent whose iPhone was picked and then unplugged waits for that one, and leaves the other alone", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  await practicing(mac);
+  mac.set({ iphone: BOTH });
+  let { need } = await coder(mac, ["phone", "--phone", "Pat's iPhone"], { HALFWILD_PATIENCE: "1", SLOW: "3" });
+  assert.equal(need.at, "build");
+  mac.set({ iphone: iphone() });
+  need = (await coder(mac, following(need.then))).need;
+  assert.deepEqual([need.at, need.say.split("\n")[0], need.then], ["plug-in", "Plug Pat's iPhone into this Mac and unlock it.", `./halfwild phone --phone "Pat's iPhone"`]);
+  mac.set({ iphone: BOTH });
+  assert.equal(await comesTo(mac, following(need.then)), "done");
+  assert.deepEqual(mac.calls().filter((l) => /device install app/.test(l)).map((l) => l.match(/--device (\S+)/)![1]), ["00008150-0001", "00008150-0002"]);
+}));
+
 test("./halfwild phone builds the app again after a window was closed partway, whenever that was", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set({ teams: team(true) });
   await practicing(mac);
