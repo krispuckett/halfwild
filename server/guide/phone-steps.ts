@@ -360,11 +360,19 @@ const buildFailed = (log: string, name: string) => new Stopped("build", [
 /** The app as it is now: its name, and its files. Brand.xcconfig is one of them, with who signs it. */
 const appNow = () => `${agentName()}|${appMark()}`;
 
-/** Runs a job on this app, and waits for it with `over`. One that began before the app changed counts for nothing, so it's run again. */
+/**
+ * Runs a job on this app, and waits for it with `over`. One that began before the app changed counts for nothing, so it's
+ * run again. One that failed between two of a coding agent's commands is told first, once, and the run after that starts it over.
+ */
 async function onThisApp<T>(job: string, app: string, command: string[], over: () => Promise<T>): Promise<T> {
   for (;;) {
-    if (jobs.start(job, command)) jobs.note(job, app);
-    const end = await over().catch((err) => { if (jobs.noted(job, app) || !(err instanceof Stopped)) throw err; });
+    if (!(jobs.noted(job, app) && jobs.justFailed(job)) && jobs.start(job, command)) jobs.note(job, app);
+    const end = await over().catch((err) => {
+      if (!(err instanceof Stopped)) throw err;
+      if (!jobs.noted(job, app)) return;
+      jobs.forgetNote(job);
+      throw err;
+    });
     if (jobs.noted(job, app)) return end as T;
     jobs.forget(job);
   }

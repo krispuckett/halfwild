@@ -66,6 +66,9 @@ export function start(name: string, command: string[], options: { cwd?: string; 
   return true;
 }
 
+/** It failed since a coding agent's last command, which hasn't heard why. For a person it starts over. */
+export const justFailed = (name: string) => !perRun && look(name).state === "failed" && isFresh(name);
+
 /** A big download is under way, and stays that way when this run ends. */
 export const downloading = () => DOWNLOADS.some((name) => look(name).state === "running");
 

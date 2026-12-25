@@ -559,6 +559,29 @@ test("a build that fails on the app from before a change is run again on the one
   assert.equal(await comesTo(mac, ["--keep-running", "no"], "connect", { HALFWILD_PATIENCE: "20" }), "trust-app");
 }));
 
+test("a build that fails between two of a coding agent's commands is told once, and then it's built again", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  const builds = () => mac.calls().filter((l) => /xcodebuild .*build$/.test(l)).length;
+  const next = ["--keep-running", "no"];
+  /** Hands back while it builds, and comes back once that build has failed. */
+  const fails = async (args: string[], error: string) => {
+    mac.set({ "build-fails": `error: ${error}\n` });
+    assert.equal(await comesTo(mac, args, "build", { SLOW: "5" }), "build");
+    for (let i = 0; i < 200 && !existsSync(join(mac.kit, ".tools/jobs/build.exit")); i++) await sleep(50);
+  };
+  mac.set(UNTRUSTED);
+  await fails(PRACTICE, "cannot find 'Thread' in scope");
+  const { code, need } = await coder(mac, next);
+  assert.deepEqual([code, need.needs, need.at, builds()], [1, "fix", "build", 1]);
+  assert.match(need.say, /^The build failed\.\n[\s\S]*error: cannot find 'Thread' in scope/);
+  // The next run tries again. When the app is mended before anyone hears of a failure, that one says nothing.
+  await fails(next, "cannot find 'Card' in scope");
+  assert.equal(builds(), 2);
+  mkdirSync(join(mac.kit, "app/Agent"), { recursive: true });
+  writeFileSync(join(mac.kit, "app/Agent/Theme.swift"), "// mended");
+  assert.equal(await comesTo(mac, next), "trust-app");
+  assert.equal(builds(), 3);
+}));
+
 test("an iPhone that has its app from somewhere else, and a code to scan, isn't asked for again", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set(UNTRUSTED);
   assert.equal(await comesTo(mac, PRACTICE), "trust-app");
