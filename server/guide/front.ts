@@ -170,7 +170,9 @@ export class Agent implements Front {
   /** One step took longer than a command may. It's asked again from the start of that step. */
   late(): Need { return { at: "slow", needs: "time", say: this.say(["This is taking longer than usual. It's still going."]), wait: 15, then: this.command() }; }
   /** A stop's words as a need. */
-  stopped(stop: Stopped): Need { return { at: stop.at, needs: BROKEN.has(stop.at) ? "fix" : "person", say: this.say(stop.text), then: stop.then ?? this.command() }; }
+  stopped(stop: Stopped): Need {
+    return { at: stop.at, ...(BROKEN.has(stop.at) ? { needs: "fix" as const, say: this.say(stop.text) } : { needs: "person" as const, say: this.say(stop.text), wait: 60 }), then: stop.then ?? this.command() };
+  }
   close() {}
 }
 

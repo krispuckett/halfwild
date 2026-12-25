@@ -933,12 +933,21 @@ test("the halfwild script gets its own Node and packages first, and says so to w
   assert.match(none.out, /Getting ready\. About 70 MB, once\.\n[\s\S]*The first small download didn't arrive\. Check this Mac's internet connection\.\nNext: ~\/halfwild\/halfwild/);
   const agent = await coder(mac, []);
   assert.equal(agent.code, 10);
-  assert.deepEqual(agent.need, { at: "getting-ready", needs: "person", say: "The first small download didn't arrive. Check this Mac's internet connection.", then: "./halfwild" });
+  assert.deepEqual(agent.need, { at: "getting-ready", needs: "person", say: "The first small download didn't arrive. Check this Mac's internet connection.", wait: 60, then: "./halfwild" });
+  // What was asked for is asked again, and so is every agent.
+  const folder = mac.folder('my "$5" agent', { "AGENTS.md": "x" });
+  const words = [folder, "--name", "Robin", "--about", "a `b` \\ c"];
+  const { then } = (await coder(mac, words, { HALFWILD_ALL_AGENTS: "1" })).need;
+  const typed = spawnSync("/bin/zsh", ["-fc", `print -rl -- ${then.slice("./halfwild ".length)}`], { encoding: "utf8" });
+  assert.deepEqual(typed.stdout.trimEnd().split("\n"), words, then);
+  assert.ok(existsSync(join(mac.kit, ".tools/all-agents")));
+  assert.match((await person(mac, ["~/garden"], [])).out, /\nNext: ~\/halfwild\/halfwild ~\/garden\n/);
+  assert.equal((await coder(mac, ["agent"])).need.then, "./halfwild agent");
   mac.set({ "curl-wrong": "" });
   const wrong = await person(mac, [], []);
   assert.match(wrong.out, /What came for node isn't the file it should be, so it was thrown away\./);
   assert.ok(!existsSync(join(mac.kit, ".tools/node")));
-  assert.equal(readFileSync(join(mac.root, "calls"), "utf8").match(/curl .*https:\/\/nodejs\.org\/dist\/v[\d.]+\/node-v[\d.]+-darwin-(arm64|x64)\.tar\.gz/g)!.length, 3);
+  assert.equal(readFileSync(join(mac.root, "calls"), "utf8").match(/curl .*https:\/\/nodejs\.org\/dist\/v[\d.]+\/node-v[\d.]+-darwin-(arm64|x64)\.tar\.gz/g)!.length, 6);
 }));
 
 describe("the guide on a pretend Mac", { concurrency: 4 }, () => { for (const journey of journeys) it(...journey); });
