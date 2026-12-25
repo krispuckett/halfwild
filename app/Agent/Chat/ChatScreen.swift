@@ -884,7 +884,14 @@ struct Composer: View {
         .overlay(alignment: .topLeading) { MemoLockOverlay() }
         // Into the field to type: a talk conversation ends, so its next take can't write
         // over what you type.
-        .onChange(of: focused.wrappedValue) { _, typing in if typing { TalkLoop.shared.stop() } }
+        .onChange(of: focused.wrappedValue) { _, typing in
+            guard typing else { return }
+            TalkLoop.shared.stop()
+            // The keyboard takes the menu's room and the photos': left open, they went up over the thread's name.
+            if attachMode != .closed {
+                withAnimation(reduceMotion ? nil : Theme.panelCollapse) { attachMode = .closed }
+            }
+        }
         // Selecting several: the keyboard goes with the field.
         .onChange(of: selection != nil) { _, on in if on { focused.wrappedValue = false } }
         .onDisappear { AudioPlayback.shared.listening = false }
