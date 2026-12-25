@@ -277,6 +277,25 @@ struct ThreadViewTests {
         for page in opened { #expect(try LinkPolicy.decide(#require(URL(string: page))) == .blocked) }
     }
 
+    /// Something opened from outside with the panel's Search still being typed in: the keyboard is told to go
+    /// before the panel closes. Told after, it came back up over the thread.
+    @Test(arguments: [IntentAction.openThread(AppModel.messagesThreadID), .openTodo("r_1")])
+    func theKeyboardGoesBeforeThePanel(_ action: IntentAction) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(client: StandInClient(), offlineFolder: folder), search = UITextField()
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.rootViewController?.view.addSubview(search)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        model.showsThreads = true
+        #expect(search.becomeFirstResponder())
+        model.performFromOutside(action)
+        #expect(!search.isFirstResponder)
+    }
+
     /// A sheet or a full screen photo left open.
     private struct Covered: View {
         let sheet: Bool

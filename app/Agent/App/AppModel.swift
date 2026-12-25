@@ -1182,6 +1182,8 @@ final class AppModel {
 
     /// A request from a notification or a Live Activity (Intents.swift), or from inside the app.
     func perform(_ action: IntentAction) {
+        // First, as in open(threadID:), which finds the panel closed already.
+        if showsThreads { RootView.dropKeyboard() }
         showsThreads = false
         switch action {
         case .openThread(let id):
