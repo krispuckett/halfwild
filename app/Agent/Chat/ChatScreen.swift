@@ -151,7 +151,7 @@ struct ChatScreen: View {
                              onStop: conversation.stop,
                              // The thread on screen when it's sent: the card outlives a thread switch and kept the
                              // closure of the thread the memo began in.
-                             onMemo: { model.currentConversation.sendMemo($0) },
+                             onMemo: { memo in fadingHome { model.currentConversation.sendMemo(memo) } },
                              // No to-dos on this server, or no list yet: the bar is a plain bar.
                              upcoming: model.showsTodos ? UpcomingCardContent(maxListHeight: roomHeight * 0.62,
                                                                               onTopChange: { upcomingAtTop = $0 },
@@ -389,7 +389,7 @@ struct ChatScreen: View {
         let conversation = model.currentConversation
         guard let quote = conversation.replyingTo, !reduceMotion,
               flight.launch(quote, words: conversation.quotedWords(quote)) else {
-            model.send(text, attachments: outgoing, spoken: spoken, quote: conversation.takeReply())
+            fadingHome { model.send(text, attachments: outgoing, spoken: spoken, quote: conversation.takeReply()) }
             clearTray()
             return
         }
@@ -406,6 +406,12 @@ struct ChatScreen: View {
             let queued = model.queuedAsks[conversation.threadID]?.last { $0.quote?.id == quote.id }
             flight.aim(at: bubble?.id ?? queued.map { "queued-\($0.id)" })
         }
+    }
+
+    /// A new thread's first message, typed or said: the animal's window fades, as it does from a starter,
+    /// where it went in one frame. Any other message goes with no animation (above).
+    private func fadingHome(_ send: () -> Void) {
+        withAnimation(model.showsEmptyThread && !reduceMotion ? Theme.spring : nil, send)
     }
 
     /// A card option or a starter: only its own words go (or wait their turn),
