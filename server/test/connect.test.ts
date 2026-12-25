@@ -25,15 +25,15 @@ const refusal = async (s: Running, body: object) => {
 const pair = async (s: Running) => (await withCode(s, await newCode(s)))[0].data as { phone: string; token: string };
 const stage = async (s: Running) => (await call(s, "GET", "connect")).body;
 /** A call whose body comes in two halves, so something can happen in between. `finish` sends the rest. */
-async function inHalves(s: Running, path: string, body: object, token: string) {
-  const text = JSON.stringify(body);
+async function inHalves(s: Running, path: string, body: object | string, token: string) {
+  const text = typeof body === "string" ? body : JSON.stringify(body);
   const req = request(s.base + path, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "content-length": Buffer.byteLength(text) } });
   const answer = new Promise<{ status?: number; text: string }>((resolve, reject) => {
     req.on("error", reject).on("response", (res) => { let out = ""; res.on("data", (c) => (out += c)).on("end", () => resolve({ status: res.statusCode, text: out })); });
   });
   const before = s.log().length;
   req.write(text.slice(0, 5));
-  while (!s.log().slice(before).includes(`POST /app/v1/${path}`)) await sleep(10);
+  while (!s.log().slice(before).includes(`POST /app/v1/${path.split("?")[0]}`)) await sleep(10);
   return { finish: () => { req.end(text.slice(5)); return answer; } };
 }
 
@@ -171,6 +171,7 @@ test("a phone removed while one of its calls is still arriving gets nothing from
       await inHalves(keyed, "connect", { phone: { name: "Gone" } }, token),
       await inHalves(keyed, "threads", { title: "From nobody" }, token),
       await inHalves(keyed, "threads/messages/messages", { text: "hi", clientId: "late-0002" }, token),
+      await inHalves(keyed, "uploads/audio?clientId=late-0003&ext=caf", "caff and a few words of sound", token),
     ];
     assert.deepEqual((await call(keyed, "DELETE", `phones/${phone}`)).body, { ok: true });
     for (const c of calls) assert.deepEqual(await c.finish(), { status: 404, text: '{"error":"not found"}' });

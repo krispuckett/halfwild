@@ -288,7 +288,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     }
   }
   if (method === "POST" && path === "uploads/audio") {
-    return json(res, 200, { ref: await saveAudio(req, url) });
+    const ref = await saveAudio(req, url);
+    if (!phones.known(caller.id)) throw new HttpError(404, "not found");
+    return json(res, 200, { ref });
   }
   const upload = path.match(/^uploads\/([^/]+)$/);
   if (upload && method === "GET" && serveUpload(upload[1], res)) return;
