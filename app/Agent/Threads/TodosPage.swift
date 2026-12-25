@@ -75,51 +75,54 @@ struct TodosPage: View {
                     .pageRow()
             }
             ForEach(TodoSection.sections(items)) { section in
-                Section {
-                    ForEach(section.items) { item in
-                        if let id = item.agentID {
-                            Group {
-                                if selecting {
-                                    // Choosing several: a still row, so a tap lands on the List's own circle.
-                                    TodosPageRow(item: item, group: section.group, selecting: true) {}
-                                } else {
-                                    // The card's row, so a to-do can be added, changed and removed on the full-screen page
-                                    // too: tap the words to change them, the time for the picker, the
-                                    // rest to open its page; swipe for Let go.
-                                    TodoRow(item: item, group: section.group, checked: false,
-                                            problem: problem?.id == item.id ? problem?.words : nil,
-                                            editing: $editing, picking: $picking,
-                                            check: { done([item]) }, rename: { rename(item, to: $0) },
-                                            move: { move(item, to: $0) },
-                                            stays: { !selecting && items.contains { $0.id == item.id } },
-                                            undoCatch: offersUndo(item) ? { undoCatch(item) } : nil,
-                                            undoing: removing == item.id,
-                                            openActing: item.agent?.acting == true ? { openActing(item) } : nil,
-                                            open: { open(id) })
-                                }
+                // A row, and no Section's header: that one stays under the bar, where the to-dos going by
+                // showed through it.
+                TodoHeading(title: section.group.title, above: 8)
+                    .pageRow(height: 0)
+                ForEach(section.items) { item in
+                    if let id = item.agentID {
+                        Group {
+                            if selecting {
+                                // Choosing several: a still row, so a tap lands on the List's own circle.
+                                TodosPageRow(item: item, group: section.group, selecting: true) {}
+                            } else {
+                                // The card's row, so a to-do can be added, changed and removed on the full-screen page
+                                // too: tap the words to change them, the time for the picker, the
+                                // rest to open its page; swipe for Let go.
+                                TodoRow(item: item, group: section.group, checked: false,
+                                        problem: problem?.id == item.id ? problem?.words : nil,
+                                        editing: $editing, picking: $picking,
+                                        check: { done([item]) }, rename: { rename(item, to: $0) },
+                                        move: { move(item, to: $0) },
+                                        stays: { !selecting && items.contains { $0.id == item.id } },
+                                        undoCatch: offersUndo(item) ? { undoCatch(item) } : nil,
+                                        undoing: removing == item.id,
+                                        openActing: item.agent?.acting == true ? { openActing(item) } : nil,
+                                        open: { open(id) })
                             }
-                            .tag(id)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button("Let go") { letGo(item) }
-                            }
-                            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                            // The hairline stops short of the edge.
-                            .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] - 8 }
-                            .listRowInsets(EdgeInsets(top: 0, leading: Self.inset, bottom: 0, trailing: Self.inset))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparatorTint(Theme.quiet.opacity(0.1))
-                            .listRowSeparator(item.id == section.items.last?.id ? .hidden : .automatic, edges: .bottom)
                         }
+                        .frame(minHeight: TodoHeading.rowHeight)
+                        .tag(id)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button("Let go") { letGo(item) }
+                        }
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                        // The hairline stops short of the edge.
+                        .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] - 8 }
+                        .listRowInsets(EdgeInsets(top: 0, leading: Self.inset, bottom: 0, trailing: Self.inset))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparatorTint(Theme.quiet.opacity(0.1))
+                        .listRowSeparator(item.id == section.items.last?.id ? .hidden : .automatic, edges: .bottom)
                     }
-                } header: {
-                    header(section.group.title)
                 }
             }
         }
         .listStyle(.plain)
-        .listSectionSpacing(0)
+        .headingsAsRows()
         .scrollContentBackground(.hidden)
         .headingScrolledAway($headingAway)
+        .softUnderBars()
+        .modifier(FadeUnderBars(on: onGlass))
         .tint(Theme.ticked)
         .background(onGlass ? Color.clear : Theme.paper)
         .containerBackground(onGlass ? Color.clear : Theme.paper, for: .navigation)
@@ -184,16 +187,6 @@ struct TodosPage: View {
             selection = Set(items.compactMap(\.agentID).prefix(2))
         }
         #endif
-    }
-
-    private func header(_ title: String) -> some View {
-        Text(title)
-            .font(Theme.Label.sectionFont)
-            .foregroundStyle(Theme.quiet)
-            .textCase(nil)
-            .padding(.top, 8)
-            .listRowInsets(EdgeInsets(top: 0, leading: Self.inset, bottom: 0, trailing: Self.inset))
-            .accessibilityAddTraits(.isHeader)
     }
 
     private func setSelecting(_ on: Bool) {
@@ -509,10 +502,57 @@ private struct UndoBar: View {
     }
 }
 
+/// A group's name on the To-dos page and a to-do's own, which scrolls away with what's under it.
+struct TodoHeading: View {
+    let title: String
+    /// The space over it.
+    let above: CGFloat
+
+    /// The least a List makes a row, which `headingsAsRows` turns off: a heading is shorter.
+    static let rowHeight: CGFloat = 52
+
+    var body: some View {
+        Text(title)
+            .font(Theme.Label.sectionFont)
+            .foregroundStyle(Theme.quiet)
+            .padding(.top, above)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// On the card's glass there's no page behind the rows for the system's softening to draw on, so they fade
+/// out themselves, gone by the title's foot.
+private struct FadeUnderBars: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content.mask {
+                GeometryReader { page in
+                    VStack(spacing: 0) {
+                        LinearGradient(stops: [.init(color: .clear, location: 0.6), .init(color: .black, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: page.safeAreaInsets.top)
+                        Color.black
+                        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .clear, location: 0.6)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: page.safeAreaInsets.bottom)
+                    }
+                    .ignoresSafeArea()
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+
 private extension View {
     /// A row of the page that isn't a to-do: on the page's margin, no hairline, no fill.
-    func pageRow() -> some View {
-        listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24))
+    func pageRow(height: CGFloat = TodoHeading.rowHeight) -> some View {
+        frame(minHeight: height)
+            .listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .selectionDisabled()
@@ -520,6 +560,16 @@ private extension View {
 }
 
 extension View {
+    /// For a List whose headings are rows: each row is as tall as it asks to be.
+    func headingsAsRows() -> some View {
+        listSectionSpacing(0).environment(\.defaultMinListRowHeight, 1)
+    }
+
+    /// What scrolls under the bar at the top, and the buttons at the foot, softens on its way.
+    func softUnderBars() -> some View {
+        scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+    }
+
     /// For a page whose large heading is its first row: `away` turns true once the heading has
     /// scrolled up under the bar, so the bar's own title can show then and not twice before.
     func headingScrolledAway(_ away: Binding<Bool>) -> some View {

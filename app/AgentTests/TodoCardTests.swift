@@ -140,6 +140,31 @@ struct TodoCardTests {
         #expect(model.todoUndo == nil)
     }
 
+    /// The headings on both pages scroll away with their rows. A List holds a Section's under the bar, and the
+    /// rows going by showed through it.
+    @Test(arguments: [true, false])
+    func theHeadingsScrollAway(list: Bool) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let client = StandInClient()
+        await client.set(features: ["todos"])
+        let model = AppModel(client: client, offlineFolder: folder)
+        model.agentReminders = (0..<30).map { AgentReminder(id: "r\($0)", title: "Call Sam \($0)") }
+        let window = UIWindow(windowScene: scene)
+        let page = NavigationStack { if list { TodosPage(open: { _ in }) } else { TodoDetail(id: "r1") } }
+        window.rootViewController = UIHostingController(rootView: page.environment(model))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func find(in view: UIView) -> UICollectionView? {
+            view as? UICollectionView ?? view.subviews.lazy.compactMap { find(in: $0) }.first
+        }
+        var rows: UICollectionView?
+        await until { rows = find(in: window); return (rows?.numberOfSections ?? 0) > 0 && rows!.visibleCells.count > 3 }
+        let shown = try #require(rows)
+        #expect(shown.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader).isEmpty)
+    }
+
     /// The quick card's: one offered with VoiceOver on goes as the next is done though VoiceOver is off by then,
     /// and one that has its own clock is left to it though VoiceOver is on.
     @Test func theCardsUndoIsSettledAsItsOffered() {

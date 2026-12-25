@@ -38,19 +38,20 @@ struct TodoDetail: View {
                     .modifier(ReturnIsDone(words: $title, editing: focus == .title) { focus = nil })
                     .padding(.vertical, 8)
                     .pageRow()
-                Section { whenRows(reminder) } header: { header("When") }
-                Section {
-                    TextField("Add a next step", text: $step, prompt: Text("Add a next step").foregroundStyle(Theme.quiet),
-                              axis: .vertical)
-                        .accessibilityLabel("Next step")
-                        .font(.body)
-                        .lineLimit(1...3)
-                        .focused($focus, equals: .step)
-                        .modifier(ReturnIsDone(words: $step, editing: focus == .step) { focus = nil })
-                        .padding(.vertical, 10)
-                        .pageRow()
-                } header: { header("Next step") }
-                Section { history(reminder) } header: { header("History") }
+                heading("When")
+                whenRows(reminder)
+                heading("Next step")
+                TextField("Add a next step", text: $step, prompt: Text("Add a next step").foregroundStyle(Theme.quiet),
+                          axis: .vertical)
+                    .accessibilityLabel("Next step")
+                    .font(.body)
+                    .lineLimit(1...3)
+                    .focused($focus, equals: .step)
+                    .modifier(ReturnIsDone(words: $step, editing: focus == .step) { focus = nil })
+                    .padding(.vertical, 10)
+                    .pageRow()
+                heading("History")
+                history(reminder)
             } else {
                 Text("This to-do is off the list.")
                     .font(.subheadline)
@@ -59,9 +60,10 @@ struct TodoDetail: View {
             }
         }
         .listStyle(.plain)
-        .listSectionSpacing(0)
+        .headingsAsRows()
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
+        .softUnderBars()
         .background(Theme.paper)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -104,14 +106,8 @@ struct TodoDetail: View {
         }
     }
 
-    private func header(_ title: String) -> some View {
-        Text(title)
-            .font(Theme.Label.sectionFont)
-            .foregroundStyle(Theme.quiet)
-            .textCase(nil)
-            .padding(.top, 14)
-            .listRowInsets(EdgeInsets(top: 0, leading: Self.inset, bottom: 0, trailing: Self.inset))
-            .accessibilityAddTraits(.isHeader)
+    private func heading(_ title: String) -> some View {
+        TodoHeading(title: title, above: 14).pageRow(height: 0)
     }
 
     // MARK: When
@@ -141,7 +137,7 @@ struct TodoDetail: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .pageRow(line: true)
+            .pageRow()
         } else {
             // A time only once you pick it, on its own day to start, its picker then beside it.
             Button { setTime(Self.firstTime(on: reminder.due)) } label: {
@@ -151,7 +147,7 @@ struct TodoDetail: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .pageRow(line: true)
+            .pageRow()
         }
     }
 
@@ -338,8 +334,9 @@ struct TodoDetail: View {
 
 private extension View {
     /// On the page's margin, no fill; a hairline under it when `line`.
-    func pageRow(line: Bool = false) -> some View {
-        alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+    func pageRow(line: Bool = false, height: CGFloat = TodoHeading.rowHeight) -> some View {
+        frame(minHeight: height)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             .listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24))
             .listRowBackground(Color.clear)
             .listRowSeparatorTint(Theme.quiet.opacity(0.1))
