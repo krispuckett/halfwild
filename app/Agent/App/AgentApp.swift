@@ -283,6 +283,7 @@ struct RootView: View {
     /// short of it, it settles open again.
     private func endClose(translation: CGFloat, velocity: CGFloat, width: CGFloat) {
         let predicted = translation + velocity * 0.25
+        if predicted <= -width * 0.3 { Self.dropKeyboard() }
         withAnimation(reduceMotion ? nil : Theme.panelExpand) {
             closing = 0
             model.showsThreads = predicted > -width * 0.3
@@ -304,6 +305,8 @@ struct RootView: View {
     }
 
     private func setThreads(open: Bool) {
+        // First, as in AppModel.open(threadID:).
+        if !open { Self.dropKeyboard() }
         withAnimation(reduceMotion ? nil : Theme.panelExpand) {
             model.showsThreads = open
         }

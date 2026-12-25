@@ -970,6 +970,9 @@ final class AppModel {
     }
 
     func open(threadID: String) {
+        // First, from the panel's Search: sent down as the panel slid out, the keyboard came back up over
+        // the thread, then went in one frame.
+        if showsThreads { RootView.dropKeyboard() }
         // A thread selecting messages lets them go when you leave it.
         conversations[currentThreadID]?.endSelecting()
         currentThreadID = threadID

@@ -510,7 +510,6 @@ struct ThreadsPanel: View {
             Section {
                 ForEach(messageHits) { hit in
                     Button {
-                        model.showsThreads = false
                         model.open(threadID: hit.threadId, at: hit.messageId)
                     } label: {
                         // Your words first, the thread and its day in quiet under them, as a memory
