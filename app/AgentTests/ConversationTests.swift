@@ -1563,13 +1563,20 @@ struct LaunchTests {
     }
 
     /// Written before a flight and sent after it, a message says both places. Tried again at home, only the one.
-    @Test func aMessageThatWaitedSaysWhereThePhoneIsNow() throws {
+    @Test func aMessageThatWaitedSaysWhereThePhoneIsNow() async throws {
         var request = SendRequest(text: "pay the rent on the 6th", clientId: "c-1")
         request.timeZone = "America/Denver"
         let landed = request.sent(from: "Asia/Tokyo")
         #expect(landed.timeZone == "America/Denver" && landed.phoneZone == "Asia/Tokyo")
         #expect(landed.sent(from: "America/Denver").phoneZone == nil)
         #expect(!String(decoding: try JSONEncoder.brain.encode(request.sent(from: "America/Denver")), as: UTF8.self).contains("phoneZone"))
+        // And that's what goes out.
+        let settings = URLSessionConfiguration.ephemeral
+        settings.protocolClasses = [Devices.self]
+        let mac = LiveBrainClient(base: URL(string: "https://sends.test/app/v1/")!, token: "one", session: URLSession(configuration: settings))
+        request.timeZone = "Antarctica/Troll"
+        for try await _ in mac.send(request, threadID: "messages") {}
+        #expect(Devices.told["sends.test"] == ["Antarctica/Troll \(TimeZone.current.identifier)"])
     }
 
     /// With where it is, the phone's token goes every time: another phone may have said another place since.
@@ -1580,12 +1587,12 @@ struct LaunchTests {
         let mac = LiveBrainClient(base: URL(string: "https://devices.test/app/v1/")!, token: "one", session: URLSession(configuration: settings))
         let sent = TokensSent()
         for zone in [nil, nil, "America/Denver", "America/Denver", nil] { await Push.tell(mac, "ab12", zone: zone, sent: sent) }
-        #expect(Devices.told == ["", "America/Denver", "America/Denver"])
+        #expect(Devices.told["devices.test"] == ["", "America/Denver", "America/Denver"])
     }
 
-    /// A Mac that keeps the zones it was told with a phone's push token.
+    /// A Mac that keeps the zones it was told, by its name.
     private final class Devices: URLProtocol {
-        nonisolated(unsafe) static var told: [String] = []
+        nonisolated(unsafe) static var told: [String: [String]] = [:]
         override class func canInit(with request: URLRequest) -> Bool { true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
         override func stopLoading() {}
@@ -1595,8 +1602,9 @@ struct LaunchTests {
                 stream.open()
                 while case let count = stream.read(&bytes, maxLength: bytes.count), count > 0 { body.append(contentsOf: bytes[..<count]) }
             }
-            let sent = (try? JSONSerialization.jsonObject(with: body)) as? [String: String]
-            Self.told.append(sent?["timeZone"] ?? "")
+            let sent = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+            let zones = ["timeZone", "phoneZone"].compactMap { sent?[$0] as? String }.joined(separator: " ")
+            Self.told[request.url!.host()!, default: []].append(zones)
             client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data(#"{"ok":true}"#.utf8))
             client?.urlProtocolDidFinishLoading(self)

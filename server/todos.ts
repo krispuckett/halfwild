@@ -51,7 +51,12 @@ export function readDue(due: string, zone = new Zone()): { due: string; pingAt: 
   const day = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (day) {
     const pingAt = new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]), DAY_PING_HOUR));
-    if (!Number.isNaN(pingAt.getTime())) return { due: raw, pingAt: zone.now.moment(pingAt) };
+    if (!Number.isNaN(pingAt.getTime())) {
+      const nine = zone.now.moment(pingAt);
+      // Asked for ahead of 9, and sent after a flight on past it: it pings at once.
+      const missed = nine.getTime() <= Date.now() && zone.moment(pingAt).getTime() > Date.now();
+      return { due: raw, pingAt: missed ? new Date(Date.now() + 1000) : nine };
+    }
   }
   const time = raw.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/);
   if (time) {
@@ -222,7 +227,10 @@ export class Todos {
     const when = moment ? readMoment(moment, zone) : null;
     this.db.prepare(`update todos set state = 'open', done_at = null where id = ?`).run(id);
     if (when) this.setTime(id, when);
-    else this.letPass(id);
+    else {
+      if (zone?.given) this.morning(id, zone);
+      this.letPass(id);
+    }
     return this.get(id)!;
   }
 

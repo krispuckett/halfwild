@@ -33,7 +33,7 @@ halfwild://pair?host=sams-macbook-air.tail1234.ts.net&code=<code>
 - Dates are ISO 8601 strings with a zone, with or without fractions of a second: `2026-11-10T15:30:00Z` or `2026-11-10T08:30:00.250-07:00`. The app sends dates in UTC (`Z`). A few fields say otherwise.
 - Fields the app doesn't know are ignored, so you can always send more than this file lists.
 - Required fields are required. Most lists fail whole when one row is missing a required field, or has a `role` or `part` value the app doesn't know (an unknown thread `kind` or message `via` is read as the plain default). Two lists read each row on its own and drop a bad one: to-dos and cards.
-- `timeZone` is the name of the phone's time zone. It goes with a send, the hello, a follow-up and the to-do calls that carry a time (see Time zones).
+- `timeZone` is the name of the phone's time zone. It goes with a send, the hello, a follow-up, the phone's push token and the to-do calls that carry a time (see Time zones).
 - Ids in paths are percent-encoded. In query strings, `+` is sent as `%2B`.
 - The app waits 60 seconds for an answer unless a call says otherwise. The send stream waits 10 minutes.
 
@@ -472,7 +472,7 @@ When it's missing (an older app, another client) or it's a name you don't know, 
 What to do with it:
 
 - **A time without an offset** (`2026-12-25T18:00`) is on a clock in that zone. One with an offset is a moment already, and the offset wins.
-- **A day without a time** pings at 9 in the morning, wherever the person is by then. Set those still to ping by the zone in `POST devices`, and one from a send that waited by its `phoneZone`. When 9 has passed there on that day, it pings at once.
+- **A day without a time** pings at 9 in the morning, wherever the person is by then. Set those still to ping by the zone in `POST devices`, and one from a send that waited by its `phoneZone`. One that was still to ping when they flew on past its 9 pings at once. One set, or put back by an Undo, after 9 has passed doesn't.
 - **The night the clocks change.** An hour that never comes is as much later as the clocks moved: 2:30 AM on March 14, 2027 in New York is 3:30. One that comes twice is the first of the two, or the second once the first has passed.
 - **A to-do with a time keeps its moment.** Keep the moment, and no clock time to work out again later: a to-do set for 6 PM at home still pings then, which is 10 the next morning in Tokyo.
 - **What the agent is told and says.** Tell it the date and time there with each message, by name, since "today" may be another day than the Mac's. Show it each to-do's time on that clock, and read the times it gives on the same one. That way "tomorrow at 6", the card and the ping are one moment.

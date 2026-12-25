@@ -224,6 +224,30 @@ test("a day asked for before a flight and sent after it pings at 9 in the mornin
   }
 });
 
+test("a day asked for before a flight on past its 9 pings as it lands", async () => {
+  for (const [name, run] of [
+    ["added", (_turn, tool) => tool("todo_add", { title: "Pay the rent", due: "2027-01-06" })],
+    ["moved", (_turn, tool) => tool("todo_add", { title: "Pay the rent", due: "2027-01-09" }) && tool("todo_move", { id: tool("todo_list", {}).split(":")[0], due: "2027-01-06" })],
+  ] as [string, (turn: Turn, tool: (name: string, args: object) => string) => string][]) {
+    // 4 PM on the 6th in Tokyo, and still the 5th in Los Angeles, where it was written.
+    const { send, todos } = bench("2027-01-06T07:00:00Z", run);
+    const heard = await send("pay the rent on the 6th", "America/Los_Angeles", { phoneZone: "Asia/Tokyo" });
+    assert.doesNotMatch(heard.findLast((e) => e.event === "delta")!.data.markdown, /won't ping/, name);
+    mock.timers.setTime(Date.parse("2027-01-06T07:00:15Z"));
+    assert.deepEqual(todos.duePings().map((r) => r.due), ["2027-01-06"], name);
+  }
+});
+
+test("a to-do put back after a flight home pings for the morning still ahead there", () => {
+  const { todos } = bench("2027-01-04T03:00:00Z", () => {});
+  const { id } = todos.create({ title: "Pay the rent", due: "2027-01-06", zone: new Zone("Asia/Tokyo") });
+  todos.remove(id);
+  // 6 PM on the 5th in Denver, and 9 on the 6th has passed in Tokyo.
+  mock.timers.setTime(Date.parse("2027-01-06T01:00:00Z"));
+  const back = todos.reopen(id, null, new Zone("America/Denver"));
+  assert.deepEqual([utc(back.ping_at), back.pinged], ["2027-01-06T16:00", 0]);
+});
+
 test("an Undo after 9 where they are now never pings for the morning it puts back", async () => {
   const { send, todos } = bench("2027-01-04T03:00:00Z", (_turn, tool) => tool("todo_move", { id: todos.list()[0].id, due: "2027-01-20" }));
   todos.create({ title: "Pay the rent", due: "2027-01-06", zone: new Zone("America/Denver") });
