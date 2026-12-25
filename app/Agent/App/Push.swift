@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -42,7 +43,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        print("Push: registration failed: \(error)")
+        Logger(subsystem: Brand.appID, category: "Push").failed("registration failed", error)
     }
 
     /// The server's silent wake: your to-dos changed on the server ("reminders"), or your threads

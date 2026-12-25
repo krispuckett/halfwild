@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 
 /// A voice memo's audio, written as it's heard, so even a memo of five minutes and more keeps
 /// its sound. The mic's buffers arrive in whatever format the route
@@ -21,6 +22,8 @@ final class MemoAudioWriter: @unchecked Sendable {
     private var voicedFrames: AVAudioFramePosition = 0
     /// Buffers are dropped while paused, so a pause leaves no gap of silence in the file.
     private var paused = false
+    /// Said once a memo, not once for each buffer of it.
+    private var saidFailed = false
 
     init(url: URL) throws {
         self.url = url
@@ -82,7 +85,8 @@ final class MemoAudioWriter: @unchecked Sendable {
             frames += AVAudioFramePosition(out.frameLength)
             if MemoTake.isVoice(decibels: Self.decibels(of: out)) { voicedFrames += AVAudioFramePosition(out.frameLength) }
         } catch {
-            print("MemoAudioWriter: \(error)")
+            if !saidFailed { Logger(subsystem: Brand.appID, category: "MemoAudioWriter").failed("couldn't write the memo", error) }
+            saidFailed = true
         }
     }
 

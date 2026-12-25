@@ -550,8 +550,7 @@ final class Listener {
         if !(error is CancellationError) {
             problem = (error as? Problem)?.message ?? "Couldn't start listening. \(error.localizedDescription)"
         }
-        print("Listener: \(error)")
-        // In the device log too, so a failure away from the app says why.
+        // In the device log, so a failure away from the app says why.
         Self.log.error("didn't start: \(String(describing: error), privacy: .public)")
         // The session goes off the main actor: deactivating can stall it.
         stopAudio(keepingSession: true)

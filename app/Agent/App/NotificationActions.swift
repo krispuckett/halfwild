@@ -145,7 +145,8 @@ enum NotificationActions {
         } catch BrainError.notFound {
             // The server no longer has it: nothing to keep.
         } catch {
-            print("NotificationActions: \(change) didn't reach the server, kept to go: \(error)")
+            // Not which change: one can hold the to-do's words.
+            log.failed("a to-do's change didn't reach the server, kept to go", error)
             ReminderHandover.hold(ReminderHandover.Pending(id: id, change: change))
         }
     }

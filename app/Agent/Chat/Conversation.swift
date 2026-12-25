@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import SwiftUI
 import UIKit
 
@@ -895,7 +896,7 @@ final class Conversation {
                 } catch BrainError.notFound {
                     Features.report(.speech)
                 } catch {
-                    print("Conversation: the server didn't voice the reply, so the phone does: \(error)")
+                    PhoneVoice.log.failed("the server didn't voice the reply, so the phone does", error)
                 }
             }
             guard let data = await PhoneVoice.speak(text) else { return }

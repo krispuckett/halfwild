@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import os
 
 /// The phone's push-to-start token, which iOS hands over once a launch. Kept, so a server paired since, or
 /// one asleep at launch, still gets it: a share showed no island until the app had been closed and opened.
@@ -31,6 +32,8 @@ final class StartToken {
 /// launch the system makes to hand over a pushed activity's token.
 @MainActor
 enum PushStartedActivities {
+    private static let log = Logger(subsystem: Brand.appID, category: "PushStartedActivities")
+
     private static var observing = false
     /// Activities whose update tokens are already going to the server, by activity id.
     private static var adopted: Set<String> = []
@@ -77,7 +80,7 @@ enum PushStartedActivities {
                 try await post()
                 return true
             } catch {
-                print("PushStartedActivities: the server didn't take \(what) (try \(attempt) of \(tries)): \(error)")
+                log.failed("the server didn't take \(what) (try \(attempt) of \(tries))", error)
                 if attempt < tries { try? await Task.sleep(for: pause) }
             }
         }

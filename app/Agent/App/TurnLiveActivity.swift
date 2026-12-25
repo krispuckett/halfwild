@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import os
 import UIKit
 
 /// Which turn each of the app's islands is for, by activity id, kept across launches: the sweep
@@ -28,6 +29,8 @@ enum IslandTurns {
 /// The Live Activity for one turn. Quietly absent when Live Activities are off.
 @MainActor
 final class TurnLiveActivity {
+    nonisolated private static let log = Logger(subsystem: Brand.appID, category: "TurnLiveActivity")
+
     /// ActivityKit's update and end are nonisolated and Activity isn't Sendable; this
     /// runner is the only place that ever touches its handle, one call at a time.
     nonisolated(unsafe) private let activity: Activity<AgentTurnAttributes>?
@@ -104,14 +107,14 @@ final class TurnLiveActivity {
                         } catch BrainError.notFound {
                             Features.report(.liveActivity)
                         } catch {
-                            print("TurnLiveActivity: the server didn't take the token: \(error)")
+                            Self.log.failed("the server didn't take the token", error)
                         }
                     }
                 }
             }
         } catch {
             // No Live Activity (off in Settings, or the system said no): the Ask still runs.
-            print("TurnLiveActivity: not started: \(error)")
+            Self.log.failed("not started", error)
             activity = nil
         }
     }
@@ -140,7 +143,7 @@ final class TurnLiveActivity {
             swept += 1
             if let clientID = activity.attributes.clientID ?? IslandTurns.clientID(for: activity.id) { ended.append(clientID) }
         }
-        if swept > 0 { print("TurnLiveActivity: swept \(swept), \(mine.count) still riding") }
+        if swept > 0 { log.notice("swept \(swept), \(mine.count) still riding") }
         // The server counted these islands as up, and a turn's answer under one came quietly, with no
         // island to show it: told they're gone, the answer comes as a banner.
         IslandTurns.keep(only: up)

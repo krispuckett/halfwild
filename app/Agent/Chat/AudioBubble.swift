@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 import SwiftUI
 
 /// Audio in the thread: the agent's voice memos and yours, and talk-mode replies spoken aloud,
@@ -594,7 +595,7 @@ final class SpokenAudio {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: folder.appending(path: file), options: .atomic)
         } catch {
-            print("SpokenAudio: couldn't keep the clip: \(error)")
+            Logger(subsystem: Brand.appID, category: "SpokenAudio").failed("couldn't keep the clip", error)
             return
         }
         if let old = files[messageID], old != file { try? FileManager.default.removeItem(at: folder.appending(path: old)) }

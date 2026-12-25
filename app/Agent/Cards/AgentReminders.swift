@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftUI
 
 // The reminders contract on the phone. The server's list is the To-dos page's whole list:
@@ -26,7 +27,7 @@ extension AppModel {
             if agentReminders != nil { agentReminders = nil }
             lacks(.todos)
         } catch {
-            print("Reminders: the server's list didn't come: \(error)")
+            Logger(subsystem: Brand.appID, category: "Reminders").failed("the server's list didn't come", error)
         }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Synchronization
 #if os(macOS)
 import AppKit
@@ -112,6 +113,8 @@ enum Reach: Equatable, Sendable {
 /// A read waits for what's queued for its file, and the queue is emptied before the app is suspended or
 /// quits, so nothing kept is lost: the outbox least of all.
 enum OfflineWrites {
+    private static let log = Logger(subsystem: Brand.appID, category: "OfflineWrites")
+
     private static let queue = DispatchQueue(label: "\(Brand.appID).offline", qos: .utility)
     /// The newest write asked for, per file.
     private static let newest = Mutex<[String: Int]>([:])
@@ -155,7 +158,7 @@ enum OfflineWrites {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try JSONEncoder.brain.encode(make()).write(to: file, options: .atomic)
             } catch {
-                print("OfflineStore: couldn't keep \(file.lastPathComponent): \(error)")
+                log.failed("couldn't keep \(file.lastPathComponent)", error)
             }
         }
     }
@@ -174,7 +177,7 @@ enum OfflineWrites {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try JSONEncoder.brain.encode(change(kept)).write(to: file, options: .atomic)
             } catch {
-                print("OfflineStore: couldn't keep \(file.lastPathComponent): \(error)")
+                log.failed("couldn't keep \(file.lastPathComponent)", error)
             }
         }
     }
