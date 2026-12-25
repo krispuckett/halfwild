@@ -764,6 +764,7 @@ struct Composer: View {
     /// holds with the buttons and what's over the words. On a small iPhone the fifth, with a photo or at
     /// large text, pushed Send down behind the keyboard.
     private var mostLines: Int {
+        // The words' padding, the buttons and the space under them, then the composer's own.
         let around: CGFloat = 16 + 16 + 44 + 10 + 12 + 9
         let over = (quote == nil ? 0 : quoteHeight) + (attachments.isEmpty ? 0 : trayHeight)
         return min(5, max(1, Int((room - around - over) / bodyLineHeight)))
