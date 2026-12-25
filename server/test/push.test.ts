@@ -64,6 +64,21 @@ test("a list in a notification reads as a sentence, with no dashes run into its 
   says("", "");
 });
 
+test("a notification takes out the marks and keeps the signs that are part of the words", () => {
+  const says = (markdown: string, words: string) => assert.equal(noticeWords(markdown), words);
+  says("Set `max_retries` in **my_config.py**, then _run it_.", "Set max_retries in my_config.py, then run it.");
+  says("## C# or F#?\n\nC# it is. See issue #12.", "C# or F#? C# it is. See issue #12.");
+  says("## Closed ##\n#garden is a tag", "Closed #garden is a tag");
+  says("It takes ~20 minutes, ~~not 40~~ if 5 > 3.", "It takes ~20 minutes, not 40 if 5 > 3.");
+  says("> Quoted _words_\n> go on", "Quoted words go on");
+  says("```py\n# a note\ndef __init__(self, *args): return a_b\n```", "# a note def __init__(self, *args): return a_b");
+  says("Use `[a](b)` or \\*this\\*.", "Use [a](b) or *this*.");
+  says("A ***loud*** [link_name](https://example.com/a_b_c) and __bold__.", "A loud link_name and bold.");
+  says("Go to https://example.com/a_b_c_d and _private stays", "Go to https://example.com/a_b_c_d and _private stays");
+  says("- `a_b`\n- C#\n", "a_b, C#.");
+  says("1. Run:\n   ```sh\n   echo hi!\n   ```\n2. Done", "1. Run: echo hi! 2. Done.");
+});
+
 test("a reply that's code or a table goes as its words, without what frames them", () => {
   const body = (markdown: string) => (replyPayload("Halfwild", "messages", markdown) as any).aps.alert.body;
   assert.equal(body("```js\nlet x = 1;\n```"), "let x = 1;");

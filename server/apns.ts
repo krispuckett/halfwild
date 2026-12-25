@@ -16,7 +16,7 @@ import { connect } from "node:http2";
 import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { visible } from "./cards.ts";
-import { cut, plainWords } from "./store.ts";
+import { cut } from "./store.ts";
 
 export type ApnsConfig = { keyFile: string; keyId: string; teamId: string; bundleId: string; production?: boolean };
 
@@ -112,6 +112,26 @@ export function wakePayload(wake: string): object {
   return { aps: { "content-available": 1 }, wake };
 }
 
+// The signs Markdown uses, set aside while its marks come out: in code, and after a backslash, each is itself.
+const SIGNS = /[\\`*_~#>[\]]/g;
+const aside = (text: string) => text.replace(SIGNS, (sign) => String.fromCharCode(0xe000 + sign.charCodeAt(0)));
+const back = (text: string) => text.replace(/[\ue021-\ue07e]/g, (sign) => String.fromCharCode(sign.charCodeAt(0) - 0xe000));
+
+/** Words without the marks that dress them. Only the marks: C#, snake_case and ~20 keep their signs. */
+function undressed(text: string): string {
+  return back(text
+    .replace(/(?<!`)(`+)(?!`)([\s\S]*?[^`])\1(?!`)/g, (_, _tick, code) => aside(code))
+    .replace(/\\([\\`*_~#>[\]()!])/g, (_, sign) => aside(sign))
+    .replace(/!?\[([^\]]*)\]\([^()]*(?:\([^()]*\)[^()]*)*\)/g, "$1")
+    .replace(/[*`]|~~/g, "")
+    .replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=[^\s_])([^\n]*?[^\s_])\1(?![\p{L}\p{N}_])/gu, "$2")
+    .replace(/\s+/g, " ")
+    .trim());
+}
+
+/** A line without the mark in front that makes it a heading or a quote. */
+const unmarked = (line: string) => line.replace(/^\s*(?:>[ \t]?)+/, "").replace(/^\s*#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/, "$1");
+
 /**
  * A reply as a notification or the Live Activity says it: plain words on one line. A list is read
  * out with commas, and so is a row of a table, since their dashes and bars ran into the words there.
@@ -135,7 +155,7 @@ export function noticeWords(markdown: string): string {
       const inset = space.replace(/\t/g, "    ").length;
       end(inset > item + 1 ? ":" : inset + 1 < item ? "." : ",");
       item = inset;
-      out.push(/\d/.test(marker) ? `${marker} ${words.trimEnd()}` : words.trimEnd());
+      out.push((/\d/.test(marker) ? `${marker} ` : "") + unmarked(words).trimEnd());
     } else {
       // Set in under an item, it goes on with that item.
       if (item >= 0 && !code && !/^\s/.test(line)) {
@@ -143,11 +163,11 @@ export function noticeWords(markdown: string): string {
         item = -1;
       }
       const cells = !code && /^\s*\|./.test(line) ? line.split("|").map((cell) => cell.trim()).filter(Boolean) : [];
-      out.push(cells.length ? cells.join(", ") + "." : line.trimEnd());
+      out.push(cells.length ? cells.join(", ") + "." : code ? aside(line.trimEnd()) : unmarked(line).trimEnd());
     }
   }
   end(".");
-  return plainWords(out.join("\n"));
+  return undressed(out.join("\n"));
 }
 
 /**
