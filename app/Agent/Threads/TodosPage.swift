@@ -385,6 +385,8 @@ private struct TodosPageRow: View {
                     .padding(.top, 1)
                 }
             }
+            // The row's whole width, so the lines under short and long ones end together.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 8)
         }
         .foregroundStyle(Theme.ink)
