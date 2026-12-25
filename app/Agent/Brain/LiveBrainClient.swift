@@ -260,7 +260,7 @@ struct LiveBrainClient: BrainClient {
     }
 
     func reminderLater(id: String, moment: ReminderMoment) async throws -> AgentReminder? {
-        struct Body: Encodable { let moment: ReminderMoment }
+        struct Body: Encodable { let moment: ReminderMoment; let timeZone = TimeZone.current.identifier }
         return try await postReminder(id, "later", body: Body(moment: moment))
     }
 
@@ -272,19 +272,21 @@ struct LiveBrainClient: BrainClient {
         _ = try await postReminder(id, "stop", body: [String: String]())
     }
 
-    // To-dos on the agent's own list.
+    // To-dos on the agent's own list. The phone's zone goes with each time, so a day with none pings at
+    // 9 in the morning here and Later's choices are this phone's, with the Mac somewhere else.
 
     func createReminder(clientId: String, title: String, due: String?, notes: String?) async throws -> AgentReminder? {
         struct Body: Encodable {
             let clientId: String, title: String
             let due: String?, notes: String?
+            let timeZone = TimeZone.current.identifier
         }
         let body = Body(clientId: clientId, title: title, due: due, notes: notes)
         return try await postReminder(path: "reminders", method: "POST", body: body)
     }
 
     func reopenReminder(id: String, moment: ReminderMoment?) async throws -> AgentReminder? {
-        struct Body: Encodable { let moment: ReminderMoment? }
+        struct Body: Encodable { let moment: ReminderMoment?; let timeZone = TimeZone.current.identifier }
         return try await postReminder(id, "reopen", body: Body(moment: moment))
     }
 
@@ -294,13 +296,16 @@ struct LiveBrainClient: BrainClient {
 
     func patchReminder(id: String, title: String?, notes: String?, nextStep: String?, due: String?) async throws
         -> AgentReminder? {
-        struct Body: Encodable { let title: String?, notes: String?, nextStep: String?, due: String? }
+        struct Body: Encodable {
+            let title: String?, notes: String?, nextStep: String?, due: String?
+            let timeZone = TimeZone.current.identifier
+        }
         return try await postReminder(path: Self.reminderPath(id, nil), method: "PATCH",
                                       body: Body(title: title, notes: notes, nextStep: nextStep, due: due))
     }
 
     func reminderUpdate(card: Card.ReminderUpdate, op: TodoUpdateOp) async throws -> TodoUpdateAnswer {
-        struct Body: Encodable { let card: Card; let op: TodoUpdateOp }
+        struct Body: Encodable { let card: Card; let op: TodoUpdateOp; let timeZone = TimeZone.current.identifier }
         return try await send("reminders/update", method: "POST", body: Body(card: .reminderUpdate(card), op: op), timeout: 20)
     }
 

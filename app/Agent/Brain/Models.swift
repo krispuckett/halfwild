@@ -420,6 +420,10 @@ struct SendRequest: Codable, Sendable {
     /// Typed into a reminder's Reply: which reminder, so the agent moves or completes
     /// that one. It rides on the quote ("reminder:<id>") through the queue and the outbox.
     var reminderId: String?
+    /// The zone you wrote it in ("America/New_York"), so "remind me at 6" is 6 where you are when the
+    /// Mac is at home. Only its name. It's the one from then however long the send waits; nil in one
+    /// kept by an older build, which the server hears as the Mac's.
+    var timeZone: String? = TimeZone.current.identifier
 
     /// The quote for your words, as the server takes it: a message's by its id.
     mutating func carry(_ quote: MessageQuote?) {

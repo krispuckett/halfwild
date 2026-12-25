@@ -270,6 +270,7 @@ struct ConnectClientTests {
         #expect(asked?.method == "POST" && asked?.path == "/app/v1/connect" && asked?.auth == nil)
         #expect(asked?.body["code"] as? String == "9f2c4be17a0d4c6e" && asked?.body["clientId"] as? String == "key")
         #expect((asked?.body["phone"] as? [String: String])?["model"] == "iPhone18,2")
+        #expect(asked?.body["timeZone"] as? String == TimeZone.current.identifier)
     }
 
     /// A status or a piece of the hello it can't read is skipped; a hello it can't read stops it.
@@ -286,6 +287,22 @@ struct ConnectClientTests {
         _ = await events(.token("secret-token"), .init(body: "event: done\ndata: {\"first\":false}\n\n"))
         #expect(Stub.asked.first?.auth == "Bearer secret-token")
         #expect(Stub.asked.first?.body["code"] == nil && Stub.asked.first?.body["clientId"] == nil)
+    }
+
+    /// Every to-do call that carries a time says the phone's zone, so a day pings at 9 in the morning here.
+    @Test func aToDosTimeSaysTheZone() async throws {
+        let settings = URLSessionConfiguration.ephemeral
+        settings.protocolClasses = [Stub.self]
+        let brain = LiveBrainClient(base: try #require(URL(string: "https://a.b/app/v1/")), token: "t", session: URLSession(configuration: settings))
+        Stub.answer = .init(type: "application/json", body: "{}")
+        Stub.asked = []
+        let moment = ReminderMoment.time(.now)
+        _ = try? await brain.createReminder(clientId: "c", title: "Water the beans", due: "2030-05-04", notes: nil)
+        _ = try? await brain.patchReminder(id: "t-1", title: nil, notes: nil, nextStep: nil, due: "2030-05-04")
+        _ = try? await brain.reminderLater(id: "t-1", moment: moment)
+        _ = try? await brain.reopenReminder(id: "t-1", moment: nil)
+        #expect(Stub.asked.map(\.path) == ["", "/t-1", "/t-1/later", "/t-1/reopen"].map { "/app/v1/reminders" + $0 })
+        #expect(Stub.asked.allSatisfy { $0.body["timeZone"] as? String == TimeZone.current.identifier })
     }
 
     @Test func refusals() async {

@@ -195,7 +195,7 @@ enum IslandMemo {
             }
             let request = SendRequest(text: "", clientId: memo.clientID,
                                       memo: .init(ref: ref, transcript: memo.transcript, seconds: memo.seconds),
-                                      fromNotification: true)
+                                      fromNotification: true, timeZone: memo.timeZone ?? TimeZone.current.identifier)
             for try await event in client.send(request, threadID: thread) {
                 switch event {
                 case .accepted:
@@ -235,6 +235,8 @@ struct PendingIslandMemo: Codable, Equatable, Sendable {
     /// The reply's thread it answers; nil for the main thread, and for any memo kept
     /// before this field existed.
     var threadID: String? = nil
+    /// The zone it was said in, which goes with it from wherever it's sent; nil in one kept before this field.
+    var timeZone: String? = TimeZone.current.identifier
 }
 
 /// The island memos waiting for the server, oldest first, kept across launches.

@@ -231,7 +231,8 @@ struct LiveConnectClient: ConnectClient {
     }
 
     func request(_ link: PairingLink) throws -> URLRequest {
-        struct Body: Encodable { var code: String?, clientId: String?, phone: Phone? }
+        // The zone's name, so the hello knows whether it's morning here.
+        struct Body: Encodable { var code: String?, clientId: String?, phone: Phone?, timeZone = TimeZone.current.identifier }
         guard let base = link.base else { throw ConnectFailure.badLink }
         var request = URLRequest(url: base.appending(path: "connect"))
         request.httpMethod = "POST"

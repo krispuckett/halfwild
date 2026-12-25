@@ -271,6 +271,23 @@ struct VoiceMemoTests {
         }
     }
 
+    /// A memo goes with the zone it was said in, wherever the phone is by then. One kept by an older build
+    /// has none, and goes with the phone's.
+    @Test func aKeptMemoGoesWithItsOwnZone() async throws {
+        try await alone { _, defaults in
+            let client = StandInClient()
+            let (memo, audio) = try waitingMemo(in: defaults)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            #expect(memo.timeZone == TimeZone.current.identifier)
+            IslandMemoQueue.update(memo.clientID, in: defaults) { $0.timeZone = "Asia/Kathmandu" }
+            IslandMemo.flush(client: client, defaults: defaults)
+            await until { await !client.sent.isEmpty && IslandMemoQueue.all(in: defaults).isEmpty }
+            #expect(await client.sent.map(\.timeZone) == ["Asia/Kathmandu"])
+            let older = Data(#"{"clientID":"old","transcript":"Rain barrels","seconds":3,"recorded":0}"#.utf8)
+            #expect(try JSONDecoder().decode(PendingIslandMemo.self, from: older).timeZone == nil)
+        }
+    }
+
     /// Unpairing says how many memos would go with it, then takes them, words and audio: kept, they
     /// went to the next Mac this phone was paired with.
     @Test func aKeptMemoGoesWithThePairing() async throws {

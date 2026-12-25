@@ -83,6 +83,7 @@ struct ShareTests {
         model.note = "For the weekend"
         let sending = Task { await model.send() }
         await until { SlowServer.asked(host) }
+        #expect(SlowServer.body(host)?["timeZone"] as? String == TimeZone.current.identifier)
         #expect(time.isHeld, "nothing keeps it going once you leave")
         switch end {
         case "out of time":
@@ -124,6 +125,14 @@ private final class AskedTime: Sendable {
 private final class SlowServer: URLProtocol {
     private static let waiting = OSAllocatedUnfairLock<[String: SlowServer]>(uncheckedState: [:])
     static func asked(_ host: String) -> Bool { waiting.withLockUnchecked { $0[host] != nil } }
+
+    /// What it was sent.
+    static func body(_ host: String) -> [String: Any]? {
+        guard let stream = waiting.withLockUnchecked({ $0[host] })?.request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        return try? JSONSerialization.jsonObject(with: stream) as? [String: Any]
+    }
 
     static func answer(_ host: String, taken: Bool) {
         guard let one = waiting.withLockUnchecked({ $0.removeValue(forKey: host) }), let url = one.request.url else { return }

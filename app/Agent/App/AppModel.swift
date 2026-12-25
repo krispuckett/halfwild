@@ -566,7 +566,8 @@ final class AppModel {
                 withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : Theme.spring) {
                     self.queuedAsks[threadID] = queue.isEmpty ? nil : queue
                     if !conversation.send(next.text, attachments: next.attachments, spoken: next.spoken,
-                                          clientID: next.clientId, fromNotification: next.fromNotification, quote: next.quote) {
+                                          clientID: next.clientId, fromNotification: next.fromNotification, quote: next.quote,
+                                          timeZone: next.timeZone) {
                         self.queuedAsks[threadID, default: []].insert(next, at: 0)
                     }
                 }
@@ -911,7 +912,8 @@ final class AppModel {
                 queuedAsks[threadID] = queue.count > 1 ? Array(queue.dropFirst()) : nil
                 // Not taken (a reply started meanwhile): back first in line, never lost.
                 if !conversation.send(next.text, attachments: next.attachments, spoken: next.spoken,
-                                      clientID: next.clientId, fromNotification: next.fromNotification, quote: next.quote) {
+                                      clientID: next.clientId, fromNotification: next.fromNotification, quote: next.quote,
+                                      timeZone: next.timeZone) {
                     queuedAsks[threadID, default: []].insert(next, at: 0)
                 }
             }
@@ -1257,6 +1259,8 @@ struct QueuedMessage: Equatable, Identifiable {
     /// When it was queued, so a memo you made before it goes first. Not kept
     /// in the outbox: one taken back in is queued as of then.
     var queuedAt = Date.now
+    /// The zone you wrote it in, which goes with it from wherever it's sent (SendRequest).
+    var timeZone = TimeZone.current.identifier
 }
 
 /// What a tapped link may do: web links open the system way (the app that claims them, else

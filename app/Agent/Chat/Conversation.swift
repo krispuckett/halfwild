@@ -784,12 +784,13 @@ final class Conversation {
 
     /// `clientID`: a queued message's own retry key, so a send from the outbox that the server
     /// got before is taken once. `fromNotification`: typed into a notification's Reply.
-    /// `quote`: the message you're replying to.
+    /// `quote`: the message you're replying to. `timeZone`: the one it was written in, for one from the outbox.
     /// False when it didn't go (nothing to send, or a reply still out): the caller keeps it. The
     /// outbox once took it out of line first and lost it then, without a word.
     @discardableResult
     func send(_ text: String, attachments: [PendingAttachment] = [], spoken: Bool = false,
-              clientID: String? = nil, fromNotification: Bool = false, quote: MessageQuote? = nil) -> Bool {
+              clientID: String? = nil, fromNotification: Bool = false, quote: MessageQuote? = nil,
+              timeZone: String = TimeZone.current.identifier) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !attachments.isEmpty, !isResponding else { return false }
         let queued = clientID != nil
@@ -817,7 +818,7 @@ final class Conversation {
         var request = SendRequest(text: trimmed, images: photos.isEmpty ? nil : photos,
                                   imageText: photoWords.contains(where: { !$0.isEmpty }) ? photoWords : nil,
                                   clientId: clientID, files: files.isEmpty ? nil : files,
-                                  fromNotification: fromNotification ? true : nil)
+                                  fromNotification: fromNotification ? true : nil, timeZone: timeZone)
         // The message you're replying to, by its id.
         request.carry(quote)
         // Matches what the server stores, so a refresh doesn't change the bubble.

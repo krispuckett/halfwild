@@ -201,6 +201,56 @@ struct SendingTests {
         await answering.value
     }
 
+    /// Everything that starts a reply says which zone it was written in, by name: typed, on a notification,
+    /// a card's answer, a memo. "Remind me at 6" was 6 on the Mac's clock while its person was away from it.
+    @Test func whatIsSentSaysItsZone() async throws {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let client = StandInClient(), here = TimeZone.current.identifier
+        let model = AppModel(client: client, offlineFolder: folder)
+        let conversation = Conversation(threadID: "t_2", client: client, offline: OfflineStore(folder: folder))
+        conversation.send("Remind me at 6 to water the beans", spoken: false, clientID: "typed")
+        await until { !conversation.isResponding }
+        model.heard(URLError(.cannotConnectToHost))
+        await NotificationActions.perform(.reply(threadID: "t_1", text: "At 6", quote: nil), model: model)
+        await until { await client.sent.count == 2 }
+        #expect(await client.sent.map(\.timeZone) == [here, here])
+        let wire = try JSONEncoder.brain.encode(SendRequest(text: "Hi", clientId: "c"))
+        #expect((try JSONSerialization.jsonObject(with: wire) as? [String: Any])?["timeZone"] as? String == here)
+    }
+
+    /// Written before a flight and sent after it: it goes with the zone it was written in, from the outbox
+    /// on disk, and after a send that failed. One from a build that kept no zone goes with the phone's own.
+    @Test func aWaitingMessageKeepsItsOwnZone() async throws {
+        let folder = scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let zones = ["Asia/Tokyo", "Asia/Kathmandu", "America/St_Johns"]
+        let store = OfflineStore(folder: folder)
+        store.save(outbox: ["t_1": zones.map { QueuedMessage(text: $0, timeZone: $0) }])
+        #expect(OfflineStore(folder: folder).outbox()["t_1"]?.map(\.timeZone) == zones)
+
+        let client = StandInClient()
+        let model = AppModel(client: client, offlineFolder: folder)
+        await model.probe()
+        await until { await client.sent.count == zones.count }
+        #expect(await client.sent.map(\.timeZone) == zones)
+        #expect(await client.sent.map(\.text) == zones)
+
+        // A send that failed keeps its request, and Try again sends it from the outbox.
+        let failed = SendRequest(text: "At 6", clientId: "failed", timeZone: "Asia/Tokyo")
+        let kept = try JSONDecoder.brain.decode(SendRequest.self, from: JSONEncoder.brain.encode(failed))
+        #expect(kept.timeZone == "Asia/Tokyo")
+        #expect(QueuedMessage(unsent: kept, spoken: false).timeZone == "Asia/Tokyo")
+
+        // An older build's: no zone in the file.
+        let file = folder.appending(path: "outbox.json")
+        let older = [["id": UUID().uuidString, "clientId": "old", "text": "Water the beans", "spoken": false, "photos": [], "files": []] as [String: Any]]
+        try JSONSerialization.data(withJSONObject: ["t_2": older]).write(to: file)
+        #expect(OfflineStore(folder: folder).outbox()["t_2"]?.map(\.timeZone) == [TimeZone.current.identifier])
+        let request = try JSONDecoder.brain.decode(SendRequest.self, from: Data(#"{"text":"Hi","clientId":"c"}"#.utf8))
+        #expect(request.timeZone == nil && QueuedMessage(unsent: request, spoken: false).timeZone == TimeZone.current.identifier)
+    }
+
     /// The Mac is back by then: the reply goes now, once, though the app isn't open.
     @Test func aNotificationsReplyGoesOnceTheMacIsBack() async throws {
         let folder = scratchFolder()

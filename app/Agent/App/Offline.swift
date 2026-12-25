@@ -147,6 +147,8 @@ private struct Outgoing: Codable {
     let fromNotification: Bool?
     /// The message it replies to; nil in older outboxes.
     let quote: MessageQuote?
+    /// The zone it was written in; nil in older outboxes.
+    let timeZone: String?
 
     struct File: Codable {
         let name: String
@@ -164,6 +166,7 @@ private struct Outgoing: Codable {
         photoWords = read.contains(where: { !$0.isEmpty }) ? read : nil
         fromNotification = message.fromNotification ? true : nil
         quote = message.quote
+        timeZone = message.timeZone
     }
 
     /// The words read off the photo in this place, when there were any.
@@ -178,7 +181,8 @@ private struct Outgoing: Codable {
         }
             + files.map { PendingAttachment(kind: .file(name: $0.name, data: $0.data), preview: nil) }
         return QueuedMessage(id: id, text: text, attachments: attachments, spoken: spoken, clientId: clientId,
-                             fromNotification: fromNotification ?? false, quote: quote)
+                             fromNotification: fromNotification ?? false, quote: quote,
+                             timeZone: timeZone ?? TimeZone.current.identifier)
     }
 }
 
@@ -197,7 +201,8 @@ extension QueuedMessage {
             Data(base64Encoded: file.data).map { PendingAttachment(kind: .file(name: file.name, data: $0), preview: nil) }
         }
         self.init(text: request.text, attachments: photos + files, spoken: spoken,
-                  clientId: request.clientId, fromNotification: request.fromNotification ?? false, quote: request.shownQuote)
+                  clientId: request.clientId, fromNotification: request.fromNotification ?? false, quote: request.shownQuote,
+                  timeZone: request.timeZone ?? TimeZone.current.identifier)
     }
 }
 
