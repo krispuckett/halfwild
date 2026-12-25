@@ -911,7 +911,7 @@ private struct PanelRecentRow: View {
                     }
                 }
                 if let working {
-                    StatusLine(turn: working).frame(maxWidth: .infinity, alignment: .leading)
+                    StatusLine(turn: working, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
                 } else if !line.isEmpty {
                     Text(line)
                         .font(.subheadline)
@@ -972,7 +972,7 @@ private struct MessagesRow: View {
                         }
                     }
                     if let working {
-                        StatusLine(turn: working).frame(maxWidth: .infinity, alignment: .leading)
+                        StatusLine(turn: working, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
                     } else {
                         Text(PreviewText.clean(thread.preview))
                             .font(.subheadline)
@@ -1039,7 +1039,7 @@ private struct ThreadRow: View {
                     }
                 }
                 if let working {
-                    StatusLine(turn: working).frame(maxWidth: .infinity, alignment: .leading)
+                    StatusLine(turn: working, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     Text(thread.preview.isEmpty ? "No messages yet" : PreviewText.clean(thread.preview))
                         .font(.subheadline)

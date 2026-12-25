@@ -490,6 +490,8 @@ struct StatusLine: View {
     let turn: Turn?
     /// Another thread's title, when that's where the agent is working.
     var elsewhere: String?
+    /// Centered under the chat's title; in a row of the threads it starts where the name does.
+    var alignment = Alignment.center
 
     var body: some View {
         // No dot beside the words, on purpose.
@@ -499,7 +501,7 @@ struct StatusLine: View {
             .lineLimit(1)
             .contentTransition(.opacity)
             .animation(.easeInOut(duration: 0.25), value: text)
-            .frame(maxWidth: 260)
+            .frame(maxWidth: 260, alignment: alignment)
     }
 
     private var text: String {
@@ -531,8 +533,18 @@ private struct EmptyThreadView: View {
     /// The server keeps to-dos, so a starter can ask about them.
     var asksTodos = true
     let onSelect: (String) -> Void
+    /// A starter on one line, and the window over the keyboard, points.
+    @ScaledMetric(relativeTo: .subheadline) private var row = 50.0
+    private static let low = 150.0
     private var starters: [String] {
         (asksTodos ? ["What's on my to-dos this week?"] : []) + ["Plan a slow Saturday.", "Pack for the weekend."]
+    }
+
+    /// Over the keyboard, only the starters the window leaves room for: with all three, its top went
+    /// under the header and took the animal's head with it.
+    private func fitting(_ height: CGFloat) -> ArraySlice<String> {
+        guard compact, !dynamicTypeSize.isAccessibilitySize else { return starters[...] }
+        return starters.prefix(max(Int((height - Self.low - 36) / (max(row, 50) + 10)), 0))
     }
 
     var body: some View {
@@ -544,15 +556,14 @@ private struct EmptyThreadView: View {
                     // At the largest text sizes the starters fill the screen and the window sat
                     // scrolled away under the header as a dark strip, so it steps aside for them.
                     if !(showsStarters && dynamicTypeSize.isAccessibilitySize) {
-                        AnimalHome()
-                            .frame(height: compact ? 150 : max(220, min(geometry.size.height * 0.5, 390)))
+                        HomeWindow(height: compact ? Self.low : max(220, min(geometry.size.height * 0.5, 390)))
                             .padding(.horizontal, -7)
                         Spacer(minLength: compact ? 16 : 24)
                     }
                     if showsStarters {
                         GlassEffectContainer(spacing: 6) {
                             VStack(spacing: 10) {
-                                ForEach(starters, id: \.self) { prompt in
+                                ForEach(fitting(geometry.size.height), id: \.self) { prompt in
                                     Button { onSelect(prompt) } label: {
                                         HStack(spacing: 12) {
                                             Text(prompt)
@@ -592,6 +603,15 @@ private struct EmptyThreadView: View {
             .animation(reduceMotion ? nil : Theme.spring, value: compact)
         }
     }
+}
+
+/// The animal's window at each height on its way to a new one. The picture is drawn to fit, and drawn only
+/// for the last height, it left the rest of the window black until the window got there.
+@Animatable
+private struct HomeWindow: View {
+    var height: CGFloat
+
+    var body: some View { AnimalHome().frame(height: max(height, 1)) }
 }
 
 // MARK: Composer
