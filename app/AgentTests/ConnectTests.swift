@@ -289,7 +289,8 @@ struct ConnectClientTests {
         #expect(Stub.asked.first?.body["code"] == nil && Stub.asked.first?.body["clientId"] == nil)
     }
 
-    /// Every to-do call that carries a time says the phone's zone, so a day pings at 9 in the morning here.
+    /// Every to-do call that carries a time says the phone's zone, so a day pings at 9 in the morning here. A
+    /// follow-up does too: "tomorrow" is this phone's.
     @Test func aToDosTimeSaysTheZone() async throws {
         let settings = URLSessionConfiguration.ephemeral
         settings.protocolClasses = [Stub.self]
@@ -301,7 +302,9 @@ struct ConnectClientTests {
         _ = try? await brain.patchReminder(id: "t-1", title: nil, notes: nil, nextStep: nil, due: "2030-05-04")
         _ = try? await brain.reminderLater(id: "t-1", moment: moment)
         _ = try? await brain.reopenReminder(id: "t-1", moment: nil)
-        #expect(Stub.asked.map(\.path) == ["", "/t-1", "/t-1/later", "/t-1/reopen"].map { "/app/v1/reminders" + $0 })
+        _ = try? await brain.followUp(threadID: "t_1", messageID: "m_1", moment: .tomorrow)
+        #expect(Stub.asked.map(\.path) == ["", "/t-1", "/t-1/later", "/t-1/reopen"].map { "/app/v1/reminders" + $0 }
+            + ["/app/v1/threads/t_1/messages/m_1/follow-up"])
         #expect(Stub.asked.allSatisfy { $0.body["timeZone"] as? String == TimeZone.current.identifier })
     }
 

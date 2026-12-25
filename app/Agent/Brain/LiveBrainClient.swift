@@ -115,7 +115,7 @@ struct LiveBrainClient: BrainClient {
     func followUp(threadID: String, messageID: String, moment: FollowUpMoment) async throws -> Message.FollowUp {
         struct Booked: Decodable { let followUp: Message.FollowUp }
         let booked: Booked = try await send("threads/\(threadID)/messages/\(messageID)/follow-up", method: "POST",
-                                            body: ["moment": moment.rawValue])
+                                            body: ["moment": moment.rawValue, "timeZone": TimeZone.current.identifier])
         return booked.followUp
     }
 
@@ -273,7 +273,7 @@ struct LiveBrainClient: BrainClient {
     }
 
     // To-dos on the agent's own list. The phone's zone goes with each time, so a day with none pings at
-    // 9 in the morning here and Later's choices are this phone's, with the Mac somewhere else.
+    // 9 in the morning here, with the Mac somewhere else.
 
     func createReminder(clientId: String, title: String, due: String?, notes: String?) async throws -> AgentReminder? {
         struct Body: Encodable {
