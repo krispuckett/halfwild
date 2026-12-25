@@ -333,6 +333,11 @@ test("a simulator that's already running is used only when it's on iOS 27 or lat
     assert.equal(picked(older, first, newest), id(2), "one that can run it is used");
     assert.equal(picked(second, `-- iOS 27.3 --\n    iPad Pro (${id(4)}) (Shutdown)`), id(2), "the newest iOS may have no iPhone yet");
     assert.equal(picked(older), "", "and without one there's nothing to use");
+    const named = (HALFWILD_SIM: string) => spawnSync("/bin/zsh", ["-fc", 'source "$1" help >/dev/null; pick_sim', "zsh", join(mac.kit, "halfwild")], { env: mac.env({ HALFWILD_SIM }), encoding: "utf8" }).stdout.trim();
+    mac.set({ simulators: `== Devices ==\n-- iOS 27.3 --\n    iPhone 17 Pro (${id(6)}) (Shutdown)\n    iPhone 17 (${id(7)}) (Shutdown)\n` });
+    assert.equal(named("iPhone 17"), id(7), "a whole name comes before one that starts with it");
+    assert.equal(named("17 Pro"), id(6));
+    assert.equal(named(id(6)), id(6));
   } finally { mac.end(); }
 });
 
