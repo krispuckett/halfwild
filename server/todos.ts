@@ -2,7 +2,7 @@
 // time. CONTRACT.md sections: To-dos, and under Pushes the AGENT_REMINDER alert and the
 // `reminders` wake.
 //
-// A to-do comes up at a time, or on a day (a bare date, pinged at 9 in the morning). Places and
+// A to-do comes up at a time, or on a day (a bare date, pinged at 9 in the morning where its person is). Places and
 // "at your desk" aren't kept here, and neither is the Reminders Inbox drop box.
 //
 // Three ways in:
@@ -327,10 +327,21 @@ export class Todos {
       this.db.prepare(`update todo_changes set undone = 0 where key = ?`).run(key);
       record = { ...record, undone: 0 };
     }
+    // What was put back is a morning where the change was made.
+    if (zone?.given && (op === "undo" || op === "redo")) this.mornings(zone);
     return { state: record.undone ? "undone" : "applied", reminder: this.get(row.id) };
   }
 
   // MARK: Pings
+
+  /**
+   * The person is in this zone now: a to-do for a day, still to ping, does at 9 in the morning there.
+   * When that has passed there it pings at once. Only the moments are kept, never the zone.
+   */
+  mornings(zone: Zone, now = new Date()) {
+    const days = this.db.prepare(`select id, due from todos where pinged = 0 and length(due) = 10 and ping_at > ?`).all(now.toISOString()) as Row[];
+    for (const { id, due } of days) this.db.prepare(`update todos set ping_at = ? where id = ?`).run(readDue(due, zone).pingAt.toISOString(), id);
+  }
 
   /**
    * Open to-dos whose time has come and haven't pinged. Each stays on this list until `pinged` says

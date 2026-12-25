@@ -129,6 +129,8 @@ struct RootView: View {
                     if !rescued.isEmpty { IslandMemo.flush(client: model.client) }
                 }
                 Task { await model.cameBack() }
+                // The phone may have landed in another time zone, which its to-dos for a day go by.
+                if model.isLive { Task { await Push.register() } }
                 // Every to-do change made while the server was out of reach, sent before the list is
                 // fetched again.
                 Task { await model.flushTodos() }

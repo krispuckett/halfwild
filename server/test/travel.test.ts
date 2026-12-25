@@ -167,6 +167,43 @@ test("a day moved to the same day in another zone pings at the new 9 in the morn
   assert.equal(utc(todos.list()[0].ping_at), "2026-12-26T00:00");
 });
 
+test("a day's to-do pings at 9 in the morning where they are by then, and one with a time keeps its moment", () => {
+  const { todos } = bench("2027-01-04T03:00:00Z", () => {});
+  const zone = (name: string) => new Zone(name);
+  const day = todos.create({ title: "Pay the rent", due: "2027-01-05", zone: zone("Asia/Tokyo") });
+  const timed = todos.create({ title: "Call Mom", due: "2027-01-05T18:00", zone: zone("Asia/Tokyo") });
+  const done = todos.create({ title: "Buy film", due: "2027-01-05", zone: zone("Asia/Tokyo") });
+  todos.done(done.id);
+  const at = (row: { id: string }) => utc(todos.get(row.id)!.ping_at);
+  assert.equal(at(day), "2027-01-05T00:00");
+  // Home: that was 5 PM the day before.
+  todos.mornings(zone("America/Denver"));
+  assert.deepEqual([at(day), at(timed)], ["2027-01-05T16:00", "2027-01-05T09:00"]);
+  todos.reopen(done.id, null);
+  assert.equal(at(done), "2027-01-05T16:00", "done on the trip and opened again at home");
+  // Landed in London after 9 on the day: it pings at once, and only once.
+  mock.timers.setTime(Date.parse("2027-01-05T12:00:00Z"));
+  todos.mornings(zone("Europe/London"));
+  const ringing = todos.duePings();
+  assert.deepEqual(ringing.map((r) => r.title).sort(), ["Buy film", "Call Mom", "Pay the rent"]);
+  // One on its way isn't moved to another morning, or it would ping twice.
+  todos.mornings(zone("Pacific/Honolulu"));
+  for (const row of ringing) todos.pinged(row);
+  todos.mornings(zone("Pacific/Honolulu"));
+  mock.timers.setTime(Date.parse("2027-01-05T20:00:00Z"));
+  assert.deepEqual(todos.duePings(), []);
+});
+
+test("an Undo at home of a change made on a trip is a morning at home", async () => {
+  const { send, todos } = bench("2027-01-04T03:00:00Z", (_turn, tool) => tool("todo_move", { id: todos.list()[0].id, due: "2027-01-07" }));
+  todos.create({ title: "Pay the rent", due: "2027-01-06", zone: new Zone("Asia/Tokyo") });
+  const card = (await send("make it Thursday", "Asia/Tokyo")).find((e) => e.event === "card")!.data;
+  todos.update(card, "undo", new Zone("America/Denver"));
+  assert.deepEqual([todos.list()[0].due, utc(todos.list()[0].ping_at)], ["2027-01-06", "2027-01-06T16:00"]);
+  todos.update(card, "redo", new Zone("America/Denver"));
+  assert.deepEqual([todos.list()[0].due, utc(todos.list()[0].ping_at)], ["2027-01-07", "2027-01-07T16:00"]);
+});
+
 test("when a plan's limit comes back is said on their clock too", async () => {
   const { send } = bench(EVENING, async function* () { throw new AgentError("rate_limit", "", "plan", new Date("2026-12-25T05:30:00Z")); } as any);
   assert.match((await send("hi", "Asia/Tokyo")).at(-1)!.data.message, /It comes back at 2:30 PM\./);
@@ -214,4 +251,12 @@ test("a to-do typed on the phone: its day and a time without an offset are the p
   await call(s, "POST", `reminders/${day.id}/done`, {});
   const back = (await call(s, "POST", `reminders/${day.id}/reopen`, { moment: null, timeZone: "Asia/Tokyo" })).body.reminder;
   assert.equal(utc(back.due), "2030-05-05T20:00", "an Undo keeps the moment it had");
+
+  // The phone's token brings the zone it's in now. An older app's doesn't, and moves nothing.
+  await call(s, "PATCH", `reminders/${day.id}`, { due: "2030-05-06", timeZone: "Asia/Tokyo" });
+  for (const [timeZone, moment] of [[undefined, "2030-05-06T00:00"], ["Nowhere/Land", "2030-05-06T00:00"], ["America/New_York", "2030-05-06T13:00"]]) {
+    assert.equal((await call(s, "POST", "devices", { apnsToken: "ab".repeat(32), timeZone })).status, 200);
+    assert.equal(pingAt(day.id), moment, String(timeZone));
+  }
+  assert.doesNotMatch(s.log(), /New_York|Tokyo/);
 });

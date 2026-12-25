@@ -1556,6 +1556,16 @@ struct LaunchTests {
         #expect(told == 2)
     }
 
+    /// In another time zone the phone's token goes again, and once more back home.
+    @Test func aPushTokenGoesAgainInAnotherZone() async {
+        let tokens = TokensSent()
+        var told: [String] = []
+        for zone in ["America/Denver", "America/Denver", "Asia/Tokyo", "Asia/Tokyo", "America/Denver"] {
+            await tokens.once("mac key token", with: zone) { told.append(zone) }
+        }
+        #expect(told == ["America/Denver", "Asia/Tokyo", "America/Denver"])
+    }
+
     /// A Mac that can be asleep, and keeps what start tokens it was told, and by which phone.
     private final class Asleep: URLProtocol {
         nonisolated(unsafe) static var asleep = true

@@ -34,10 +34,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
         guard let client = LiveBrainClient.paired() else { return }
-        // By this pairing's token too: the server forgets the phone's pushes as it unpairs.
+        // By this pairing's token too: the server forgets the phone's pushes as it unpairs. In another
+        // time zone it goes again, for the to-dos that ping at 9 in the morning.
+        let zone = TimeZone.current.identifier
         Task {
-            await TokensSent.shared.once("\(client.base.absoluteString) \(client.token) \(hex)") {
-                try await client.registerDevice(apnsToken: hex)
+            await TokensSent.shared.once("\(client.base.absoluteString) \(client.token) \(hex)", with: zone) {
+                try await client.registerDevice(apnsToken: hex, timeZone: zone)
             }
         }
     }
@@ -122,12 +124,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 @MainActor
 final class TokensSent {
     static let shared = TokensSent()
-    private var sent: Set<String> = []
+    /// What each last went with.
+    private var sent: [String: String] = [:]
 
-    /// Sends it unless it went, or is on its way. One that failed goes next time.
-    func once(_ key: String, _ send: () async throws -> Void) async {
-        guard sent.insert(key).inserted else { return }
-        do { try await send() } catch { sent.remove(key) }
+    /// Sends it unless it went `with` the same, or is on its way. One that failed goes next time.
+    func once(_ key: String, with: String = "", _ send: () async throws -> Void) async {
+        guard sent.updateValue(with, forKey: key) != with else { return }
+        do { try await send() } catch { if sent[key] == with { sent[key] = nil } }
     }
 }
 

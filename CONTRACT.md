@@ -462,6 +462,7 @@ Rules of the stream:
 
 - `POST threads/:id/messages`, however it was sent: typed, a voice memo, the share sheet, a card's answer, a notification's Reply, and each of those tried again. It's the zone the words were written in, so one that waited goes by its own.
 - `POST connect`.
+- `POST devices`: the zone the phone is in now. The app sends it as it's opened, once for each zone it comes to.
 - `POST reminders`, `PATCH reminders/:id`, `POST reminders/:id/later`, `POST reminders/:id/reopen` and `POST reminders/update`. It's the zone the phone is in when the call goes.
 - `POST threads/:id/messages/:mid/follow-up`, for a server that has follow-ups: `tomorrow` is tomorrow there. The starter doesn't.
 
@@ -470,9 +471,9 @@ When it's missing (an older app, another client) or it's a name you don't know, 
 What to do with it:
 
 - **A time without an offset** (`2026-12-25T18:00`) is on a clock in that zone. One with an offset is a moment already, and the offset wins.
-- **A day without a time** pings at 9 in the morning there.
+- **A day without a time** pings at 9 in the morning, wherever the person is by then. Set those still to ping by the zone in `POST devices`. When 9 has passed there on that day, it pings at once.
 - **The night the clocks change.** An hour that never comes is as much later as the clocks moved: 2:30 AM on March 14, 2027 in New York is 3:30. One that comes twice is the first of the two, or the second once the first has passed.
-- **A to-do keeps its moment.** Keep the moment, and no clock time to work out again later: a to-do set for 6 PM at home still pings then, which is 10 the next morning in Tokyo.
+- **A to-do with a time keeps its moment.** Keep the moment, and no clock time to work out again later: a to-do set for 6 PM at home still pings then, which is 10 the next morning in Tokyo.
 - **What the agent is told and says.** Tell it the date and time there with each message, by name, since "today" may be another day than the Mac's. Show it each to-do's time on that clock, and read the times it gives on the same one. That way "tomorrow at 6", the card and the ping are one moment.
 - **Later on a ping.** Nobody says where the phone is when a ping goes, and the zone its to-do was set in may be a trip that's over. So work the `later` choices out on your server's clock, and write each `at` with that clock's offset (`-07:00`). When the phone's clock has another offset then, and every label is one of the starter's (`In an hour`, `This evening`, `Tomorrow morning`, `This weekend`, `Next week`, with `In an hour` among them), the app works them out again on the phone's clock, from when the ping went. Labels of your own, and times in UTC (`Z`), keep the moments you sent.
 - **Nothing more than the name.** The zone is all the app says about where someone is. Keep it out of your log, and no longer than you need it.
@@ -488,7 +489,7 @@ What it leaves on the Mac's clock:
 
 - The daily limit's day, midnight to midnight, and its words, and a time in the `problem` of `GET health`.
 - `due` and `moment` go out with the Mac's offset. They're moments, and the app shows them on the phone's own clock.
-- A day's to-do pings at the 9 in the morning it was set for, even after its person travels on, and that can be the day before. January 5 set in Tokyo pings at 5 PM on January 4 in Denver, and set in London, at 2 AM on the 5th. Moving it, even to the same day, sets it for 9 where they are.
+- A day's to-do, until the app is opened after a flight. The phone says where it is only then, so January 5 set in Tokyo still pings at 5 PM on January 4 in Denver when nobody has opened the app since.
 - A typed to-do for a day that waited on the phone without a connection goes by the zone the phone is in once it's sent. One with a time carries its offset, so its moment never changes.
 - An agent that runs as its own program (Claude Code, Codex) may see the Mac's date by itself, say with `date`. The words after the message tell it to go by the person's.
 - When a country changes its clocks, the starter goes by the rules that came with its Node, which can be older than the phone's. Until that Node is updated, a time there can be an hour off: Node 22.22.1 doesn't have the changes of 2026 for Vancouver, Edmonton, Winnipeg and Morocco. `node -p process.versions.tz` says which rules it has.
@@ -525,9 +526,9 @@ The Stop button. The app closes the stream itself first, then calls this. Stop t
 
 **In the starter server.**
 
-`POST devices` with `{"apnsToken": "a1b2c3..."}` answers `{"ok": true}`.
+`POST devices` with `{"apnsToken": "a1b2c3...", "timeZone": "America/New_York"}` answers `{"ok": true}`.
 
-The phone's push token, as hex, sent whenever iOS hands one over. Keep every token, with the phone that sent it, so removing a phone removes its pushes too (see Connect). The same push token from a newer pairing moves to that one. Drop one when Apple answers 410 or `BadDeviceToken`, as the starter does.
+The phone's push token, as hex, sent when the app opens with one the server hasn't been told, or in another time zone. `timeZone` sets when a to-do for a day pings (see Time zones). Keep every token, with the phone that sent it, so removing a phone removes its pushes too (see Connect). The same push token from a newer pairing moves to that one. Drop one when Apple answers 410 or `BadDeviceToken`, as the starter does.
 
 ### The reply push
 
@@ -708,7 +709,7 @@ When the list changes on your side, send the `reminders` wake (see Pushes) so th
 
 How the starter does it (`server/todos.ts`):
 - To-dos live in a `todos` table in `data.db`. A time without an offset is read in the zone the phone names (see Time zones). `due` goes out as the server computer's local time with its offset and seconds (`2026-11-12T09:00:00-07:00`; the app's ISO 8601 reader needs the seconds), with a matching `moment`, or as a bare date for a day.
-- Each open to-do pings once when its time comes: the `AGENT_REMINDER` alert to every phone, with `title`, `why`, `moment` and `later`. A day's to-do pings at 9 in the morning where it was set. A clock reads the table every 15 seconds, so a restart loses nothing. When no phone took a ping and that may pass (Apple can't be reached, or answers `429` or `5xx`), it goes again, waiting longer each time up to a minute, under the same `apns-collapse-id`, so a phone that had it already shows one. A ping more than a day late is skipped. A new time still ahead pings again. Pings need Apple's key; the list works without it.
+- Each open to-do pings once when its time comes: the `AGENT_REMINDER` alert to every phone, with `title`, `why`, `moment` and `later`. A day's to-do pings at 9 in the morning where its person is (see Time zones). A clock reads the table every 15 seconds, so a restart loses nothing. When no phone took a ping and that may pass (Apple can't be reached, or answers `429` or `5xx`), it goes again, waiting longer each time up to a minute, under the same `apns-collapse-id`, so a phone that had it already shows one. A ping more than a day late is skipped. A new time still ahead pings again. Pings need Apple's key; the list works without it.
 - `later` is filled on every open to-do: In an hour, This evening (before 4 PM), Tomorrow morning, and This weekend or Next week, on the server computer's clock (see Time zones, Later on a ping).
 - `GET reminders` lists open to-dos, soonest first, then those done in the last two days.
 - Only time moments are kept. Any other moment answers `400` with words. A due it can't read answers `400`. `later` on a let-go to-do answers `400`. An unknown id answers `404`.

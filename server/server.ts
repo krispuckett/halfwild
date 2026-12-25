@@ -306,9 +306,12 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const upload = path.match(/^uploads\/([^/]+)$/);
   if (upload && method === "GET" && serveUpload(upload[1], res)) return;
   if (method === "POST" && path === "devices") {
-    const { apnsToken } = await read();
+    const { apnsToken, timeZone } = await read();
     if (typeof apnsToken !== "string" || !/^[0-9a-f]{32,200}$/i.test(apnsToken)) return json(res, 400, { error: "bad token" });
     store.addDevice(apnsToken, caller.id);
+    // An older app doesn't say where it is.
+    const zone = zoneFrom(timeZone);
+    if (zone.given) todos.mornings(zone);
     return json(res, 200, { ok: true });
   }
 

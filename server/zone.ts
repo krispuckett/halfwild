@@ -10,7 +10,7 @@ export class Zone {
   /** "America/New_York". */
   readonly name: string;
   /** The name it was made with, or nothing for this computer's own. */
-  private readonly given?: string;
+  readonly given?: string;
   private readonly clock: Intl.DateTimeFormat;
 
   /** This computer's zone without a name. Throws for a name that isn't one. */
