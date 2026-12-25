@@ -140,7 +140,7 @@ struct ChatScreen: View {
                     // No swipe-up line above the field: it drew over whatever scrolled under it. The swipe itself
                     // is unchanged.
                     Composer(text: draft, focused: $composerFocused, attachments: attachments, attachMode: $attachMode,
-                             restingHeight: roomForTheBar(conversation), isResponding: conversation.isResponding,
+                             restingHeight: roomForTheBar(conversation), room: roomHeight, isResponding: conversation.isResponding,
                              placeholder: model.isOnMessages ? "Message \(Brand.name)" : "Message this thread",
                              quote: conversation.replyingTo,
                              quoteWords: conversation.replyingTo.map(conversation.quotedWords),
@@ -692,6 +692,8 @@ struct Composer: View {
     @Binding var attachments: [PendingAttachment]
     @Binding var attachMode: AttachMode
     @Binding var restingHeight: CGFloat
+    /// From the header to the keyboard: the most the bar can be.
+    var room: CGFloat = 700
     let isResponding: Bool
     var placeholder = "Message \(Brand.name)"
     /// The message you're replying to, over the field until you send or let it go.
@@ -742,6 +744,9 @@ struct Composer: View {
     /// The text field's frame, global: with words in it, a drag that starts on them scrolls
     /// or selects them and never raises the card.
     @State private var fieldFrame: CGRect = .zero
+    /// The quote's height over the words, and the photos'.
+    @State private var quoteHeight: CGFloat = 0
+    @State private var trayHeight: CGFloat = 0
 
     /// One line of body text at your text size, for the listening window's height. Read
     /// each time: a static read once kept the size the app launched with.
@@ -750,6 +755,15 @@ struct Composer: View {
     private static func bodyLineHeight(at size: DynamicTypeSize) -> CGFloat {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
         return UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).lineHeight
+    }
+
+    /// The most lines the field shows before it scrolls: five, or as many as the room over the keyboard
+    /// holds with the buttons and what's over the words. On a small iPhone the fifth, with a photo or at
+    /// large text, pushed Send down behind the keyboard.
+    private var mostLines: Int {
+        let around: CGFloat = 16 + 16 + 44 + 10 + 12 + 9
+        let over = (quote == nil ? 0 : quoteHeight) + (attachments.isEmpty ? 0 : trayHeight)
+        return min(5, max(1, Int((room - around - over) / bodyLineHeight)))
     }
 
     /// What `restingHeight` measures with one empty line in the field and nothing else: the words'
@@ -1068,10 +1082,12 @@ struct Composer: View {
             TalkRows(talking: talking) {
                 if let quote {
                     QuoteStrip(quote: quote, words: quoteWords, cancel: cancelQuote)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { quoteHeight = $0 }
                         .transition(.opacity)
                 }
                 if !attachments.isEmpty {
                     AttachmentTray(attachments: $attachments)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { trayHeight = $0 }
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
                 // Why talking didn't start, whole: in the placeholder it was cut off.
@@ -1117,7 +1133,7 @@ struct Composer: View {
                             // placeholder grey was too pale to read on the glass.
                             TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Theme.quiet), axis: .vertical)
                                 .font(.body)
-                                .lineLimit(expanded || listener.isActive ? 1...5 : 1...1)
+                                .lineLimit(expanded || listener.isActive ? 1...mostLines : 1...1)
                                 .focused(focused)
                                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fieldFrame = $0 }
                                 .accessibilityLabel(placeholder)
