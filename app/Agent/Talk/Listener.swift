@@ -67,7 +67,7 @@ final class Listener {
     @ObservationIgnored var startsAway = false
     /// A memo that ends when the system stops the mic (a call, Siri, a new route) instead of
     /// waiting to pick up again: the island memo, whose words so far go as they are.
-    @ObservationIgnored var onSystemStop: (@MainActor () -> Void)?
+    @ObservationIgnored var onSystemStop: (@MainActor () async -> Void)?
     /// Told when a memo pauses or listens again, whoever did it (you, a call, Siri, a new
     /// route), so the island's clock stops and starts with the mic.
     @ObservationIgnored var onMemoPhase: (@MainActor () -> Void)?
@@ -778,9 +778,13 @@ final class Listener {
         }
         Self.log.notice("stopped: \(reason, privacy: .public), \(self.keepsGoing ? "memo pauses" : "take ends", privacy: .public)")
         if keepsGoing {
+            // The mic no longer keeps the app awake, and with the app away iOS could stop it here: the
+            // island went on counting, and its memo was sent only once the app was opened.
+            let time = BackgroundHold("Stopped memo")
             Task {
                 await suspend(reason)
-                if let onSystemStop { onSystemStop() } else { comeBackWhenFree() }
+                if let onSystemStop { await onSystemStop() } else { comeBackWhenFree() }
+                time.end()
             }
             return
         }

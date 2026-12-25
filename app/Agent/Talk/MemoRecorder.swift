@@ -213,7 +213,7 @@ final class MemoRecorder {
         listener.recordsAudio = true
         listener.keepsGoing = true
         listener.startsAway = true
-        listener.onSystemStop = { [weak self] in Task { await self?.send() } }
+        listener.onSystemStop = { [weak self] in await self?.send() }
         listener.onMemoPhase = { [weak self] in self?.listenerMoved() }
         ended = nil
         // This memo's from before the first wait: a second tap during the sweep found no memo on, and
