@@ -141,15 +141,27 @@ final class Listener {
         return await supported(english) ?? english
     }
 
+    /// Why a take can't start, when that's known before the mic is asked for. Said at once: the bar's scene
+    /// used to come and go over these words.
+    private var refusal: String? {
+        #if DEBUG
+        if Self.practice || standIn != nil { return nil }
+        #endif
+        if AVAudioApplication.shared.recordPermission == .denied { return Self.micOff }
+        // A memo is audio first, as in start.
+        return recordsAudio || SpeechTranscriber.isAvailable ? nil : Self.noSpeech
+    }
+
     /// Starts listening; false if it couldn't (the reason is in `problem`).
     @discardableResult
     func begin() async -> Bool {
         guard phase == .idle else { return false }
-        phase = .preparing
         settled = ""
         hearing = ""
-        problem = nil
+        problem = refusal
         hasOpened = false
+        guard problem == nil else { return false }
+        phase = .preparing
         let bands = self.bands ?? VoiceBands()
         self.bands = bands
         pausedByPerson = false
@@ -220,6 +232,7 @@ final class Listener {
         return words
     }
 
+    static let micOff = "Microphone is off for \(Brand.name) in Settings"
     /// Said when speech to text isn't on the phone and a take needed words.
     static let noSpeech = "Speech to text isn't on this phone yet. Voice memos still record: hold the mic and slide up."
 
@@ -424,7 +437,7 @@ final class Listener {
         stoppedStarting = nil
         do {
             guard await AVAudioApplication.requestRecordPermission() else {
-                throw Problem("Microphone is off for \(Brand.name) in Settings", lasting: true)
+                throw Problem(Self.micOff, lasting: true)
             }
             // Speech recognition is asked for too, so on-device dictation is never refused for want of it.
             _ = await Self.requestSpeechAuthorization()

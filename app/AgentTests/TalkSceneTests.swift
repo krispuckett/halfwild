@@ -1,7 +1,9 @@
 import Accelerate
 import Foundation
 import Metal
+import os
 import simd
+import Speech
 import SwiftUI
 import Testing
 @testable import Agent
@@ -359,5 +361,27 @@ struct TalkNightTests {
         #expect(bar.night.up && !bar.night.dark, "still waiting for the scene")
         await until { !bar.night.up }
         #expect(bar.night == TalkBar.Night() && bands.isDrawn)
+    }
+}
+
+/// A take that can't start, known before it's tried.
+@MainActor
+struct RefusedTakeTests {
+    /// With no speech to text the reason is all there is: the bar never opens for a take. The scene came
+    /// and went over the words.
+    @Test(.enabled(if: !SpeechTranscriber.isAvailable)) func theBarStaysAsItIs() async {
+        let listener = Listener()
+        let opened = Flag()
+        withObservationTracking { _ = listener.isActive } onChange: { opened.isUp.withLock { $0 = true } }
+        #expect(await listener.begin() == false)
+        #expect(listener.problem?.isEmpty == false)
+        #expect(!opened.isUp.withLock { $0 })
+        // The next try starts from the same place, and Dismiss works.
+        listener.clearProblem()
+        #expect(listener.problem == nil && !listener.isActive)
+    }
+
+    private final class Flag: Sendable {
+        let isUp = OSAllocatedUnfairLock(initialState: false)
     }
 }
