@@ -364,8 +364,8 @@ const appNow = () => `${agentName()}|${appMark()}`;
 async function onThisApp<T>(job: string, app: string, command: string[], over: () => Promise<T>): Promise<T> {
   for (;;) {
     if (jobs.start(job, command)) jobs.note(job, app);
-    const end = await over();
-    if (jobs.noted(job, app)) return end;
+    const end = await over().catch((err) => { if (jobs.noted(job, app) || !(err instanceof Stopped)) throw err; });
+    if (jobs.noted(job, app)) return end as T;
     jobs.forget(job);
   }
 }

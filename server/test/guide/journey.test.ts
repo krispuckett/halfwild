@@ -550,6 +550,15 @@ test("an app that changed before the iPhone is connected is built and put on aga
   }
 }));
 
+test("a build that fails on the app from before a change is run again on the one that's here", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.set({ ...UNTRUSTED, "build-fails": "error: cannot find 'Thread' in scope\n" });
+  assert.equal(await comesTo(mac, PRACTICE, "build", { SLOW: "5" }), "build");
+  // Mended while that build is still going, and the next command is there when it fails.
+  mkdirSync(join(mac.kit, "app/Agent"), { recursive: true });
+  writeFileSync(join(mac.kit, "app/Agent/Theme.swift"), "// mended");
+  assert.equal(await comesTo(mac, ["--keep-running", "no"], "connect", { HALFWILD_PATIENCE: "20" }), "trust-app");
+}));
+
 test("an app that changed is built again for the pretend iPhone too", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   const builds = () => mac.calls().filter((l) => /xcodebuild .*build$/.test(l)).length;
   const next = ["--iphone", "simulator", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x"];

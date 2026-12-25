@@ -68,7 +68,7 @@ case $me in
         [ -z "$said" ] || { printf '%b\n' "$said"; exit 65; } ;;
       *build*)
         dd=$(echo "$*" | sed -E 's/.*-derivedDataPath (.*) -configuration.*/\1/')
-        if [ -s "$S/build-fails" ]; then head -1 "$S/build-fails" >&2; sed -i '' 1d "$S/build-fails"; exit 65; fi
+        if [ -s "$S/build-fails" ]; then sleep "${SLOW:-0}"; head -1 "$S/build-fails" >&2; sed -i '' 1d "$S/build-fails"; exit 65; fi
         sleep "${SLOW:-0.2}"
         for kind in iphoneos iphonesimulator; do
           mkdir -p "$dd/Build/Products/Debug-$kind/Agent.app"; : > "$dd/Build/Products/Debug-$kind/Agent.app/embedded.mobileprovision"
