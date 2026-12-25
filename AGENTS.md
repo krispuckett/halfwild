@@ -128,6 +128,15 @@ For a change only under `server/`, `./halfwild verify --server` runs the same hy
 
 The guide's words are kept whole in `server/test/guide/journeys/`, so changing one fails a test. Read the difference aloud, then write them again: `cd server && HALFWILD_WRITE_JOURNEYS=1 node --no-warnings --test test/guide/journey.test.ts`.
 
+## Updating to a newer Halfwild
+
+Some files are the person's, and an update leaves them as they are: everything git ignores (`server/config.json`, `.env`, `data.db`, `persona.md`, `tls/`, `workspace/`, `.tools/` and the rest), `app/Brand.xcconfig` and `app/scripts/*.apns`, which setup writes their names into, and whatever they've changed to make it theirs.
+
+- **A git clone:** `git pull`. If it stops at a file of theirs, commit theirs first, then merge the two and keep their names.
+- **A copy from the start line in README.md** has no git. Unpack the newer one in an empty folder of its own and compare the two with `diff -rq`. Show them which files differ that they may have changed, then copy the rest over, and take out the ones the newer one no longer has. Two copies of a Swift file, an old and a moved one, stop the build.
+
+Then `./halfwild`, which gets new packages and starts the server again on the new code, and `./halfwild phone` with their iPhone plugged in.
+
 ## Never
 
 - Edit `app/Agent.xcodeproj` by hand. It's made from `app/project.yml`; change that, and `./halfwild` makes the project again.
@@ -136,7 +145,6 @@ The guide's words are kept whole in `server/test/guide/journeys/`, so changing o
 - Make the app call a model or any service other than its own server. Everything the agent knows or does goes through `server/`.
 - Hard-code the app's name, bundle id or link scheme. Swift uses `Brand.name`, `Brand.appID` and `Brand.scheme`; Info.plist uses `$(BRAND_NAME)`; the values live in `app/Brand.xcconfig`.
 - Push, publish or share their repo, or spend their money, without their word.
-
 - Sign in to Claude for them, or read, ask for or store a Claude sign-in or token (How Claude is connected).
 
 ## Words the code uses

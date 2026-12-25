@@ -79,6 +79,8 @@ With `./halfwild agent`, the new one has to answer once on this Mac first. Your 
 
 **Every 7 days, with a free Apple Account.** The app stops opening after a week. Plug in your iPhone and run `./halfwild phone`. It stays connected, and there's nothing to scan.
 
+**A newer Halfwild.** If you cloned the repo with git, run `git pull`, then `./halfwild`, which starts the server again on the new code, and `./halfwild phone` for the app. If you used the line in README.md, open this folder in Claude Code or Codex and say "update Halfwild". Your threads, settings and names stay.
+
 **Keeping the Mac awake.** Your agent answers while the Mac is on and awake. In System Settings, Battery, Options (Energy on a Mac with no battery), turn on "Prevent automatic sleeping" for when the display is off. Leave a laptop plugged in, with its lid open.
 
 **Stopping it.** `./halfwild server --stop` ends the server. `./halfwild` starts it for now, and `./halfwild server --background` keeps it running again, from every login.
