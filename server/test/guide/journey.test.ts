@@ -1139,6 +1139,12 @@ test("a folder with a space, an & and a < in its name works all the way, backgro
   assert.equal(typed.stdout, "Stopped.\n", "what it says to run runs as it's pasted");
 }));
 
+test("a coding agent hears how long it runs when macOS won't keep it running", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.set({ "launchd-fails": "", ...UNTRUSTED });
+  assert.equal(await comesTo(mac, [...PRACTICE.slice(0, -1), "yes"], "keep-running"), "trust-app");
+  assert.match((await coder(mac, ["--keep-running", "yes"])).need.say, /^macOS didn't start it in the background, so it runs until the Mac restarts\.\n/);
+}));
+
 test("no to keeping it running leaves one ./halfwild server --stop can end", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   const base = ["--iphone", "yes", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x", "--keep-running", "no"];
   const { code, out } = await coder(mac, base);

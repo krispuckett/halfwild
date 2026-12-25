@@ -434,7 +434,7 @@ export async function keep(g: Guide): Promise<boolean> {
   // Kept until the phone is connected: a coding agent that stops there comes this way again.
   if (answer.startsWith("n")) { if (!g.front.keyboard) jobs.note("keep-running", "no"); return false; }
   if (await server.keepRunning()) return true;
-  g.front.tell(warn("macOS didn't start it in the background, so it runs with this window for now."));
+  g.front.tell(warn(`macOS didn't start it in the background, so it runs ${g.front.keyboard ? "with this window for now" : "until the Mac restarts"}.`));
   if (!(await server.ensure())) throw noServer();
   return false;
 }
