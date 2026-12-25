@@ -232,8 +232,9 @@ node_ok() {
 pick_sim() {
   local list=$(xcrun simctl list devices available 2>/dev/null) uuid='[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}'
   if [[ -n ${HALFWILD_SIM:-} ]]; then
-    # Its whole name first: "iPhone 17" is also the start of "iPhone 17 Pro".
-    { print -r -- "$list" | grep -F -- "    $HALFWILD_SIM ("; print -r -- "$list" | grep -F -- "$HALFWILD_SIM" } | grep -oE "$uuid" | head -1
+    # Its whole name first: "iPhone 17" is also the start of "iPhone 17 Pro". Every iOS here may have
+    # one by that name, and the newest is last.
+    { print -r -- "$list" | grep -F -- "    $HALFWILD_SIM (" | tail -1; print -r -- "$list" | grep -F -- "$HALFWILD_SIM" } | grep -oE "$uuid" | head -1
     return
   fi
   # Sections look like "-- iOS 27.3 --"; take the iPhones under those that are 27 or later.
