@@ -502,8 +502,9 @@ struct ChatHeader: View {
                             .tracking(Theme.Header.titleTracking)
                             .lineLimit(1)
                             // The title whole between the buttons at every text size: at the largest it was cut short
-                            // with an ellipsis.
+                            // with an ellipsis. On a narrow iPhone it shrinks a little to fit.
                             .dynamicTypeSize(...DynamicTypeSize.accessibility4)
+                            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 0.7 : 1)
                             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { onTitleCenter($0) }
                             .modifier(UnderIsland(covered: titleCovered))
                     }
