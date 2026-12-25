@@ -23,7 +23,7 @@ struct TodoList: View {
     /// the list drops one at once.
     @State private var checked: [String: TodoItem] = [:]
     /// Of those, the ones whose row has given way to its Undo.
-    @State private var undoable: Set<String> = []
+    @State private var undoable = CardUndos()
     /// And the ones that were let go, for the words beside that Undo.
     @State private var lettingGo: Set<String> = []
     /// Ticked or let go here and gone from the screen, kept out until the server's next list agrees.
@@ -172,7 +172,7 @@ struct TodoList: View {
         Task {
             try? await Task.sleep(for: .seconds(1))
             guard taps.isLatest(token, for: item.id), checked[item.id] != nil, !undoable.contains(item.id) else { return }
-            moving { _ = undoable.insert(item.id) }
+            moving { undoable.offer(item.id) }
             await waitForUndo(item, token: token)
         }
     }
@@ -185,7 +185,7 @@ struct TodoList: View {
     /// waits for the next one, or for the card to close: nobody got to it in four seconds.
     private func waitForUndo(_ item: TodoItem, token: UUID) async {
         VoiceOver.say("\(undoWords(item)). Undo is available.")
-        guard !VoiceOver.needsTime() else { return }
+        guard !undoable.waiting.contains(item.id) else { return }
         try? await Task.sleep(for: .seconds(4))
         guard taps.isLatest(token, for: item.id), undoable.contains(item.id) else { return }
         taps.finish(token, for: item.id)
@@ -194,9 +194,10 @@ struct TodoList: View {
 
     /// The Undos that waited for VoiceOver or Switch Control go as another to-do is done or let go.
     private func finishUndos() {
-        guard VoiceOver.needsTime(), !undoable.isEmpty else { return }
+        let waiting = undoable.waiting
+        guard !waiting.isEmpty else { return }
         moving {
-            for id in undoable {
+            for id in waiting {
                 taps.clear(id)
                 leave(id)
             }
@@ -235,7 +236,7 @@ struct TodoList: View {
         moving {
             checked[item.id] = item
             lettingGo.insert(item.id)
-            undoable.insert(item.id)
+            undoable.offer(item.id)
         }
         let sent = model.changeTodo(id, .letgo)
         let token = taps.tap(item.id)
@@ -313,6 +314,28 @@ struct TodoList: View {
     private func moving(_ change: () -> Void) {
         model.todosMoveUntil = .now.addingTimeInterval(0.6)
         withAnimation(reduceMotion ? nil : Theme.spring, change)
+    }
+}
+
+/// The card's rows that have given way to their Undo. Whether one waits for VoiceOver or Switch Control is
+/// settled as it's offered: asked again later, one offered with VoiceOver on and left with it off stayed until
+/// the card closed.
+@MainActor
+struct CardUndos {
+    private var offered: Set<String> = []
+    /// The ones with no clock.
+    private(set) var waiting: Set<String> = []
+
+    func contains(_ id: String) -> Bool { offered.contains(id) }
+
+    mutating func offer(_ id: String) {
+        offered.insert(id)
+        if VoiceOver.needsTime() { waiting.insert(id) }
+    }
+
+    mutating func remove(_ id: String) {
+        offered.remove(id)
+        waiting.remove(id)
     }
 }
 

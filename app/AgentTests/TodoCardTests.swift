@@ -140,6 +140,23 @@ struct TodoCardTests {
         #expect(model.todoUndo == nil)
     }
 
+    /// The quick card's: one offered with VoiceOver on goes as the next is done though VoiceOver is off by then,
+    /// and one that has its own clock is left to it though VoiceOver is on.
+    @Test func theCardsUndoIsSettledAsItsOffered() {
+        let needsTime = VoiceOver.needsTime
+        defer { VoiceOver.needsTime = needsTime }
+        var undos = CardUndos()
+        VoiceOver.needsTime = { true }
+        undos.offer("r1")
+        VoiceOver.needsTime = { false }
+        undos.offer("r2")
+        #expect(undos.waiting == ["r1"])
+        VoiceOver.needsTime = { true }
+        #expect(undos.waiting == ["r1"] && undos.contains("r1") && undos.contains("r2"))
+        undos.remove("r1")
+        #expect(undos.waiting.isEmpty && !undos.contains("r1") && undos.contains("r2"))
+    }
+
     /// "Is on it" and a to-do's From and Tried, with their thread on screen already: the card goes, as for any
     /// other thread. It stayed up, and the tap did nothing.
     @Test(arguments: [AppModel.messagesThreadID, "t_garden"])
