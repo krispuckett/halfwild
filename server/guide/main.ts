@@ -203,7 +203,7 @@ async function status(g: Guide, justStarted: boolean, already?: string) {
       : `The app on your iPhone stops opening on ${day(ends)}. To renew it, plug your iPhone in and run ${ANYWHERE} phone`)] : []),
     ...(signInLine() ? ["", signInLine()!] : []),
     ...(kept ? [] : ["", `To keep it running all the time: ${ANYWHERE} server --background`]),
-    ...(isOnRoad() && !onlyPretend() ? [] : ["", `To put ${name} on your iPhone: ${ANYWHERE} --iphone yes`]),
+    ...(isOnRoad() && !onlyPretend(phones) ? [] : ["", `To put ${name} on your iPhone: ${ANYWHERE} --iphone yes`]),
     ...(already ? ["", `${already} is connected already. To remove it: ${ANYWHERE} phones`] : []),
     "", quiet(`To change something: ${ANYWHERE} agent, key, access, limit or phones`),
   ]);

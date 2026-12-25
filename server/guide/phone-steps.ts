@@ -528,8 +528,8 @@ export async function catchUp(): Promise<boolean> {
   return true;
 }
 
-/** Only the pretend iPhone is connected. */
-export const onlyPretend = () => /^simulator \S+$/.test(jobs.noteText("connected"));
+/** Only the pretend iPhone is connected, out of all the server's phones. */
+export const onlyPretend = (phones: server.PhoneRow[]) => phones.every((p) => jobs.noteText("connected").split("\n").includes(`simulator ${p.id}`));
 
 /** Whether the app on this iPhone has a connection. Without a note of any, it's the one iPhone there is, and it has. */
 async function isConnected(phone: here.Phone): Promise<boolean> {

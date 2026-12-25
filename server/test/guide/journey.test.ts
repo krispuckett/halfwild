@@ -273,6 +273,18 @@ test("a coding agent goes from the pretend iPhone to a real one by following onl
   assert.doesNotMatch((await coder(mac, [])).need.say, /To put Robin on your iPhone/);
 }));
 
+test("an iPhone connected with ./halfwild pair counts beside the pretend one", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  for (let i = 0; i < 10 && (await comesTo(mac, ["--iphone", "simulator", ...PRACTICE.slice(2)])) !== "done"; i++);
+  assert.equal(await comesTo(mac, ["--iphone", "yes"], "build", { SLOW: "5" }), "build");
+  const offers = async () => /\nTo put Robin on your iPhone:/.test((await coder(mac, [])).need.say);
+  assert.equal(await offers(), true);
+  const { port, macToken } = config(mac);
+  const connect = (path: string, body: object, key = {}) => fetch(`http://127.0.0.1:${port}/app/v1/connect${path}`, { method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream", ...key }, body: JSON.stringify(body) });
+  const { code } = await (await connect("/code", {}, { authorization: `Bearer ${macToken}` })).json() as any;
+  await (await connect("", { code, clientId: "by-hand", phone: { name: "Sam's iPhone" } })).text();
+  assert.equal(await offers(), false);
+}));
+
 test("a pretend iPhone with no window says so, and where to open it", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set({ "no-window": "" });
   const { code, out } = await coder(mac, ["--iphone", "simulator", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x", "--keep-running", "no"]);
