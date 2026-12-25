@@ -202,6 +202,11 @@ test("with nobody at the keyboard an answer is used once, passed on until it's k
   assert.equal(await more.ask({ at: "you", flag: "you", usual: "Sam", text: ["Your name?"], prompt: ">" }), "");
   const skip = await more.ask({ at: "about", flag: "about", usual: "", text: ["About you?"], prompt: ">" }).catch((e: Needed) => e.need);
   assert.deepEqual(skip, { at: "about", needs: "answer", say: "About you?\nYou can skip this.", usual: "", then: './halfwild agent --you "" --about "<their answer>"' });
+  // Someone's own words go through a Terminal and come back the same.
+  const about = 'I "teach"\n4 `grades` for $5 \\ a day';
+  const kept = new Agent(new Map([["about", about]]), Date.now(), () => {});
+  await kept.ask({ at: "about", flag: "about", text: ["About you?"], prompt: ">" });
+  assert.equal(spawnSync("/bin/sh", ["-c", `printf %s ${kept.late().then!.replace("./halfwild --about ", "")}`], { encoding: "utf8" }).stdout, about);
   await front.end([bold("All done.")]);
   assert.deepEqual(JSON.parse(lines[0]), { at: "done", needs: null, say: "Your Mac's address works.\nAll done.", then: null });
   assert.equal(spoken(["  1  One", "", "  2  Two"]), "1. One\n2. Two");

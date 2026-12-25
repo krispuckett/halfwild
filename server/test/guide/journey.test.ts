@@ -980,10 +980,10 @@ test("the halfwild script gets its own Node and packages first, and says so to w
   assert.deepEqual(agent.need, { at: "getting-ready", needs: "person", say: "The first small download didn't arrive. Check this Mac's internet connection.", wait: 60, then: "./halfwild" });
   // What was asked for is asked again, and so is every agent.
   const folder = mac.folder('my "$5" agent', { "AGENTS.md": "x" });
-  const words = [folder, "--name", "Robin", "--about", "a `b` \\ c"];
+  const words = [folder, "--name", "Robin", "--about", "a `b` \\ c\nand\td"];
   const { then } = (await coder(mac, words, { HALFWILD_ALL_AGENTS: "1" })).need;
-  const typed = spawnSync("/bin/zsh", ["-fc", `print -rl -- ${then.slice("./halfwild ".length)}`], { encoding: "utf8" });
-  assert.deepEqual(typed.stdout.trimEnd().split("\n"), words, then);
+  const typed = spawnSync("/bin/zsh", ["-fc", `print -rN -- ${then.slice("./halfwild ".length)}`], { encoding: "utf8" });
+  assert.deepEqual(typed.stdout.split("\0").slice(0, -1), words, then);
   assert.ok(existsSync(join(mac.kit, ".tools/all-agents")));
   assert.match((await person(mac, ["~/garden"], [])).out, /\nNext: ~\/halfwild\/halfwild ~\/garden\n/);
   assert.equal((await coder(mac, ["agent"])).need.then, "./halfwild agent");

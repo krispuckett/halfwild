@@ -119,7 +119,7 @@ export class Agent implements Front {
   }
 
   private command(more = "") {
-    const flags = [...this.carry].map(([flag, value]) => (value === "yes" && BARE.has(flag) ? `--${flag}` : `--${flag} ${/^[\w./:@-]+$/.test(value) ? value : JSON.stringify(value).replace(/[$`]/g, "\\$&")}`));
+    const flags = [...this.carry].map(([flag, value]) => (value === "yes" && BARE.has(flag) ? `--${flag}` : `--${flag} ${/^[\w./:@-]+$/.test(value) ? value : `"${value.replace(/["\\$`]/g, "\\$&")}"`}`));
     return [COMMAND, this.verb, ...flags, more].filter(Boolean).join(" ");
   }
   /** From here on, the next command is this one. */

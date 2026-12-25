@@ -1091,7 +1091,11 @@ guide_tools() {
 }
 # One line of JSON for a coding agent, from here, before there's a Node to write it: need <at> <needs>
 # <say> <wait> <then>.
-in_json() { print -r -- "${${1//\\/\\\\}//\"/\\\"}" }
+in_json() {
+  local out=${${1//\\/\\\\}//\"/\\\"}
+  out=${out//$'\t'/\\t}
+  print -r -- "${out//$'\n'/\\n}"
+}
 need() { print -r -- "{\"at\":\"$1\",\"needs\":\"$2\",\"say\":\"$(in_json "$3")\",\"wait\":$4,\"then\":\"$(in_json "$5")\"}" }
 # This same run again, with its folder and flags, the way guide/front.ts writes one.
 again() {
