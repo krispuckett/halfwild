@@ -423,6 +423,9 @@ struct HandoffTests {
         // Where a line can't hold it, it wraps before its last word, and a path too long for a line anywhere.
         #expect(String(CommandWords.styled("Run ~/halfwild/halfwild agent.").characters) == "Run ~/\u{2060}halfwild/\u{2060}halfwild agent.")
         #expect(String(CommandWords.styled("Run ~/halfwild/halfwild pair.", longest: 18).characters) == "Run ~/halfwild/halfwild pair.")
+        // And in words that keep one type and color.
+        #expect(CommandWords.unbroken("On your Mac, run ./halfwild pair.") == "On your Mac, run ./\u{2060}halfwild\u{A0}pair.")
+        #expect(CommandWords.unbroken("Nothing to run.") == "Nothing to run.")
         #expect(commands("On your Mac, run ./halfwild pair.") == ["./halfwild pair"])
         #expect(commands("Check it's awake, then run ./halfwild there.") == ["./halfwild"])
         #expect(commands("OpenAI didn't accept the key. On your Mac, run ~/halfwild/halfwild key.") == ["~/halfwild/halfwild key"])

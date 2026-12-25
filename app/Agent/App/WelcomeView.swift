@@ -170,7 +170,7 @@ struct WelcomeView: View {
                     min(300, max(140, room - 16 - (welcome.badLink ? wrongCode : 0)))
                 }
             if welcome.badLink {
-                Text(Connecting.trouble(.badLink, host: "").words)
+                Text(CommandWords.unbroken(Connecting.trouble(.badLink, host: "").words, longest: longestCommand))
                     .font(.body)
                     .foregroundStyle(Theme.failure)
                     .fixedSize(horizontal: false, vertical: true)
@@ -391,7 +391,7 @@ enum CommandWords {
     static func styled(_ words: String, size: Font.TextStyle = .title3, longest: Int = 24) -> AttributedString {
         var styled = AttributedString(words)
         // From the end, so a command made whole doesn't move the ones before it.
-        for match in words.matches(of: /(?:~|\.)\/[^\s,]*?halfwild(?: (?:pair|key|agent|limit|setup|server|phones))?(?=[\s.,]|$)/).reversed() {
+        for match in commands(in: words).reversed() {
             guard let range = Range(match.range, in: styled) else { continue }
             var command = AttributedString(whole(String(match.output), longest: longest))
             command.font = .system(size, design: .monospaced)
@@ -399,6 +399,19 @@ enum CommandWords {
             styled.replaceSubrange(range, with: command)
         }
         return styled
+    }
+
+    /// The same sentence with its command on one line, in the type and color of the words around it.
+    static func unbroken(_ words: String, longest: Int = 24) -> String {
+        var words = words
+        for match in commands(in: words).reversed() {
+            words.replaceSubrange(match.range, with: whole(String(match.output), longest: longest))
+        }
+        return words
+    }
+
+    private static func commands(in words: String) -> [Regex<Substring>.Match] {
+        words.matches(of: /(?:~|\.)\/[^\s,]*?halfwild(?: (?:pair|key|agent|limit|setup|server|phones))?(?=[\s.,]|$)/)
     }
 
     /// A command stays on one line: it's read off the screen and typed. One over `longest`, the letters
