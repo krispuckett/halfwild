@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createServer, request } from "node:http";
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { call, freePair, makeHome, serverDir, startIn, startServer, temp, type Running } from "./helpers.ts";
 
@@ -14,6 +14,20 @@ test("the first line the server prints says which model is on", async () => {
   } finally {
     await s.stop();
   }
+});
+
+test("persona.md and the older ones beside it are for this account alone, whoever could read them before", async () => {
+  const made = await makeHome();
+  const personas = ["persona.md", "persona.md.bak", "persona.md.bak2", "persona.md.bak13"];
+  for (const name of [...personas, "persona.example.md"]) { writeFileSync(join(made.home, name), "About Sam.\n"); chmodSync(join(made.home, name), 0o644); }
+  // A link to nowhere doesn't stop the server.
+  symlinkSync("nowhere", join(made.home, "persona.md.bak3"));
+  const s = await startIn(made);
+  try {
+    const mode = (name: string) => statSync(join(made.home, name)).mode & 0o777;
+    assert.deepEqual(personas.map(mode), personas.map(() => 0o600));
+    assert.equal(mode("persona.example.md"), 0o644);
+  } finally { await s.stop(); }
 });
 
 /** Starts a server that can't have its port, and answers what it said. */

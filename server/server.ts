@@ -18,7 +18,7 @@
 import { createServer } from "node:https";
 import { createServer as createHttpServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { chmodSync, readFileSync, existsSync, mkdirSync } from "node:fs";
+import { chmodSync, readFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { agentSettings, changeConfig, currentConfig, dailyReplies, file, home, httpsPort, loadConfig, newToken } from "./config.ts";
 import { Store, cut, threadJSON, messageJSON } from "./store.ts";
@@ -54,9 +54,9 @@ dailyReplies();
 const code = codeMark();
 const store = new Store(file("data.db"), config.name);
 // Every message is in it, so it's readable by this account alone. So are the person's own line in
-// persona.md, and the photos, files and memos in workspace/.
+// persona.md and the older ones setup keeps beside it (.bak, .bak2), and the photos, files and memos in workspace/.
 chmodSync(file("data.db"), 0o600);
-if (existsSync(file("persona.md"))) chmodSync(file("persona.md"), 0o600);
+for (const name of readdirSync(home)) if (/^persona\.md(\.bak\d*)?$/.test(name) && existsSync(file(name))) chmodSync(file(name), 0o600);
 mkdirSync(file("workspace"), { recursive: true });
 chmodSync(file("workspace"), 0o700);
 const todos = new Todos(store.db);
