@@ -157,6 +157,9 @@ struct TodoList: View {
         problem = nil
         guard let id = item.agentID else { return }
         finishUndos()
+        // Held here before the list drops it: after, the row was gone for a moment, the next one slid up
+        // into its place, and it came back.
+        withAnimation(reduceMotion ? nil : DoneMark.animation) { checked[item.id] = item }
         let sent = model.changeTodo(id, .done(at: .now))
         let token = taps.tap(item.id)
         Task {
@@ -166,7 +169,6 @@ struct TodoList: View {
             problem = (item.id, "Couldn't reach \(Brand.name).")
         }
         ticks += 1
-        withAnimation(reduceMotion ? nil : DoneMark.animation) { checked[item.id] = item }
         Task {
             try? await Task.sleep(for: .seconds(1))
             guard taps.isLatest(token, for: item.id), checked[item.id] != nil, !undoable.contains(item.id) else { return }
@@ -229,13 +231,14 @@ struct TodoList: View {
         guard let id = item.agentID else { return }
         problem = nil
         finishUndos()
-        let sent = model.changeTodo(id, .letgo)
-        let token = taps.tap(item.id)
+        // Held first, as in check.
         moving {
             checked[item.id] = item
             lettingGo.insert(item.id)
             undoable.insert(item.id)
         }
+        let sent = model.changeTodo(id, .letgo)
+        let token = taps.tap(item.id)
         Task {
             guard !(await sent.value), taps.isLatest(token, for: item.id) else { return }
             moving { putBack(item) }
