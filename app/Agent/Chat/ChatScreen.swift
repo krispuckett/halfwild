@@ -35,7 +35,21 @@ struct ChatScreen: View {
 
     var body: some View {
         let conversation = model.currentConversation
-        Group {
+        // In a stack, or the thread's id is the whole screen's: opening another thread made the island again,
+        // and it snapped shut and grew back.
+        ZStack { chat }
+            // While the agent thinks, the island grows down over its name and opens onto the person's animal.
+            // It stays open while the agent works in any thread, not only the one on screen.
+            .overlay {
+                ThinkingIsland(thinking: conversation.isResponding || model.workingElsewhere != nil, titleCenterY: titleCenterY,
+                               status: conversation.activeTurn?.currentStatus, arrival: model.arrival, welcoming: model.welcome != nil,
+                               onCover: { covers in withAnimation(reduceMotion ? nil : Theme.content) { titleCovered = covers } })
+            }
+    }
+
+    private var chat: some View {
+        let conversation = model.currentConversation
+        return Group {
             // Only once the first page is in: before it, the first frame flashed the empty screen.
             // isEmpty, not entries.isEmpty: reading entries here redrew the screen for each streamed word.
             // Empty, the home thread too (the first screen after pairing): the world and a few
@@ -195,13 +209,6 @@ struct ChatScreen: View {
         }
         .onChange(of: model.standing, initial: true) { old, new in
             if let new, old == nil || old == new { VoiceOver.say(new) }
-        }
-        // While the agent thinks, the island grows down over its name and opens onto the person's animal.
-        // It stays open while the agent works in any thread, not only the one on screen.
-        .overlay {
-            ThinkingIsland(thinking: conversation.isResponding || model.workingElsewhere != nil, titleCenterY: titleCenterY,
-                           status: conversation.activeTurn?.currentStatus, arrival: model.arrival, welcoming: model.welcome != nil,
-                           onCover: { covers in withAnimation(reduceMotion ? nil : Theme.content) { titleCovered = covers } })
         }
         // So the field's glass leaves a menu's taps alone (MenuWatch).
         .background { MenuWatcher().accessibilityHidden(true) }
