@@ -23,8 +23,6 @@ struct ChatScreen: View {
     @State private var upcomingOpen = false
     /// The full To-dos page, the card's glass grown into it by a pull up on its names.
     @State private var todosFull = false
-    /// The room over the composer, so the page's glass can rise to just under the status bar.
-    @State private var overlayHeight: CGFloat = 800
     /// The card's list rests at its top, so a swipe down may run the card back.
     @State private var upcomingAtTop = true
     /// The thread's room, the keyboard taken out, so the card's list stops short of the header.
@@ -71,7 +69,11 @@ struct ChatScreen: View {
         // The thread scrolls under the floating composer and rests just above it.
         .safeAreaPadding(.bottom, composerHeight)
         // Outside the composer's reserve, so the card's tallest doesn't hang on the bar's shape.
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { roomHeight = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+            // In the keyboard's own time: at once, the card sprang to its full height with the keyboard still
+            // up, over the status bar, then came down with it.
+            withAnimation(Theme.keyboard) { roomHeight = new }
+        }
         .id(model.currentThreadID)
         .foregroundStyle(Theme.ink)
         .background(Theme.paper)
@@ -157,7 +159,7 @@ struct ChatScreen: View {
                                                                               openFull: openTodosPage) : nil,
                              upcomingOpen: upcomingOpen, upcomingAtTop: upcomingAtTop,
                              raiseUpcoming: openUpcoming, lowerUpcoming: closeUpcoming,
-                             todosFull: todosFull, todosPageHeight: max(320, overlayHeight - 12 - 9 - 8),
+                             todosFull: todosFull,
                              closeTodosFull: closeTodosPage,
                              selection: selectionBar(conversation))
                     // Away while a pick's pill has the keyboard, the pill in its place (InlineAsk).
@@ -166,7 +168,6 @@ struct ChatScreen: View {
                 }
             }
             .animation(reduceMotion ? Theme.content : Theme.panelExpand, value: upcomingOpen)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { overlayHeight = $0 }
         }
         // The title stays readable on the header's own paper. The composer needs no edge:
         // it's only the glass field and send button, floating.
@@ -680,7 +681,6 @@ struct Composer: View {
     var lowerUpcoming: () -> Void = {}
     /// The card grown into the To-dos page: a third face of the same glass.
     var todosFull = false
-    var todosPageHeight: CGFloat = 600
     var closeTodosFull: () -> Void = {}
     /// While the thread selects messages to move: this bar in the field's place, in
     /// the field's own glass.
@@ -1314,7 +1314,9 @@ struct Composer: View {
     /// and back. Its words come in and go in the app's content fade.
     private var todosPage: some View {
         TodosFullPage(close: closeTodosFull)
-            .frame(height: todosPageHeight)
+            // All the room there is, laid out and not measured: a measured height came late to the keyboard,
+            // and the page dropped down the screen in one frame before it rose.
+            .frame(minHeight: 320, maxHeight: .infinity)
             .clipShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
             .background {
                 GlassEffectContainer(spacing: 0) {
@@ -1331,6 +1333,8 @@ struct Composer: View {
                 RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
                     .strokeBorder(Theme.panelLine, lineWidth: 1)
             )
+            // Just under the status bar.
+            .padding(.top, 8)
             .accessibilityAction(named: "Back to the card", closeTodosFull)
             .accessibilityAction(.escape, closeTodosFull)
     }

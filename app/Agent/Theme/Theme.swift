@@ -174,6 +174,8 @@ enum Theme {
 
     static let spring = Animation.spring(response: 0.36, dampingFraction: 0.88)
     static let panelExpand = Animation.spring(response: 0.42, dampingFraction: 0.9)
+    /// iOS's own keyboard spring, for what changes size as the keyboard comes and goes.
+    static let keyboard = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
     static let panelCollapse = Animation.spring(response: 0.3, dampingFraction: 0.94)
     static let content = Animation.easeOut(duration: 0.2)
 
