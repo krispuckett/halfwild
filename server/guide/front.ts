@@ -20,6 +20,8 @@ export type Question = {
   choices?: string[];
   /** What an empty answer means: "" when the question can simply be skipped. Left out when it needs an answer. */
   usual?: string;
+  /** What was answered before, for a coding agent whose next command came without the flag. */
+  before?: string;
   /** Only a person at this Mac can answer. `say` tells them how. */
   person?: { say: string; then?: string; wait?: number };
   /** More for a coding agent to pass on, like what a folder would start by itself. */
@@ -134,7 +136,7 @@ export class Agent implements Front {
   tell(line: string) { this.told.push(line); }
 
   async ask(q: Question): Promise<string> {
-    const given = q.flag && this.answers.get(q.flag);
+    const given = q.flag && (this.answers.get(q.flag) ?? q.before);
     if (given !== undefined && (given !== "" || q.usual !== undefined)) {
       this.answers.delete(q.flag!); // a second time means it wasn't a good answer
       this.carry.set(q.flag!, given);

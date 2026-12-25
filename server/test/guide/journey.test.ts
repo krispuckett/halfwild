@@ -202,7 +202,7 @@ test("a free account's app is trusted on the phone first, and then the guide ope
 test("a coding agent whose iPhone has to trust or unlock first opens the app with its next command", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set(UNTRUSTED);
   assert.equal(await comesTo(mac, PRACTICE), "trust-app");
-  assert.equal(await comesTo(mac, ["--keep-running", "no"]), "trust-app", "still waiting for the person");
+  assert.equal(await comesTo(mac, []), "trust-app", "still waiting for the person, with nothing asked again");
   mac.set({ untrusted: null, locked: "" });
   const { need } = await coder(mac, ["--keep-running", "no"]);
   assert.deepEqual([need.at, need.say], ["unlock", "Unlock Sam's iPhone."]);
@@ -210,6 +210,7 @@ test("a coding agent whose iPhone has to trust or unlock first opens the app wit
   const last = (await coder(mac, following(need.then))).need;
   assert.equal(last.needs, null);
   assert.match(last.say, /^Robin is on your iPhone\. Say something to it\./);
+  assert.equal(await comesTo(mac, []), "done");
   assert.ok(!existsSync(join(mac.kit, "server/pair-qr.png")), "and nobody had a code to scan");
   assert.equal(mac.calls().filter((l) => /xcodebuild .*build$/.test(l)).length, 1);
 }));
@@ -544,7 +545,7 @@ test("an update before the iPhone is connected starts the server again on the ne
   await stops(["--keep-running", "no"]);
   assert.equal(starts(), before + 1, "nothing changed since, so it was left alone");
   update(2);
-  await stops(["phone"], "keep-running");
+  await stops(["phone"]);
   assert.equal(await updated(), 2, "./halfwild phone does the same");
   // Someone at the keyboard, asked during the run.
   update(3);

@@ -424,14 +424,15 @@ export async function keep(g: Guide): Promise<boolean> {
   if (await server.inBackground()) return true;
   const name = agentName();
   const ask = async (wrong: string[] = []) => (await g.front.ask({
-    at: "keep-running", flag: "keep-running", choices: ["yes", "no"],
+    at: "keep-running", flag: "keep-running", choices: ["yes", "no"], ...(jobs.noted("keep-running", "no") ? { before: "no" } : {}),
     text: [...wrong, bold(`Keep ${name} running all the time?`), "", `It starts when you log in, and ${ANYWHERE} server --stop ends it. If you say no, it stops when ${g.front.keyboard ? "this window closes" : "the Mac restarts"}.`, quiet("macOS may say that a background item was added. That's this.")],
     prompt: "Press Return for yes, or type n:",
   })).toLowerCase();
   let answer = await ask();
   // Yes adds a login item, so nothing else counts as one.
   while (!["", "y", "yes", "n", "no"].includes(answer)) answer = await ask([warn("Press Return, or type n."), ""]);
-  if (answer.startsWith("n")) { return false; }
+  // Kept until the phone is connected: a coding agent that stops there comes this way again.
+  if (answer.startsWith("n")) { if (!g.front.keyboard) jobs.note("keep-running", "no"); return false; }
   if (await server.keepRunning()) return true;
   g.front.tell(warn("macOS didn't start it in the background, so it runs with this window for now."));
   if (!(await server.ensure())) throw noServer();
@@ -515,6 +516,7 @@ function noteConnected(id: string, pretend = false) {
   if (udid) jobs.note("connected", [...jobs.noteText("connected").split("\n").filter((l) => l && !l.startsWith(`${udid} `)), `${udid} ${id}`].join("\n"));
   jobs.forgetNote("another");
   jobs.forgetNote("pairing");
+  jobs.forgetNote("keep-running");
 }
 
 /** Notes an iPhone that connected between two of a coding agent's commands, when nobody was looking, and answers whether one did. A link from long ago says nothing about who's connected since. */
