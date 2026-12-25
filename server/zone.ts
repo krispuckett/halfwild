@@ -5,7 +5,6 @@
 // where it is. A name that's missing, or that isn't one, means this computer's own zone.
 
 const DAY = 24 * 60 * 60_000;
-const pad = (n: number, to = 2) => String(n).padStart(to, "0");
 
 export class Zone {
   /** "America/New_York". */
@@ -79,3 +78,5 @@ export function zoneFrom(name: unknown): Zone {
   }
   return new Zone();
 }
+
+function pad(n: number, to = 2) { return String(n).padStart(to, "0"); }
