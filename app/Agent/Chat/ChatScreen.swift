@@ -504,7 +504,7 @@ struct ChatHeader: View {
                             // The title whole between the buttons at every text size: at the largest it was cut short
                             // with an ellipsis. On a narrow iPhone it shrinks a little to fit.
                             .dynamicTypeSize(...DynamicTypeSize.accessibility4)
-                            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 0.7 : 1)
+                            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 0.6 : 1)
                             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { onTitleCenter($0) }
                             .modifier(UnderIsland(covered: titleCovered))
                     }
