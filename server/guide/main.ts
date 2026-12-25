@@ -330,12 +330,18 @@ async function phoneCommand(g: Guide, args: Args) {
     if (isOnRoad() && (await server.phoneList()).length) {
       // One that was up before goes on when this stops partway: the iPhone still talks to it.
       if (was) server.leaveRunning();
-      await startXcode(g, await checkMac());
-      await headStart();
-      await xcode(g, true);
-      // One that a closed window left partway was for that time. Someone who asks again gets a new build.
-      if (g.front.keyboard) jobs.forgetNote("renewing");
-      await g.front.end(await renew(g));
+      try {
+        await startXcode(g, await checkMac());
+        await headStart();
+        await xcode(g, true);
+        // One that a closed window left partway was for that time. Someone who asks again gets a new build.
+        if (g.front.keyboard) jobs.forgetNote("renewing");
+        await g.front.end(await renew(g));
+      } catch (err) {
+        // The way back is ./halfwild phone: ./halfwild alone would only say how things are.
+        if (err instanceof Stopped) err.text = err.text.map((l) => ["again", "to try once more"].reduce((said, end) => said.replace(`${ANYWHERE} ${end}`, `${ANYWHERE} phone ${end}`), l));
+        throw err;
+      }
       return;
     }
   }

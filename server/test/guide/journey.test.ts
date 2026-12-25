@@ -899,7 +899,7 @@ test("./halfwild phone that stops partway after an update leaves the agent answe
   const update = () => writeFileSync(path, readFileSync(path, "utf8") + "// newer\n");
   update();
   mac.set({ "build-fails": "error: cannot find 'Thread' in scope\n" });
-  assert.match((await person(mac, ["phone"], [])).out, /The build failed\./);
+  assert.match((await person(mac, ["phone"], [])).out, /The build failed\.\n\nRun ~\/halfwild\/halfwild phone to try once more\./);
   assert.deepEqual(await running(mac), ["fake", "fake"]);
   update();
   mac.set(UNTRUSTED);
