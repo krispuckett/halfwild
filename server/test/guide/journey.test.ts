@@ -796,6 +796,22 @@ test("./halfwild phone builds the app again after a window was closed partway, w
   assert.equal(builds(), 5);
 }));
 
+test("./halfwild phone that stops partway after an update leaves the agent answering", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  // Set up with a coding agent, so the server runs until the Mac restarts.
+  assert.match(await comesTo(mac, PRACTICE), /^(connect|done)$/);
+  for (let i = 0; i < 100 && (await coder(mac, [])).need.at !== "done"; i++);
+  const path = join(mac.kit, "server/server.ts");
+  const update = () => writeFileSync(path, readFileSync(path, "utf8") + "// newer\n");
+  update();
+  mac.set({ "build-fails": "error: cannot find 'Thread' in scope\n" });
+  assert.match((await person(mac, ["phone"], [])).out, /The build failed\./);
+  assert.deepEqual(await running(mac), ["fake", "fake"]);
+  update();
+  mac.set(UNTRUSTED);
+  await person(mac, ["phone"], [], { until: [/then Trust\./, "SIGINT"] });
+  assert.deepEqual(await running(mac), ["fake", "fake"]);
+}));
+
 test("going from a free Apple Account to a paid one connects the app that takes the old one's place", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set({ teams: team(true) });
   await practicing(mac);

@@ -321,8 +321,11 @@ async function accessCommand(g: Guide, args: Args) {
 /** The app again on an iPhone that's connected already: a free account's needs it every week. Anyone else goes on to connect one. */
 async function phoneCommand(g: Guide, args: Args) {
   if (isBegun()) {
-    if (!(await onThisCode(await server.health()))) throw noServer();
+    const was = await server.health();
+    if (!(await onThisCode(was))) throw noServer();
     if (isOnRoad() && (await server.phoneList()).length) {
+      // One that was up before goes on when this stops partway: the iPhone still talks to it.
+      if (was) server.leaveRunning();
       await startXcode(g, await checkMac());
       await headStart();
       await xcode(g, true);

@@ -169,6 +169,8 @@ export function lastError(path = file("logs", "server.log")): string {
 /** For Control-C and a closed window: the server this run started goes too. */
 export function endMine() { endTrial(); if (child) { try { process.kill(child, "SIGTERM"); } catch { /* it's gone */ } } child = undefined; }
 export const startedHere = () => child !== undefined;
+/** The server goes on when this run ends, however it ends. */
+export const leaveRunning = () => { child = undefined; };
 
 // MARK: Connecting a phone
 
