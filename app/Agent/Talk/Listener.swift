@@ -147,9 +147,16 @@ final class Listener {
         #if DEBUG
         if Self.practice || standIn != nil { return nil }
         #endif
-        if AVAudioApplication.shared.recordPermission == .denied { return Self.micOff }
+        if isMicOff { return Self.micOff }
         // A memo is audio first, as in start.
         return recordsAudio || SpeechTranscriber.isAvailable ? nil : Self.noSpeech
+    }
+
+    private var isMicOff: Bool {
+        #if DEBUG
+        if pretendsMicOff { return true }
+        #endif
+        return AVAudioApplication.shared.recordPermission == .denied
     }
 
     /// Starts listening; false if it couldn't (the reason is in `problem`).
@@ -158,7 +165,9 @@ final class Listener {
         guard phase == .idle else { return false }
         settled = ""
         hearing = ""
-        problem = refusal
+        // A memo locked before this ran goes on to start, and waits paused with the reason on its card: turned
+        // away here, it and its island's clock ran on with nothing recording.
+        problem = keepsGoing ? nil : refusal
         hasOpened = false
         guard problem == nil else { return false }
         phase = .preparing
@@ -436,7 +445,7 @@ final class Listener {
     private func start() async {
         stoppedStarting = nil
         do {
-            guard await AVAudioApplication.requestRecordPermission() else {
+            guard !isMicOff, await AVAudioApplication.requestRecordPermission() else {
                 throw Problem(Self.micOff, lasting: true)
             }
             // Speech recognition is asked for too, so on-device dictation is never refused for want of it.
@@ -918,6 +927,8 @@ final class Listener {
         var ready: @Sendable () async -> Void = {}
     }
     @ObservationIgnored var standIn: StandIn?
+    /// The tests: the mic off for the app in Settings.
+    @ObservationIgnored var pretendsMicOff = false
 
     private func start(with standIn: StandIn) async {
         isHearing = true

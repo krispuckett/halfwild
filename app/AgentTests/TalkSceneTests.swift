@@ -366,6 +366,7 @@ struct TalkNightTests {
 
 /// A take that can't start, known before it's tried.
 @MainActor
+@Suite(.serialized)
 struct RefusedTakeTests {
     /// With no speech to text the reason is all there is: the bar never opens for a take. The scene came
     /// and went over the words.
@@ -379,6 +380,63 @@ struct RefusedTakeTests {
         // The next try starts from the same place, and Dismiss works.
         listener.clearProblem()
         #expect(listener.problem == nil && !listener.isActive)
+    }
+
+    /// The mic off in Settings, and a memo locked at once (a flick up, VoiceOver's action, the island's Reply):
+    /// it waits paused, saying why, and nothing counts. It ran on, recording nothing.
+    @Test(.timeLimit(.minutes(1)), arguments: ["send", "discard"])
+    func aLockedMemoWaitsPaused(_ ended: String) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        // Only this test's button on screen, as in aDictationLeftRunningEnds.
+        for window in scene.windows where window.windowLevel == .normal { window.rootViewController = UIViewController() }
+        try await Task.sleep(for: .milliseconds(100))
+        let listener = Listener(), recorder = MemoRecorder.shared
+        listener.pretendsMicOff = true
+        recorder.requested = true
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Mic(listener: listener))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        await until { recorder.isPaused }
+        #expect(recorder.isOn && recorder.isPaused && recorder.face.paused && recorder.seconds == 0)
+        #expect(listener.problem == Listener.micOff)
+        // Resume can't help yet: paused again, still saying why.
+        recorder.resume()
+        #expect(!recorder.isPaused)
+        await until { recorder.isPaused }
+        #expect(recorder.isPaused && listener.problem == Listener.micOff)
+
+        if ended == "send" { #expect(await recorder.finish() == nil) } else { await recorder.discard() }
+        #expect(!recorder.isOn && !listener.isActive && !listener.keepsGoing)
+        // The next hold is a hold.
+        listener.recordsAudio = true
+        #expect(await listener.begin() == false)
+        #expect(!listener.isActive && listener.problem == Listener.micOff)
+    }
+
+    /// The same for a memo that starts in the island, which leaves nothing behind, and a conversation, which ends.
+    @Test(.timeLimit(.minutes(1))) func theIslandAndAConversationEnd() async {
+        let recorder = MemoRecorder(), away = Listener(), talking = Listener(), loop = TalkLoop.shared
+        away.pretendsMicOff = true
+        #expect(await recorder.recordInIsland(with: away) == false)
+        #expect(!recorder.isOn && recorder.underwayFile == nil && recorder.activityID == nil)
+        #expect(!away.isActive && !away.keepsGoing)
+
+        talking.pretendsMicOff = true
+        let before = loop.model, model = AppModel(client: StandInClient())
+        loop.model = model
+        defer { loop.model = before }
+        #expect(loop.start(listener: talking, draft: "Call Sam"))
+        await until { !loop.isOn }
+        #expect(!loop.isOn && !talking.isActive && !talking.holdsMic && talking.problem == Listener.micOff)
+    }
+
+    private struct Mic: View {
+        let listener: Listener
+        var body: some View {
+            TalkButton(listener: listener, text: .constant(""), threadID: "t1", cancelArmed: .constant(false), isResponding: false,
+                       canSend: false, willTalk: {}, onSend: {}, onStop: {})
+        }
     }
 
     private final class Flag: Sendable {
