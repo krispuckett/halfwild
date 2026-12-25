@@ -559,6 +559,15 @@ test("a build that fails on the app from before a change is run again on the one
   assert.equal(await comesTo(mac, ["--keep-running", "no"], "connect", { HALFWILD_PATIENCE: "20" }), "trust-app");
 }));
 
+test("an iPhone that has its app from somewhere else, and a code to scan, isn't asked for again", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.set(UNTRUSTED);
+  assert.equal(await comesTo(mac, PRACTICE), "trust-app");
+  // As ./halfwild phone --free, or Xcode, leaves it: the guide never put it there.
+  rmSync(join(mac.kit, ".tools/jobs/installed.note"));
+  mac.set({ iphone: null, "iphone-comes": null });
+  assert.equal(await comesTo(mac, []), "connect");
+}));
+
 test("an app that changed is built again for the pretend iPhone too", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   const builds = () => mac.calls().filter((l) => /xcodebuild .*build$/.test(l)).length;
   const next = ["--iphone", "simulator", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x"];

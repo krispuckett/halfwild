@@ -498,8 +498,8 @@ const SIMULATOR = (name: string) => [bold(`${name} is open on the pretend iPhone
 async function onItsWay(g: Guide): Promise<boolean> {
   const now = await server.progress().catch(() => undefined);
   if (!now || now.stage === "idle" || now.stage === "ready") return false;
-  // The app changed before the phone opened it, so it's built and put on first.
-  if (now.stage === "waiting" && !jobs.noteEnds("installed", `|${appNow()}`)) return false;
+  // The app changed before the phone opened it, so it's built and put on first. One the guide never put there is left as it is.
+  if (now.stage === "waiting" && jobs.hasNote("installed") && !jobs.noteEnds("installed", `|${appNow()}`)) return false;
   const name = agentName();
   if (!isOnRoad()) await showSimulator(g);
   if (!isOnRoad()) await follow(g, SIMULATOR(name), "simulator");
