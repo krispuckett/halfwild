@@ -12,6 +12,8 @@ struct WelcomeView: View {
     /// Where the words sit in the welcome, before they go down to their place in the thread.
     @State private var wordsAt: CGRect?
     @State private var wordsMoved: CGSize = .zero
+    /// How tall the words about a wrong code are, with their space over them.
+    @State private var wrongCode: CGFloat = 0
     /// The first screen comes up out of the launch screen rather than cutting to black.
     @State private var dawn = 1.0
 
@@ -91,6 +93,8 @@ struct WelcomeView: View {
         .frame(maxWidth: Theme.Message.maxWidth)
         .frame(maxWidth: .infinity)
         .animation(.easeOut(duration: 0.3), value: welcome.step)
+        .animation(.easeOut(duration: 0.3), value: welcome.badLink)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: wrongCode)
         .animation(.easeOut(duration: 0.3), value: welcome.pace)
         .animation(.easeOut(duration: 0.3), value: welcome.connecting.slow)
         .animation(.easeOut(duration: 0.3), value: welcome.line)
@@ -153,14 +157,20 @@ struct WelcomeView: View {
 
     private var scan: some View {
         WelcomePanel {
+            // As big as the room over the buttons, less the words about a wrong code: on a small iPhone they
+            // came up under the square, out of sight.
             PairScanner { welcome.open($0) }
-                .frame(maxWidth: 300)
                 .aspectRatio(1, contentMode: .fit)
+                .containerRelativeFrame(.vertical) { room, _ in
+                    min(300, max(140, room - 16 - (welcome.badLink ? wrongCode : 0)))
+                }
             if welcome.badLink {
                 Text(Connecting.trouble(.badLink, host: "").words)
                     .font(.body)
                     .foregroundStyle(Theme.failure)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 14)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wrongCode = $0 }
             }
         } actions: {
             paste
