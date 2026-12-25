@@ -419,6 +419,64 @@ struct RefusedTakeTests {
         #expect(!listener.isActive && listener.problem == Listener.micOff)
     }
 
+    /// The phone too full for a recording file, with the mic off besides, and a memo locked at once: it waits
+    /// paused, saying why. Resume makes the file once there's room, and then the mic is what's said to be wrong.
+    @Test(.timeLimit(.minutes(1))) func aLockedMemoWithNoFileWaitsPaused() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        for window in scene.windows where window.windowLevel == .normal { window.rootViewController = UIViewController() }
+        try await Task.sleep(for: .milliseconds(100))
+        let listener = Listener(), recorder = MemoRecorder.shared
+        listener.pretendsMicOff = true
+        listener.pretendsNoRoom = true
+        recorder.requested = true
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Mic(listener: listener))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        await until { recorder.isPaused }
+        #expect(recorder.isOn && recorder.isPaused && recorder.face.paused && recorder.seconds == 0)
+        #expect(listener.problem == Listener.noRoom && recorder.underwayFile == nil)
+        listener.pretendsNoRoom = false
+        recorder.resume()
+        #expect(!recorder.isPaused)
+        await until { recorder.isPaused }
+        #expect(recorder.isPaused && listener.problem == Listener.micOff)
+        // Kept for a rescue from here, as any memo is.
+        #expect(recorder.underwayFile != nil && recorder.underwayFile == listener.writer?.url.lastPathComponent)
+        await recorder.discard()
+        #expect(!recorder.isOn && !listener.isActive && !listener.keepsGoing)
+    }
+
+    /// A hold with no file still hears its words, so it's only once it's locked that nothing would be kept. One
+    /// that has its file, and one that was never locked, go on.
+    @Test(.timeLimit(.minutes(1))) func aHoldWithNoFileLocksPaused() async throws {
+        for (room, locked) in [(false, true), (true, true), (false, false)] {
+            let listener = Listener(), recorder = MemoRecorder()
+            listener.standIn = .init()
+            listener.recordsAudio = true
+            listener.pretendsNoRoom = !room
+            #expect(await listener.begin())
+            if locked { recorder.lock(listener) }
+            if !room, locked { await until { listener.isPaused } } else { try await Task.sleep(for: .milliseconds(100)) }
+            #expect(listener.isPaused == (!room && locked) && listener.transcript == "Rain barrels")
+            #expect(listener.problem == (!room && locked ? Listener.noRoom : nil))
+            if locked { await recorder.discard() } else { await listener.cancel() }
+            #expect(!listener.isActive)
+        }
+
+        // Thrown away as it pauses, a memo's file is gone too, and nothing was wrong.
+        let listener = Listener(), recorder = MemoRecorder()
+        listener.standIn = .init()
+        listener.recordsAudio = true
+        #expect(await listener.begin())
+        recorder.lock(listener)
+        let pausing = Task { await recorder.pause() }
+        await until { listener.phase == .finishing }
+        await recorder.discard()
+        await pausing.value
+        #expect(!listener.isActive && listener.problem == nil)
+    }
+
     /// The same for a memo that starts in the island, which leaves nothing behind, and a conversation, which ends.
     @Test(.timeLimit(.minutes(1))) func theIslandAndAConversationEnd() async {
         let recorder = MemoRecorder(), away = Listener(), talking = Listener(), loop = TalkLoop.shared

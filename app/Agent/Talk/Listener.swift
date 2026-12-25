@@ -176,10 +176,7 @@ final class Listener {
         pausedByPerson = false
         comebackTries.reset()
         recording = nil
-        if recordsAudio {
-            writer = try? MemoAudioWriter(url: Self.newRecordingURL())
-            if let writer { onRecording?(writer.url) }
-        }
+        if recordsAudio { makeWriter() }
         #if DEBUG
         bands.start(practice: Self.practice)
         if Self.practice { rehearse(); return true }
@@ -195,6 +192,16 @@ final class Listener {
         starting = task
         await task.value
         return phase == .listening
+    }
+
+    /// The take's recording file. There may be none, as with the phone's storage full: a hold still writes its
+    /// words down, and a memo waits paused (start).
+    private func makeWriter() {
+        #if DEBUG
+        if pretendsNoRoom { return }
+        #endif
+        writer = try? MemoAudioWriter(url: Self.newRecordingURL())
+        if let writer { onRecording?(writer.url) }
     }
 
     /// Stops listening and returns everything heard, settled.
@@ -241,6 +248,8 @@ final class Listener {
         return words
     }
 
+    /// Said when a memo's recording file can't be made.
+    static let noRoom = "Couldn't make the recording. This phone's storage may be full."
     static let micOff = "Microphone is off for \(Brand.name) in Settings"
     /// Said when speech to text isn't on the phone and a take needed words.
     static let noSpeech = "Speech to text isn't on this phone yet. Voice memos still record: hold the mic and slide up."
@@ -289,6 +298,11 @@ final class Listener {
         await suspend("person paused")
     }
 
+    /// Locked from a hold that has no recording file: paused, saying why, as a memo that starts with none is.
+    func pauseWithNoFile() async {
+        if writer == nil { await pause() }
+    }
+
     /// Your Resume, or the system giving the mic back.
     func resume() {
         guard keepsGoing, phase == .paused else { return }
@@ -329,6 +343,8 @@ final class Listener {
         results = nil
         level = 0
         bands?.stop()
+        // Thrown away meanwhile, it has none either, and nothing to say.
+        if keepsGoing, writer == nil { problem = Self.noRoom }
         phase = .paused
         memoMoved()
     }
@@ -351,6 +367,8 @@ final class Listener {
     /// Listens again under the same memo: a new analyzer, the same file, the words kept.
     private func restart() {
         phase = .preparing
+        // None could be made before: there may be room now.
+        if writer == nil { makeWriter() }
         writer?.setPaused(false)
         makeTap()
         bands?.start()
@@ -445,6 +463,8 @@ final class Listener {
     private func start() async {
         stoppedStarting = nil
         do {
+            // With nowhere to keep it, a memo waits: it would count on, and send nothing.
+            guard !keepsGoing || writer != nil else { throw Problem(Self.noRoom, lasting: true) }
             guard !isMicOff, await AVAudioApplication.requestRecordPermission() else {
                 throw Problem(Self.micOff, lasting: true)
             }
@@ -582,8 +602,9 @@ final class Listener {
             Task.detached { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         }
         results?.cancel()
-        // A memo whose mic won't come back yet (a call still on) waits, whole.
-        if keepsGoing, writer != nil {
+        // A memo whose mic won't come back yet (a call still on) waits, whole. One with no file waits too: let go
+        // of here, it stayed on with its island's clock running and nothing recording.
+        if keepsGoing {
             analyzer = nil
             feed = nil
             tap = nil
@@ -593,6 +614,7 @@ final class Listener {
             // As in any pause: the voice's lines moved on over a memo that hears nothing.
             bands?.stop()
             writer?.setPaused(true)
+            if writer == nil, problem == nil { problem = Self.noRoom }
             phase = .paused
             memoMoved()
             // Tried again only for what passes (a call still on). The mic off in Settings
@@ -933,6 +955,8 @@ final class Listener {
     @ObservationIgnored var standIn: StandIn?
     /// The tests: the mic off for the app in Settings.
     @ObservationIgnored var pretendsMicOff = false
+    /// The tests: a phone too full for a recording file.
+    @ObservationIgnored var pretendsNoRoom = false
 
     private func start(with standIn: StandIn) async {
         isHearing = true

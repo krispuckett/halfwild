@@ -102,6 +102,7 @@ final class MemoRecorder {
             underway(file, in: thread)
         } else {
             keepOnceRecording(listener, in: thread)
+            Task { await listener.pauseWithNoFile() }
         }
     }
 
