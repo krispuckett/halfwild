@@ -10,7 +10,7 @@ import Testing
 @MainActor
 struct VoiceMemoTests {
     /// iOS holds an app to a few islands, and the turns other tests ran leave theirs up.
-    nonisolated private static func roomForAnIsland() async {
+    nonisolated static func roomForAnIsland() async {
         for activity in Activity<AgentTurnAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 

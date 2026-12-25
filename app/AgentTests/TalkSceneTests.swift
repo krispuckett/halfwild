@@ -423,7 +423,10 @@ struct RefusedTakeTests {
     @Test(.timeLimit(.minutes(1))) func theIslandAndAConversationEnd() async {
         let recorder = MemoRecorder(), away = Listener(), talking = Listener(), loop = TalkLoop.shared
         away.pretendsMicOff = true
+        // With no room for its island it ends before it gets to the mic, and this tried nothing.
+        await VoiceMemoTests.roomForAnIsland()
         #expect(await recorder.recordInIsland(with: away) == false)
+        #expect(away.problem == Listener.micOff)
         #expect(!recorder.isOn && recorder.underwayFile == nil && recorder.activityID == nil)
         #expect(!away.isActive && !away.keepsGoing)
 
