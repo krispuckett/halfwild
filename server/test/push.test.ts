@@ -40,7 +40,8 @@ test("a test push Apple refuses says what to do next", () => {
   const say = (status: number, reason?: string, more = {}) => nextStep({ status, reason }, { ...config, ...more }, "~/halfwild/halfwild");
   assert.equal(say(0), "Check this Mac's internet connection, then send it again.");
   assert.match(say(400, "BadDeviceToken"), /^Open the app on that phone, then send it again\. If the app came from TestFlight or the App Store, .* setup --apns <path to the \.p8 file> --production$/);
-  assert.match(say(410, "Unregistered", { production: true }), /If the app came from Xcode, .*file>$/);
+  assert.match(say(410, "Unregistered", { production: true }), /If the app came from Xcode, .*file> --production no$/, "setup keeps what the last key was for until it's told");
+  assert.match(say(403, "BadEnvironmentKeyIdInToken"), /^This key doesn't work for apps from Xcode\. Make one for both/);
   assert.match(say(400, "DeviceTokenNotForTopic"), /app id com\.sam\.robin\.agent/);
   assert.match(say(403, "InvalidProviderToken"), /^The key, its id and the team don't belong together\. Add it again: ~\/halfwild\/halfwild setup --apns/);
   assert.equal(say(503), "Send it again in a minute.");

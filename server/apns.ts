@@ -48,8 +48,10 @@ export function nextStep({ status, reason = "" }: { status: number; reason?: str
   if (status === 0) return "Check this Mac's internet connection, then send it again.";
   const added = `${command} setup --apns <path to the .p8 file>`;
   if (status === 410 || reason === "BadDeviceToken") {
-    return `Open the app on that phone, then send it again. If the app came from ${config.production ? `Xcode, add the key again: ${added}` : `TestFlight or the App Store, add the key again: ${added} --production`}`;
+    return `Open the app on that phone, then send it again. If the app came from ${config.production ? `Xcode, add the key again: ${added} --production no` : `TestFlight or the App Store, add the key again: ${added} --production`}`;
   }
+  // Apple lets a key be made for only one of its two push services.
+  if (reason === "BadEnvironmentKeyIdInToken") return `This key doesn't work for apps from ${config.production ? "TestFlight or the App Store" : "Xcode"}. Make one for both Sandbox and Production at developer.apple.com, under Keys, then add it: ${added}`;
   if (/Topic/.test(reason)) return `The key is set for the app id ${config.bundleId}, and the phone's app has another. Run ${command} phone, then add the key again: ${added}`;
   if (status === 403) return `The key, its id and the team don't belong together. Add it again: ${added}`;
   return mayPass(status) ? "Send it again in a minute." : "";
