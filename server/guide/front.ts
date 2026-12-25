@@ -176,7 +176,9 @@ export class Agent implements Front {
   late(): Need { return { at: "slow", needs: "time", say: this.say(["This is taking longer than usual. It's still going."]), wait: 15, then: this.command() }; }
   /** A stop's words as a need. */
   stopped(stop: Stopped): Need {
-    return { at: stop.at, ...(BROKEN.has(stop.at) ? { needs: "fix" as const, say: this.say(stop.text) } : { needs: "person" as const, say: this.say(stop.text), wait: 60 }), then: stop.then ?? this.command() };
+    // To open the folder in a coding agent is for someone who isn't in one.
+    const say = this.say(stop.text.map((l) => l.replace(/ If it fails again, open this folder in Claude Code or Codex and say: .*/, "")));
+    return { at: stop.at, ...(BROKEN.has(stop.at) ? { needs: "fix" as const, say } : { needs: "person" as const, say, wait: 60 }), then: stop.then ?? this.command() };
   }
   close() {}
 }

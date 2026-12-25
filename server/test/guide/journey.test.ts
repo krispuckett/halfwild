@@ -603,7 +603,7 @@ test("a build that fails between two of a coding agent's commands is told once, 
   await fails(PRACTICE, "cannot find 'Thread' in scope");
   const { code, need } = await coder(mac, next);
   assert.deepEqual([code, need.needs, need.at, builds()], [1, "fix", "build", 1]);
-  assert.match(need.say, /^The build failed\.\n[\s\S]*error: cannot find 'Thread' in scope/);
+  assert.match(need.say, /^The build failed\.\nRun ~\/halfwild\/halfwild to try once more\.\nerror: cannot find 'Thread' in scope/);
   // The next run tries again. When the app is mended before anyone hears of a failure, that one says nothing.
   await fails(next, "cannot find 'Card' in scope");
   assert.equal(builds(), 2);
