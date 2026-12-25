@@ -1183,7 +1183,7 @@ struct Composer: View {
             .animation(Theme.content, value: selection != nil)
             // Measured where the glass is, which takes its new size at once while what's in it moves.
             .coordinateSpace(TalkBar.bar)
-            .glassEffect(.regular.tint(Theme.Composer.fieldTint).answering, in: .rect(cornerRadius: Theme.Radius.field))
+            .glassEffect(.regular.tint(Theme.Composer.fieldTint).answering(typing: focused.wrappedValue), in: .rect(cornerRadius: Theme.Radius.field))
             .glassEffectID("field", in: glass)
             // The bar always wears the morph's identity, so the system pours it into the
             // Upcoming card when that swaps in. Inert until it does.

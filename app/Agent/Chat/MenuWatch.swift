@@ -43,6 +43,11 @@ final class MenuWatch {
 extension Glass {
     /// The chat's interactive glass: it answers a finger, except under a message's menu.
     @MainActor var answering: Glass { interactive(!MenuWatch.shared.isUp) }
+
+    /// Interactive glass with a text field in it, still while you type. Interactive as the keyboard goes
+    /// down, it took the whole screen's layout to its end in one frame: the bar was gone under the
+    /// keyboard, and the thread jumped.
+    @MainActor func answering(typing: Bool) -> Glass { typing ? self : answering }
 }
 
 /// Behind the chat: sees each finger lift from its window, and never takes a touch from anything.
