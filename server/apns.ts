@@ -43,6 +43,18 @@ function token(config: ApnsConfig, dir: string): string {
  */
 export type PushKind = { type: "alert" | "background" | "liveactivity"; priority?: 5 | 10; collapse?: string };
 
+/** What a person does about a push Apple didn't take. The reasons are Apple's own words. */
+export function nextStep({ status, reason = "" }: { status: number; reason?: string }, config: ApnsConfig, command: string): string {
+  if (status === 0) return "Check this Mac's internet connection, then send it again.";
+  const added = `${command} setup --apns <path to the .p8 file>`;
+  if (status === 410 || reason === "BadDeviceToken") {
+    return `Open the app on that phone, then send it again. If the app came from ${config.production ? `Xcode, add the key again: ${added}` : `TestFlight or the App Store, add the key again: ${added} --production`}`;
+  }
+  if (/Topic/.test(reason)) return `The key is set for the app id ${config.bundleId}, and the phone's app has another. Run ${command} phone, then add the key again: ${added}`;
+  if (status === 403) return `The key, its id and the team don't belong together. Add it again: ${added}`;
+  return mayPass(status) ? "Send it again in a minute." : "";
+}
+
 /**
  * Sends one push to one phone. Resolves with Apple's status: 200 is delivered to Apple, 410 means
  * the phone is gone, 0 means Apple couldn't be reached in 10 seconds.

@@ -2,7 +2,7 @@
 // Run: ./halfwild push "Hello from your agent"
 // CONTRACT.md section: The reply push (it sends one, with your words).
 import { DatabaseSync } from "node:sqlite";
-import { send, replyPayload } from "./apns.ts";
+import { nextStep, send, replyPayload } from "./apns.ts";
 import { file, home, loadConfig } from "./config.ts";
 import { mac } from "./mac.ts";
 
@@ -19,5 +19,7 @@ if (!devices.length) {
 }
 for (const { token } of devices) {
   const result = await send(config.apns, home + "/", token, replyPayload(config.name, "messages", text));
-  console.log(result.status === 200 ? `Sent to ${token.slice(0, 8)}...` : `Apple said ${result.status} ${result.reason ?? ""} for ${token.slice(0, 8)}...`);
+  if (result.status === 200) { console.log(`Sent to ${token.slice(0, 8)}...`); continue; }
+  console.log(`${result.status ? `Apple said ${result.status} ${result.reason ?? ""}` : "Apple couldn't be reached"} for ${token.slice(0, 8)}... ${nextStep(result, config.apns, mac.command)}`);
+  process.exitCode = 1;
 }

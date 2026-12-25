@@ -11,7 +11,7 @@ process.env.HALFWILD_HOME = home;
 process.env.HALFWILD_PACE = "25";
 const { Store } = await import("../store.ts");
 const { Turns } = await import("../turn.ts");
-const { noticeWords, replyPayload } = await import("../apns.ts");
+const { nextStep, noticeWords, replyPayload } = await import("../apns.ts");
 
 const config = { name: "Halfwild", model: "fake", port: 0 };
 
@@ -33,6 +33,17 @@ test("the reply push carries the thread and the reply's messageId", () => {
   assert.equal(payload.threadId, "messages");
   assert.equal(payload.aps.category, "AGENT_REPLY");
   assert.equal(payload.aps.alert.body, "It opens at 8. More at the site.");
+});
+
+test("a test push Apple refuses says what to do next", () => {
+  const config = { keyFile: "AuthKey_A.p8", keyId: "A", teamId: "T", bundleId: "com.sam.robin.agent" };
+  const say = (status: number, reason?: string, more = {}) => nextStep({ status, reason }, { ...config, ...more }, "~/halfwild/halfwild");
+  assert.equal(say(0), "Check this Mac's internet connection, then send it again.");
+  assert.match(say(400, "BadDeviceToken"), /^Open the app on that phone, then send it again\. If the app came from TestFlight or the App Store, .* setup --apns <path to the \.p8 file> --production$/);
+  assert.match(say(410, "Unregistered", { production: true }), /If the app came from Xcode, .*file>$/);
+  assert.match(say(400, "DeviceTokenNotForTopic"), /app id com\.sam\.robin\.agent/);
+  assert.match(say(403, "InvalidProviderToken"), /^The key, its id and the team don't belong together\. Add it again: ~\/halfwild\/halfwild setup --apns/);
+  assert.equal(say(503), "Send it again in a minute.");
 });
 
 test("a reply that was only a card still says something in its push", () => {
