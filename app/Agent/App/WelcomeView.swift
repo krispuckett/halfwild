@@ -66,6 +66,11 @@ struct WelcomeView: View {
     /// Where the twig sits: the middle, a little higher while the camera or a page of large words
     /// needs the room.
     private func perch(in screen: CGSize) -> CGFloat {
+        // The command to type is the last line over three buttons: at a larger text size a short iPhone
+        // needs the wren higher still, or the command is out of sight.
+        if welcome.step == .code, typeSize >= .xxxLarge, screen.height < 700 {
+            return screen.height * (typeSize.isAccessibilitySize ? 0.17 : 0.30)
+        }
         if typeSize.isAccessibilitySize { return screen.height * 0.23 }
         return screen.height * (welcome.step == .scan ? 0.30 : 0.44)
     }
