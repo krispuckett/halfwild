@@ -231,6 +231,8 @@ struct ChecklistCard: View {
                                 .multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }
+                        // Two rows of two lines each ran together into one paragraph.
+                        .padding(.vertical, 6)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
