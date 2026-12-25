@@ -399,12 +399,15 @@ struct ChatScreen: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(30))
             model.send(text, attachments: outgoing, spoken: spoken, quote: conversation.takeReply())
-            clearTray()
             let bubble = conversation.entries.last {
                 $0.id.hasPrefix("local-") && $0.message.quote?.id == quote.id && $0.message.at >= sentAt
             }
             let queued = model.queuedAsks[conversation.threadID]?.last { $0.quote?.id == quote.id }
             flight.aim(at: bubble?.id ?? queued.map { "queued-\($0.id)" })
+            // The photos a frame after: with them in the same one, the new message came up from behind the
+            // bar for most of a second.
+            try? await Task.sleep(for: .milliseconds(30))
+            clearTray()
         }
     }
 
