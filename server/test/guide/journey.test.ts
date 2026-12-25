@@ -472,11 +472,11 @@ test("a server from before an update is started again on the new code, once", on
 
 /** A free account's app that nobody trusts yet, which stops a setup right before the iPhone is connected. */
 const UNTRUSTED = { untrusted: "stays\n", teams: team(true) };
-/** Where a coding agent has to stop, once what's going on by itself is done. */
-async function comesTo(mac: Mac, args: string[]): Promise<string> {
+/** Where a coding agent has to stop, once what's going on by itself is done. `at`: or there, before it is. */
+async function comesTo(mac: Mac, args: string[], at = "connect", env: Record<string, string> = {}): Promise<string> {
   for (let i = 0; ; i++) {
-    const { need, out } = await coder(mac, args, { HALFWILD_PATIENCE: "2" });
-    if (i === 9 || !["build", "install"].includes(need?.at)) return need?.at ?? out;
+    const { need, out } = await coder(mac, args, { HALFWILD_PATIENCE: "2", ...env });
+    if (i === 14 || need?.needs !== "time" || need.at === at) return need?.at ?? out;
   }
 }
 const PRACTICE = ["--iphone", "yes", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x", "--keep-running", "no"];
@@ -505,6 +505,41 @@ test("an update before the iPhone is connected starts the server again on the ne
   let during: unknown;
   await person(mac, [], [], { shows: [/type n: $/, async (stop) => { during = await updated(); stop(); }] });
   assert.equal(during, 3);
+}));
+
+test("an app that changed before the iPhone is connected is built and put on again, and one that didn't isn't", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  const change = (words: string) => { mkdirSync(join(mac.kit, "app/Agent"), { recursive: true }); writeFileSync(join(mac.kit, "app/Agent/Theme.swift"), words); };
+  const did = () => [/xcodebuild .*build$/, /device install app/].map((what) => mac.calls().filter((l) => what.test(l)).length);
+  mac.set(UNTRUSTED);
+  // It changes while the first build is going, so that one doesn't count.
+  assert.equal(await comesTo(mac, PRACTICE, "build", { SLOW: "5" }), "build");
+  change("// one");
+  assert.equal(await comesTo(mac, ["--keep-running", "no"]), "trust-app");
+  assert.deepEqual(did(), [2, 1]);
+  assert.equal(await comesTo(mac, []), "connect");
+  assert.deepEqual(did(), [2, 1], "it's on the phone as it is");
+  change("// two");
+  assert.equal(await comesTo(mac, ["--keep-running", "no"]), "trust-app");
+  assert.deepEqual(did(), [3, 2]);
+
+  // Someone at the keyboard, and then with nothing changed.
+  change("// three");
+  for (let i = 0; i < 2; i++) {
+    await person(mac, [], [[/type n: $/, "n"]], { until: [/then Trust\.|at the code, then tap/, "SIGINT"] });
+    assert.deepEqual(did(), [4, 3]);
+  }
+}));
+
+test("an app that changed is built again for the pretend iPhone too", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  const builds = () => mac.calls().filter((l) => /xcodebuild .*build$/.test(l)).length;
+  const next = ["--iphone", "simulator", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x"];
+  assert.equal(await comesTo(mac, next), "keep-running");
+  assert.equal(await comesTo(mac, next), "keep-running");
+  assert.equal(builds(), 1);
+  mkdirSync(join(mac.kit, "app/Agent"));
+  writeFileSync(join(mac.kit, "app/Agent/Theme.swift"), "// one");
+  assert.match(await comesTo(mac, [...next, "--keep-running", "no"]), /^(connect|done)$/);
+  assert.equal(builds(), 2);
 }));
 
 /** The Claude Code on this pretend Mac. It says hello to anything. `near`: only where its installer puts it, before the Terminal knows its name. */

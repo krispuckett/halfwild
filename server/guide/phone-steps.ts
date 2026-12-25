@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import QRCode from "qrcode";
+import { appMark } from "../code.ts";
 import { cleanHost, file, isLocalHost, loadConfig, changeConfig } from "../config.ts";
 import { agentName, finish, mend, noServer, type Guide } from "./agent-steps.ts";
 import { brand, hasConfig, setBrand } from "./files.ts";
@@ -356,19 +357,32 @@ const buildFailed = (log: string, name: string) => new Stopped("build", [
   ...whyItFailed(log).map(quiet), quiet(`The whole log: app/build/logs/${name}.log`),
 ]);
 
+/** The app as it is now: its names, who signs it, and its code. */
+const appNow = () => [agentName(), brand("BRAND_BUNDLE_PREFIX"), brand("BRAND_TEAM"), brand("BRAND_PUSH"), appMark()].join("|");
+
+/** Runs a job on this app, and waits for it with `over`. One that began before the app changed counts for nothing, so it's run again. */
+async function onThisApp<T>(job: string, app: string, command: string[], over: () => Promise<T>): Promise<T> {
+  for (;;) {
+    if (jobs.start(job, command)) jobs.note(job, app);
+    const end = await over();
+    if (jobs.noted(job, app)) return end;
+    jobs.forget(job);
+  }
+}
+
 /** Builds the app for this phone and installs it, going round again after what it can fix alone. */
 async function putOnPhone(g: Guide, phone: here.Phone, again = false) {
   const name = agentName();
-  const it = () => [phone.udid, name, brand("BRAND_BUNDLE_PREFIX"), brand("BRAND_TEAM"), brand("BRAND_PUSH")].join("|");
+  const it = () => `${phone.udid}|${appNow()}`;
   // Again: built anew, unless a coding agent's last command got that far already.
   if (jobs.noted(again ? "renewing" : "installed", it())) return;
   let opened = false;
   let renamed = false;
   for (;;) {
-    jobs.start("build", here.halfwild("build-phone", phone.udid));
+    const app = it();
     let log: string;
     try {
-      log = await finish(g, "build", "build", [bold(`Building ${name} for ${phone.name}.`), "", "A few minutes the first time. Keep it plugged in."], (l) => [l], undefined, false);
+      log = await onThisApp("build", app, here.halfwild("build-phone", phone.udid), () => finish(g, "build", "build", [bold(`Building ${name} for ${phone.name}.`), "", "A few minutes the first time. Keep it plugged in."], (l) => [l], undefined, false));
     } catch (err) {
       if (!(err instanceof Stopped)) throw err;
       log = jobs.output("build");
@@ -389,10 +403,9 @@ async function putOnPhone(g: Guide, phone: here.Phone, again = false) {
       if (what === "developer") throw new Stopped("developer-mode", [warn(`Developer Mode is off on ${phone.name}.`), "On the iPhone: Settings, Privacy & Security, Developer Mode.", `Then run ${ANYWHERE} again.`]);
       throw buildFailed(log, "phone-build");
     }
-    jobs.start("install", here.halfwild("install-phone", phone.udid));
-    const state = await g.front.wait({ at: "install", for: "mac", text: [`Putting ${name} on ${phone.name}.`], look: async () => { const s = jobs.look("install"); return s.state === "running" ? undefined : s; } });
+    const state = await onThisApp("install", app, here.halfwild("install-phone", phone.udid), () => g.front.wait({ at: "install", for: "mac", text: [`Putting ${name} on ${phone.name}.`], look: async () => { const s = jobs.look("install"); return s.state === "running" ? undefined : s; } }));
     jobs.forget("install");
-    if (state.state === "done") { jobs.forget("build"); jobs.note("installed", it()); if (again) jobs.note("renewing", it()); else g.front.tell(good(`${name} is on ${phone.name}.`)); return; }
+    if (state.state === "done") { jobs.forget("build"); jobs.note("installed", app); if (again) jobs.note("renewing", app); else g.front.tell(good(`${name} is on ${phone.name}.`)); return; }
     if (buildProblem(state.log) === "apps") throw new Stopped("apps", [warn("A free Apple Account can have three apps of its own on a phone at once, and this one is over."), `Delete another one you built yourself from ${phone.name}, then run ${ANYWHERE} again.`]);
     await g.front.ask({ at: "install", text: [warn("The install didn't finish."), "", `Unlock ${phone.name}, and keep it plugged in.`], prompt: "Press Return to try again:", person: { say: "Then run it again.", wait: 30 } });
   }
@@ -485,6 +498,8 @@ const SIMULATOR = (name: string) => [bold(`${name} is open on the pretend iPhone
 async function onItsWay(g: Guide): Promise<boolean> {
   const now = await server.progress().catch(() => undefined);
   if (!now || now.stage === "idle" || now.stage === "ready") return false;
+  // The app changed before the phone opened it, so it's built and put on first.
+  if (now.stage === "waiting" && !jobs.noteEnds("installed", `|${appNow()}`)) return false;
   const name = agentName();
   if (!isOnRoad()) await showSimulator(g);
   if (!isOnRoad()) await follow(g, SIMULATOR(name), "simulator");
@@ -594,12 +609,12 @@ async function showSimulator(g: Guide) {
 export async function simulator(g: Guide): Promise<{ kept: boolean }> {
   if (await onItsWay(g)) return { kept: await server.inBackground() };
   const name = agentName();
-  jobs.start("sim-build", here.halfwild("build-sim"));
-  await finish(g, "sim-build", "build", [bold(`Building ${name} for the pretend iPhone.`), "", "A few minutes the first time."], (log) => buildFailed(log, "sim-build").text.slice(0, -1), undefined, false);
+  const app = `simulator|${appNow()}`;
+  await onThisApp("sim-build", app, here.halfwild("build-sim"), () => finish(g, "sim-build", "build", [bold(`Building ${name} for the pretend iPhone.`), "", "A few minutes the first time."], (log) => buildFailed(log, "sim-build").text.slice(0, -1), undefined, false));
   const kept = await keep(g);
   const refused = (words: string) => [warn("The pretend iPhone didn't take the app."), quiet(words.trim().split("\n").slice(-2).join(" ").slice(0, 300)), "To start it afresh: xcrun simctl shutdown booted", `Then run ${ANYWHERE} again.`];
-  jobs.start("sim-install", here.halfwild("install-sim"));
-  await finish(g, "sim-install", "simulator", [`Opening ${name} on the pretend iPhone.`], refused, undefined, false);
+  await onThisApp("sim-install", app, here.halfwild("install-sim"), () => finish(g, "sim-install", "simulator", [`Opening ${name} on the pretend iPhone.`], refused, undefined, false));
+  jobs.note("installed", app);
   await showSimulator(g);
   const { code, out, err } = await openOnSimulator(await server.pairingLink());
   if (code !== 0) throw new Stopped("simulator", refused(err || out));

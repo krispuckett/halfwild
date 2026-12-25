@@ -48,10 +48,10 @@ export function look(name: string): State {
 const FRESH = 30 * 60_000;
 const isFresh = (name: string) => Date.now() - statSync(path(name, "exit")).mtimeMs < FRESH;
 
-/** Starts it, unless it's running or has just been done. */
-export function start(name: string, command: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}) {
+/** Starts it, unless it's running or has just been done. Answers whether it did. */
+export function start(name: string, command: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): boolean {
   const { state } = look(name);
-  if (state === "running" || (state === "done" && isFresh(name))) return;
+  if (state === "running" || (state === "done" && isFresh(name))) return false;
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   forget(name);
   const log = openSync(path(name, "log"), "w", 0o600);
@@ -63,6 +63,7 @@ export function start(name: string, command: string[], options: { cwd?: string; 
   writeFileSync(path(name, "pid"), String(child.pid));
   if (!DOWNLOADS.includes(name)) mine.add(name);
   child.unref();
+  return true;
 }
 
 /** A big download is under way, and stays that way when this run ends. */
@@ -82,6 +83,8 @@ export function endMine() {
 /** Notes that something is done, as long as `what` stays the same. */
 export function note(name: string, what: string) { mkdirSync(folder, { recursive: true, mode: 0o700 }); writeFileSync(path(name, "note"), what); }
 export const noted = (name: string, what: string) => text(path(name, "note")) === what;
+/** The same, for a note that has more in front of `what`. */
+export const noteEnds = (name: string, what: string) => text(path(name, "note")).endsWith(what);
 export const forgetNote = (name: string) => rmSync(path(name, "note"), { force: true });
 
 /** When this wait began. A coding agent comes back to the same one again and again, so it's kept for an hour. */
