@@ -1,10 +1,11 @@
 // Starting the server: the model line comes first, and a second copy on the same port says so plainly.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createServer, request } from "node:http";
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pasteable } from "../mac.ts";
 import { call, freePair, makeHome, serverDir, startIn, startServer, temp, type Running } from "./helpers.ts";
 
 test("the first line the server prints says which model is on", async () => {
@@ -28,6 +29,35 @@ test("persona.md and the older ones beside it are for this account alone, whoeve
     assert.deepEqual(personas.map(mode), personas.map(() => 0o600));
     assert.equal(mode("persona.example.md"), 0o644);
   } finally { await s.stop(); }
+});
+
+// A file of the system's stands in for one sudo made. Root could change that one, so it's left out there.
+const notRoot = { skip: process.getuid?.() === 0 && "root may change any file" };
+
+test("a persona.md that belongs to another account doesn't stop the server, which says so once", notRoot, async () => {
+  const made = await makeHome();
+  rmSync(join(made.home, "persona.md"));
+  for (const name of ["persona.md", "persona.md.bak"]) symlinkSync("/etc/hosts", join(made.home, name));
+  writeFileSync(join(made.home, "persona.md.bak2"), "About Sam.\n");
+  chmodSync(join(made.home, "persona.md.bak2"), 0o644);
+  const s = await startIn(made);
+  try {
+    const said = s.log().split("\n").filter((l) => /persona|another account/.test(l));
+    assert.deepEqual(said, [`persona.md belongs to another account, so the server can't make it private to yours. To fix that, run this and start the server again: sudo chown "$USER" ${pasteable(join(made.home, "persona.md"))}`]);
+    assert.equal(statSync(join(made.home, "persona.md.bak2")).mode & 0o777, 0o600, "the person's own still is");
+  } finally { await s.stop(); }
+});
+
+test("a persona.md of the person's own that can't be made private stops the server", { skip: process.platform !== "darwin" && "chflags is a Mac's" }, async () => {
+  const { home } = await makeHome();
+  const path = join(home, "persona.md");
+  chmodSync(path, 0o644);
+  execFileSync("chflags", ["uchg", path]);
+  try {
+    const { code, out } = await refused(home);
+    assert.equal(code, 1);
+    assert.match(out, /EPERM/);
+  } finally { execFileSync("chflags", ["nouchg", path]); }
 });
 
 /** Starts a server that can't have its port, and answers what it said. */

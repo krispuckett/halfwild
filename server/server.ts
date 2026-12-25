@@ -18,7 +18,7 @@
 import { createServer } from "node:https";
 import { createServer as createHttpServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { chmodSync, readFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { chmodSync, readFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { agentSettings, changeConfig, currentConfig, dailyReplies, file, home, httpsPort, loadConfig, newToken } from "./config.ts";
 import { Store, cut, threadJSON, messageJSON } from "./store.ts";
@@ -36,7 +36,7 @@ import { zoneFrom } from "./zone.ts";
 import { Activities } from "./activities.ts";
 import { daysLeft, ensureCert, trustLine, RENEW_DAYS } from "./tls.ts";
 import { codeMark } from "./code.ts";
-import { fromHere, mac } from "./mac.ts";
+import { fromHere, mac, pasteable } from "./mac.ts";
 import { lockLogs, log, logError } from "./log.ts";
 
 lockLogs(file("logs"));
@@ -56,7 +56,14 @@ const store = new Store(file("data.db"), config.name);
 // Every message is in it, so it's readable by this account alone. So are the person's own line in
 // persona.md and the older ones setup keeps beside it (.bak, .bak2), and the photos, files and memos in workspace/.
 chmodSync(file("data.db"), 0o600);
-for (const name of readdirSync(home)) if (/^persona\.md(\.bak\d*)?$/.test(name) && existsSync(file(name))) chmodSync(file(name), 0o600);
+for (const name of readdirSync(home)) {
+  if (!/^persona\.md(\.bak\d*)?$/.test(name) || !existsSync(file(name))) continue;
+  try { chmodSync(file(name), 0o600); } catch (err) {
+    // One that sudo made is another account's, and only that account may change it.
+    if (statSync(file(name)).uid === process.getuid?.()) throw err;
+    if (name === "persona.md") logError(`persona.md belongs to another account, so the server can't make it private to yours. To fix that, run this and start the server again: sudo chown "$USER" ${pasteable(file(name))}`);
+  }
+}
 mkdirSync(file("workspace"), { recursive: true });
 chmodSync(file("workspace"), 0o700);
 const todos = new Todos(store.db);
