@@ -55,17 +55,28 @@ enum CameraAccess {
     }
 }
 
+/// This app's own pages in the Settings app. Opened by the system itself: the shell's openURL is for the links
+/// in replies and takes only web and thread links (LinkPolicy), so a button that went through it did nothing.
+@MainActor
+enum SettingsApp {
+    /// A test's own.
+    static var opens: (URL) -> Void = { UIApplication.shared.open($0) }
+
+    /// Where the camera is turned on.
+    static func open() { open(UIApplication.openSettingsURLString) }
+
+    private static func open(_ page: String) {
+        if let url = URL(string: page) { opens(url) }
+    }
+}
+
 /// To this app's own page in Settings, where the camera is turned on.
 struct OpenSettingsButton: View {
-    @Environment(\.openURL) private var openURL
-
     var body: some View {
-        Button("Open Settings") {
-            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-        }
-        .font(.system(.body, weight: .medium))
-        .foregroundStyle(Theme.accent)
-        .frame(minHeight: 44)
+        Button("Open Settings") { SettingsApp.open() }
+            .font(.system(.body, weight: .medium))
+            .foregroundStyle(Theme.accent)
+            .frame(minHeight: 44)
     }
 }
 

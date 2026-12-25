@@ -251,6 +251,29 @@ struct ThreadViewTests {
         #expect(await asked() == 2)
     }
 
+    /// Pressed as soon as it's on screen.
+    private struct Pressed: PrimitiveButtonStyle {
+        func makeBody(configuration: Configuration) -> some View { configuration.label.onAppear { configuration.trigger() } }
+    }
+
+    /// The + menu's Open Settings, inside the shell, whose openURL takes only the links in replies: it did
+    /// nothing. A reply still can't open Settings.
+    @Test func openSettingsOpensSettings() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let opens = SettingsApp.opens
+        var opened: [String] = []
+        SettingsApp.opens = { opened.append($0.absoluteString) }
+        defer { SettingsApp.opens = opens }
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: OpenSettingsButton().buttonStyle(Pressed())
+            .environment(\.openURL, OpenURLAction { LinkPolicy.route($0) }))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        await until { !opened.isEmpty }
+        #expect(opened == [UIApplication.openSettingsURLString])
+        #expect(try LinkPolicy.decide(#require(URL(string: UIApplication.openSettingsURLString))) == .blocked)
+    }
+
     /// A sheet or a full screen photo left open.
     private struct Covered: View {
         let sheet: Bool
