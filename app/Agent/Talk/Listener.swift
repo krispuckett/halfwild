@@ -588,6 +588,8 @@ final class Listener {
             results = nil
             level = 0
             unwatch()
+            // As in any pause: the voice's lines moved on over a memo that hears nothing.
+            bands?.stop()
             writer?.setPaused(true)
             phase = .paused
             memoMoved()

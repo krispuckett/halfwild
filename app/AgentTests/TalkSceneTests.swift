@@ -406,6 +406,11 @@ struct RefusedTakeTests {
         await until { recorder.isPaused }
         #expect(recorder.isPaused && listener.problem == Listener.micOff)
 
+        // The voice's lines rest with it: they went on moving, as if it heard.
+        let bands = try #require(listener.bands), still = bands.heights
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(bands.heights == still)
+
         if ended == "send" { #expect(await recorder.finish() == nil) } else { await recorder.discard() }
         #expect(!recorder.isOn && !listener.isActive && !listener.keepsGoing)
         // The next hold is a hold.
