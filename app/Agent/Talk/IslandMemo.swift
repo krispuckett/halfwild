@@ -282,6 +282,8 @@ struct MemoUnderway: Codable, Equatable, Sendable {
     let file: String
     let threadID: String
     let started: Date
+    /// The zone it's being said in; nil in one from before this field.
+    var timeZone: String? = TimeZone.current.identifier
 }
 
 /// A memo the app died under, sent at the next launch to the thread it started in. Its audio
@@ -292,8 +294,8 @@ enum MemoRescue {
     private static let key = "memosUnderway"
     static let log = Logger(subsystem: Brand.appID, category: "MemoRescue")
 
-    static func started(_ file: URL, in threadID: String, defaults: UserDefaults = .standard) {
-        let memo = MemoUnderway(file: file.lastPathComponent, threadID: threadID, started: .now)
+    static func started(_ file: URL, in threadID: String, timeZone: String = TimeZone.current.identifier, defaults: UserDefaults = .standard) {
+        let memo = MemoUnderway(file: file.lastPathComponent, threadID: threadID, started: .now, timeZone: timeZone)
         save(underway(in: defaults).filter { $0.file != memo.file } + [memo], in: defaults)
     }
 
@@ -337,7 +339,7 @@ enum MemoRescue {
                 try? FileManager.default.moveItem(at: source, to: file)
             }
             let pending = PendingIslandMemo(clientID: clientID, transcript: "", seconds: seconds, recorded: memo.started,
-                                            threadID: memo.threadID)
+                                            threadID: memo.threadID, timeZone: memo.timeZone ?? TimeZone.current.identifier)
             IslandMemoQueue.add(pending, in: defaults)
             rescued.append(pending)
             log.notice("rescue: \(Int(seconds), privacy: .public)s memo, \(String(format: "%.1f", voiced), privacy: .public)s voiced, kept for \(memo.threadID, privacy: .public)")

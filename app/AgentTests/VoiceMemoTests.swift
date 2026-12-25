@@ -74,7 +74,7 @@ struct VoiceMemoTests {
     }
 
     /// The app closed under a long memo: at the next launch it waits for the server with its length,
-    /// read off the main thread. A tap on and off is thrown away.
+    /// read off the main thread, and the zone it was said in. A tap on and off is thrown away.
     @Test func aMemoTheAppClosedUnderIsRescued() async throws {
         try await alone { folder, defaults in
             let recordings = folder.appending(path: "recording", directoryHint: .isDirectory)
@@ -82,10 +82,13 @@ struct VoiceMemoTests {
             let long = recordings.appending(path: "long.caf"), brush = recordings.appending(path: "brush.caf")
             try ClipTests.tone(seconds: 2, to: long)
             try ClipTests.tone(seconds: 0.2, to: brush)
-            MemoRescue.started(long, in: "t1", defaults: defaults)
+            MemoRescue.started(long, in: "t1", timeZone: "Asia/Kathmandu", defaults: defaults)
             MemoRescue.started(brush, in: "t2", defaults: defaults)
             let rescued = await MemoRescue.rescue(keeping: nil, folder: folder, defaults: defaults)
             #expect(rescued.map(\.threadID) == ["t1"])
+            #expect(rescued.map(\.timeZone) == ["Asia/Kathmandu"])
+            let older = Data(#"{"file":"old.caf","threadID":"t1","started":0}"#.utf8)
+            #expect(try JSONDecoder().decode(MemoUnderway.self, from: older).timeZone == nil)
             #expect(abs((rescued.first?.seconds ?? 0) - 2) < 0.01)
             #expect(IslandMemoQueue.all(in: defaults) == rescued)
             #expect(MemoRescue.underway(in: defaults).isEmpty)
