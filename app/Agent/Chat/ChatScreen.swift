@@ -868,11 +868,13 @@ struct Composer: View {
         // Selecting several: the keyboard goes with the field.
         .onChange(of: selection != nil) { _, on in if on { focused.wrappedValue = false } }
         .onDisappear { AudioPlayback.shared.listening = false }
-        .task(id: listener.problem) {
-            guard listener.problem != nil else { return }
-            // Long enough to read a whole line. A memo's card keeps saying why it's paused.
+        // A memo's card keeps saying why it's paused. Read from when the memo ends: one longer than the wait
+        // left the words over the field until the next take.
+        .task(id: MemoRecorder.shared.isOn ? nil : listener.problem) {
+            guard !MemoRecorder.shared.isOn, listener.problem != nil else { return }
+            // Long enough to read a whole line.
             try? await Task.sleep(for: .seconds(8))
-            guard !MemoRecorder.shared.isOn else { return }
+            guard !Task.isCancelled else { return }
             listener.clearProblem()
         }
         .onChange(of: attachments.map(\.pickerID)) { old, new in
