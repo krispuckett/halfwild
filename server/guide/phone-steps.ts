@@ -457,6 +457,8 @@ async function openApp(g: Guide, phone: here.Phone, link?: string): Promise<bool
   const launch = () => here.run("xcrun", ["devicectl", "device", "process", "launch", "--terminate-existing", "--device", phone.udid, ...(link ? ["--payload-url", link] : []), bundle], { timeout: 25_000 });
   const reads = ({ code, out, err }: here.Ran) => (code === 0 ? "open" : /explicitly trusted|untrusted|invalid code signature|profile/i.test(out + err) ? "trust" : /locked/i.test(out + err) ? "locked" : "other");
   let state = reads(await launch());
+  // The link never got there, so a coding agent's next command opens the app itself, and doesn't wait for the link.
+  if (link && (state === "trust" || state === "locked")) jobs.note("unopened", "yes");
   if (state === "trust") {
     state = await g.front.wait({
       at: "trust-app", for: "person", every: 4000,
@@ -470,6 +472,7 @@ async function openApp(g: Guide, phone: here.Phone, link?: string): Promise<bool
   if (state === "locked") {
     state = await g.front.wait({ at: "unlock", for: "person", every: 3000, text: [bold(`Unlock ${phone.name}.`)], look: async () => { const now = reads(await launch()); return now === "locked" ? undefined : now; } });
   }
+  jobs.forgetNote("unopened");
   return state === "open";
 }
 
@@ -532,8 +535,9 @@ async function isConnected(phone: here.Phone): Promise<boolean> {
 async function onItsWay(g: Guide): Promise<boolean> {
   const now = await server.progress().catch(() => undefined);
   if (!now || now.stage === "idle" || now.stage === "ready") return false;
-  // The app changed before the phone opened it, so it's built and put on first. One the guide never put there is left as it is.
-  if (now.stage === "waiting" && jobs.hasNote("installed") && !jobs.noteEnds("installed", `|${appNow()}`)) return false;
+  // The app changed before the phone opened it, so it's built and put on first. Or the phone wouldn't open it yet, so that's
+  // tried again. One the guide never put there is left as it is.
+  if (now.stage === "waiting" && jobs.hasNote("installed") && (jobs.hasNote("unopened") || !jobs.noteEnds("installed", `|${appNow()}`))) return false;
   const name = agentName();
   if (!isOnRoad()) await showSimulator(g);
   if (!isOnRoad()) await follow(g, SIMULATOR(name), "simulator");

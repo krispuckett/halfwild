@@ -199,6 +199,21 @@ test("a free account's app is trusted on the phone first, and then the guide ope
   assert.match(out, /With a free Apple Account, Robin stops opening on \w+, \w+ \d+, and it can't notify you while it's closed\./);
 }));
 
+test("a coding agent whose iPhone has to trust or unlock first opens the app with its next command", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.set(UNTRUSTED);
+  assert.equal(await comesTo(mac, PRACTICE), "trust-app");
+  assert.equal(await comesTo(mac, ["--keep-running", "no"]), "trust-app", "still waiting for the person");
+  mac.set({ untrusted: null, locked: "" });
+  const { need } = await coder(mac, ["--keep-running", "no"]);
+  assert.deepEqual([need.at, need.say], ["unlock", "Unlock Sam's iPhone."]);
+  mac.set({ locked: null });
+  const last = (await coder(mac, following(need.then))).need;
+  assert.equal(last.needs, null);
+  assert.match(last.say, /^Robin is on your iPhone\. Say something to it\./);
+  assert.ok(!existsSync(join(mac.kit, "server/pair-qr.png")), "and nobody had a code to scan");
+  assert.equal(mac.calls().filter((l) => /xcodebuild .*build$/.test(l)).length, 1);
+}));
+
 test("an iPhone that never shows up gets another idea after a minute", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   mac.set({ iphone: null, "iphone-comes": null });
   await coder(mac, ["--iphone", "yes", "--agent", "practice", "--name", "Robin", "--you", "Sam", "--about", "x", "--public-name", "yes", "--keep-running", "no"]);
@@ -502,7 +517,6 @@ test("an update before the iPhone is connected starts the server again on the ne
   const update = (n: number) => writeFileSync(path, readFileSync(path, "utf8").replace(/\{ ok: true, (updated: \d, )?name: config\.name/, `{ ok: true, updated: ${n}, name: config.name`));
   const updated = async () => { const { port, macToken } = config(mac); return ((await (await fetch(`http://127.0.0.1:${port}/app/v1/health`, { headers: { authorization: `Bearer ${macToken}` } })).json()) as any).updated; };
   const starts = () => mac.read("server/logs/server.log").match(/is listening/g)!.length;
-  // With nothing changed it waits for the link it made before, to connect.
   const stops = async (args: string[], at = "trust-app") => assert.equal(await comesTo(mac, args), at);
   mac.set(UNTRUSTED);
   await stops(PRACTICE);
@@ -511,7 +525,7 @@ test("an update before the iPhone is connected starts the server again on the ne
   assert.equal(await updated(), undefined);
   await stops(["--keep-running", "no"]);
   assert.deepEqual([await updated(), starts()], [1, before + 1]);
-  await stops(["--keep-running", "no"], "connect");
+  await stops(["--keep-running", "no"]);
   assert.equal(starts(), before + 1, "nothing changed since, so it was left alone");
   update(2);
   await stops(["phone"], "keep-running");
@@ -532,7 +546,7 @@ test("an app that changed before the iPhone is connected is built and put on aga
   change("// one");
   assert.equal(await comesTo(mac, ["--keep-running", "no"]), "trust-app");
   assert.deepEqual(did(), [2, 1]);
-  assert.equal(await comesTo(mac, []), "connect");
+  assert.equal(await comesTo(mac, ["--keep-running", "no"]), "trust-app");
   assert.deepEqual(did(), [2, 1], "it's on the phone as it is");
   change("// two");
   assert.equal(await comesTo(mac, ["--keep-running", "no"]), "trust-app");

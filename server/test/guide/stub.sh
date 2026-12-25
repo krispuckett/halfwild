@@ -97,6 +97,7 @@ case $me in
           grep -q stays "$S/untrusted" || { echo x >> "$S/untrusted"; [ "$(wc -l < "$S/untrusted")" -gt 3 ] && rm "$S/untrusted"; }
           echo "ERROR: the profile has not been explicitly trusted by the user" >&2; exit 1
         fi
+        [ -f "$S/locked" ] && { echo "ERROR: the device was locked" >&2; exit 1; }
         [ -f "$S/no-payload" ] && { echo "ERROR: unknown option" >&2; exit 64; }
         link=$(echo "$*" | sed -E 's/.*--payload-url ([^ ]+).*/\1/')
         [ -f "$S/deaf" ] || node "$FAKE_MAC/phone.mjs" "$link" >/dev/null 2>&1 </dev/null & ;;
