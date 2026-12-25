@@ -107,7 +107,7 @@ enum Card: Hashable, Sendable {
     case reminderUpdate(ReminderUpdate)
     case thread(ThreadLink)
     case threadUpdate(ThreadUpdate)
-    // Seam: `approval` (server-authored, phase 2) decodes as unknown until it is built.
+    /// A type this app has no case for, from a newer server.
     case unknown(type: String)
 
     var isRenderable: Bool {

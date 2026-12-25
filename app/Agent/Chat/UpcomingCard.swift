@@ -195,13 +195,12 @@ struct MeasuredCard: View, Equatable {
 
 // MARK: Rows
 
-/// How many new things wait behind a tab: the threads list's unread count, in
-/// accent-tinted Liquid Glass, a pure glass tint rather than colored dots, which didn't fit
-/// the app's design language.
+/// How many new things a thread has: the threads list's unread count, in accent-tinted Liquid
+/// Glass, a pure glass tint rather than colored dots, which didn't fit the app's design language.
 struct GlassBadge: View {
     @Environment(\.colorScheme) private var colorScheme
     let count: Int
-    /// Just taller than the tab name's capitals (12.7 points at the default size), and centered
+    /// Just taller than the name's capitals (12.7 points at the default size), and centered
     /// on them, not on its line (at 17 points it overhung both edges by two). A pixel above their
     /// middle, because the glass's shadow weighs its lower edge. Both scale with the name.
     @ScaledMetric(relativeTo: .headline) private var side: CGFloat = 15

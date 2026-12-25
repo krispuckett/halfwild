@@ -262,7 +262,7 @@ struct AttachmentTray: View {
     }
 }
 
-/// The system camera, for now. Live Text capture replaces it in the camera step.
+/// The system camera, for one photo.
 struct CameraPicker: UIViewControllerRepresentable {
     let onImage: (UIImage) -> Void
     @Environment(\.dismiss) private var dismiss

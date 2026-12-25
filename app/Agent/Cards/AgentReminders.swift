@@ -7,7 +7,7 @@ import SwiftUI
 extension AppModel {
     /// GET /reminders, from the server only: assigned with animations off, only when it
     /// changed, with what waits in the outbox made on it, and kept on the phone (todos.json)
-    /// so the tab draws offline. A 404 is an older server: nil. Any other failure keeps what
+    /// so the page draws offline. A 404 is an older server: nil. Any other failure keeps what
     /// was there. An answer from before another pairing, or older than the list in, is dropped.
     func refreshAgentReminders() async {
         guard has(.todos) else { return }
@@ -30,7 +30,7 @@ extension AppModel {
         }
     }
 
-    /// The phone's copy as last fetched, with what waits made on it: the tab before the server
+    /// The phone's copy as last fetched, with what waits made on it: the page before the server
     /// answers.
     func restoreTodos() {
         guard let kept = offline?.todos() else { return }

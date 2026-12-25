@@ -7,7 +7,7 @@ import UIKit
 /// in place, a tap on the time brings the same compact picker, a tap on the rest opens the row,
 /// the slot under a row says what went wrong). The server's list is the one list: every change
 /// goes to the server (AppModel.changeTodo), shown at once. This is
-/// only the list: the tabs, the scroll, the measuring and the glass belong to UpcomingCardContent.
+/// only the list: the scroll, the measuring and the glass belong to UpcomingCardContent.
 struct TodoList: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

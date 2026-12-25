@@ -23,7 +23,7 @@ struct BlurScroll<Content: View>: View {
     @State private var contentHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// voiceSnap: each new line lifts on a quick, settled spring.
+    /// Each new line lifts on a quick, settled spring.
     static var snap: Animation { .interpolatingSpring(stiffness: 420, damping: 36) }
 
     var body: some View {

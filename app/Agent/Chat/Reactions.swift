@@ -85,8 +85,8 @@ struct SuggestionRow: View {
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
-        // The app's fade at the scroll's end, the Upcoming tabs', at the screen's edge
-        // the chips run past the column to: the last chip fades there instead of a hard cut.
+        // A fade at the scroll's end, at the screen's edge the chips run past the column to:
+        // the last chip fades there instead of a hard cut.
         .mask {
             HStack(spacing: 0) {
                 Rectangle()
@@ -97,6 +97,6 @@ struct SuggestionRow: View {
         }
     }
 
-    /// The tabs' fade: 28 points, grown with the text.
+    /// That fade: 28 points, grown with the text.
     @ScaledMetric(relativeTo: .headline) private var edgeFade: CGFloat = 28
 }
