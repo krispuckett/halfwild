@@ -25,7 +25,7 @@ import { hasConfig, saveKey, writeConfig } from "./files.ts";
 import { Agent, EXIT, Needed, pace, Plain, sleep, Stopped, type Front } from "./front.ts";
 import * as jobs from "./jobs.ts";
 import * as server from "./our-server.ts";
-import { checkMac, day, headStart, isFreeBuild, isOnRoad, phone, renew, road, runsOut, simulator, startXcode, whichPhone, xcode } from "./phone-steps.ts";
+import { catchUp, checkMac, day, headStart, isFreeBuild, isOnRoad, phone, renew, road, runsOut, simulator, startXcode, whichPhone, xcode } from "./phone-steps.ts";
 import { canDraw, Screen, stoppedLine } from "./screen.ts";
 import * as switching from "./switching.ts";
 import { isLaptop, macOS, run } from "./this-mac.ts";
@@ -56,6 +56,7 @@ async function guide(g: Guide, args: Args, again = args.flags.has("agent")) {
     const was = await server.health();
     if (!(await onThisCode(was))) throw noServer();
     const phones = await server.phoneList().catch(() => []);
+    await catchUp();
     // An iPhone that's connected needs nothing more. One that isn't yet is what --iphone yes is for.
     const connected = isOnRoad() && phones.find((p) => jobs.noted("iphone", p.id));
     const wanted = args.flags.get("iphone") === "yes";

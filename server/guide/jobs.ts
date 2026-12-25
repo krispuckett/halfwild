@@ -87,6 +87,8 @@ export const noted = (name: string, what: string) => text(path(name, "note")) ==
 export const justNoted = (name: string, what: string) => noted(name, what) && isFresh(name, "note");
 /** The same, for a note that has more in front of `what`. */
 export const noteEnds = (name: string, what: string) => text(path(name, "note")).endsWith(what);
+/** What a note says, or "". */
+export const noteText = (name: string) => text(path(name, "note"));
 export const hasNote = (name: string) => existsSync(path(name, "note"));
 export const forgetNote = (name: string) => rmSync(path(name, "note"), { force: true });
 

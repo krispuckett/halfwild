@@ -494,6 +494,32 @@ function squares(text: string): string[] {
 const POINT = (name: string) => `Point your iPhone's camera at the code, then tap the banner to open ${name}.`;
 const SIMULATOR = (name: string) => [bold(`${name} is open on the pretend iPhone.`), "", `If it asks to open the link in ${name}, click Open.`];
 
+// The iPhones the guide connected are in a note, a line each: the iPhone's own number, and the server's for it.
+
+/** Notes that the iPhone the app went on last is connected, as the phone the server calls `id`. */
+function noteConnected(id: string) {
+  const udid = jobs.noteText("installed").split("|")[0];
+  jobs.note("iphone", id);
+  if (udid && udid !== "simulator") jobs.note("connected", [...jobs.noteText("connected").split("\n").filter((l) => l && !l.startsWith(`${udid} `)), `${udid} ${id}`].join("\n"));
+  jobs.forgetNote("another");
+  jobs.forgetNote("pairing");
+}
+
+/** Notes an iPhone that connected between two of a coding agent's commands, when nobody was looking. A link from long ago says nothing about who's connected since. */
+export async function catchUp() {
+  const now = jobs.justNoted("pairing", "yes") ? await server.progress().catch(() => undefined) : undefined;
+  if (now?.stage === "ready" && now.phone) noteConnected(now.phone.id);
+}
+
+/** Whether the app on this iPhone has a connection. Without a note of any, it's the one iPhone there is, and it has. */
+async function isConnected(phone: here.Phone): Promise<boolean> {
+  // From before the note was kept: the iPhone the app went on last.
+  if (!jobs.hasNote("connected") && jobs.hasNote("iphone")) noteConnected(jobs.noteText("iphone"));
+  if (!jobs.hasNote("connected")) return true;
+  const lines = jobs.noteText("connected").split("\n");
+  return (await server.phoneList()).some((p) => lines.includes(`${phone.udid} ${p.id}`));
+}
+
 /** A phone that's partway through connecting, for whoever comes back to it. */
 async function onItsWay(g: Guide): Promise<boolean> {
   const now = await server.progress().catch(() => undefined);
@@ -543,8 +569,7 @@ export async function follow(g: Guide, began: string[], how: "opened" | "code" |
     rmSync(file("pair-qr.png"), { force: true });
     if (end.stage === "ready") {
       // Which phone is the person's own, so the guide knows it's connected.
-      if (how !== "simulator" && end.phone) jobs.note("iphone", end.phone.id);
-      if (how !== "simulator") jobs.forgetNote("another");
+      if (how !== "simulator" && end.phone) noteConnected(end.phone.id);
       return end;
     }
     await mend(g, end.problem ?? { code: "unknown", message: "That one didn't go through. Try again." });
@@ -558,15 +583,17 @@ export async function follow(g: Guide, began: string[], how: "opened" | "code" |
   }
 }
 
-/** The app on the person's iPhone, connected. Answers "simulator" when they'd rather use the pretend one. */
-export async function phone(g: Guide): Promise<{ kept: boolean } | "simulator"> {
+/** The app on the person's iPhone, connected. Answers "simulator" when they'd rather use the pretend one. `picked`: which iPhone, when that's been asked. */
+export async function phone(g: Guide, picked?: here.Phone): Promise<{ kept: boolean } | "simulator"> {
   if (await onItsWay(g)) return { kept: await server.inBackground() };
-  const it = await iphone(g);
+  const it = picked ?? (await iphone(g));
   if (!it) return "simulator";
   await sign(g);
   await putOnPhone(g, it);
   const kept = await keep(g);
-  const open = await openApp(g, it, await server.pairingLink());
+  const link = await server.pairingLink();
+  jobs.note("pairing", "yes");
+  const open = await openApp(g, it, link);
   await follow(g, open ? [bold(`Opening ${agentName()} on ${it.name} and connecting it.`), "", "Leave your iPhone unlocked."] : [], open ? "opened" : "code");
   return { kept };
 }
@@ -574,14 +601,16 @@ export async function phone(g: Guide): Promise<{ kept: boolean } | "simulator"> 
 /**
  * The app built and put on again, for an iPhone that's connected already. Nothing is paired twice,
  * unless another Apple account signs it now (a paid one after a free one): to the iPhone that's a new
- * app, with no connection of its own. Answers what to say at the end.
+ * app, with no connection of its own. So is the app on an iPhone that hasn't had it yet. Answers what to say at the end.
  */
 export async function renew(g: Guide): Promise<string[]> {
   const it = (await iphone(g, false))!;
+  await catchUp();
+  const isNew = !(await isConnected(it));
   await sign(g, true);
   await putOnPhone(g, it, true);
-  if (jobs.noted("another", "yes")) {
-    await phone(g);
+  if (isNew || jobs.noted("another", "yes")) {
+    await phone(g, it);
     jobs.forgetNote("renewing");
     return [bold(good(`${agentName()} is on ${it.name} and connected.`))];
   }

@@ -801,8 +801,15 @@ test("a coding agent with two iPhones plugged in puts the app on the one that's 
   assert.deepEqual([need.at, need.then], ["which-iphone", `./halfwild phone --phone "<Sam's iPhone|Pat's iPhone>"`]);
   // Short, so its build is still going and the next command names the iPhone again.
   for (let i = 0; i < 20 && need.needs !== null; i++) need = (await coder(mac, following(need.then, "Pat's iPhone"), { HALFWILD_PATIENCE: "1", SLOW: "3" })).need;
-  assert.match(need.say, /^Robin is .*on Pat's iPhone\b/);
-  assert.ok(mac.calls().some((l) => l.includes("device install app --device 00008150-0002")));
+  // It's new there, so it's connected as well. After that it stays connected.
+  assert.match(need.say, /^Robin is on Pat's iPhone and connected\.$/);
+  const links = () => mac.calls().filter((l) => /process launch .*--payload-url/.test(l)).map((l) => l.match(/--device (\S+)/)![1]);
+  assert.deepEqual(links(), ["00008150-0001", "00008150-0002"]);
+  for (const name of ["Sam's iPhone", "Pat's iPhone"]) {
+    for (need = (await coder(mac, ["phone", "--phone", name])).need; need.needs === "time"; need = (await coder(mac, following(need.then))).need);
+    assert.equal(need.say, `Robin is up to date on ${name}.\nIt's still connected.`);
+  }
+  assert.equal(links().length, 2);
 }));
 
 test("./halfwild phone builds the app again after a window was closed partway, whenever that was", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
