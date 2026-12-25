@@ -72,7 +72,12 @@ struct ChatScreen: View {
                 ChatHeader(title: title, turn: conversation.isResponding ? conversation.activeTurn : elsewhere?.turn,
                            elsewhere: elsewhere?.title,
                            unread: model.threads.filter { $0.id != model.currentThreadID }.map(model.unread).reduce(0, +),
-                           showThreads: { model.showsThreads = true },
+                           showThreads: {
+                               // First, or the panel's slide took the message bar down with it in one frame,
+                               // out of sight under the keyboard.
+                               RootView.dropKeyboard()
+                               model.showsThreads = true
+                           },
                            newThread: { Task { await model.newThread() } },
                            titleCovered: titleCovered, onTitleCenter: { titleCenterY = $0 })
             }
