@@ -430,6 +430,8 @@ struct TalkButton: View {
         Task {
             // Setup failed (no mic, no model): put the button and field back.
             guard await listener.begin() == false, mode == newMode else { return }
+            // The finger still down has had its answer: letting go sent what was typed, or tried again.
+            if pressed { spent = true }
             mode = nil
             text = base
         }
