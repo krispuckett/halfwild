@@ -821,7 +821,16 @@ struct Composer: View {
     /// The field's placeholder, which also says what talking is doing.
     private var prompt: String {
         if cancelArmed { return "Let go to cancel" }
-        return listener.status ?? model.notice ?? placeholder
+        return listener.status ?? model.notice ?? (Self.fits(placeholder, in: width, at: dynamicTypeSize) ? placeholder : "Message")
+    }
+
+    /// Whether the words fit on the resting bar's one line, `bar` wide. At the largest text "Message this
+    /// thread" was cut to "Message th...", and so was an agent's long name.
+    static func fits(_ words: String, in bar: CGFloat, at size: DynamicTypeSize) -> Bool {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        // The bar's margins, the mic and the space before it.
+        return (words as NSString).size(withAttributes: [.font: font]).width <= bar - 20 - 4 - 44 - 6
     }
 
     /// Something just said, like a file too big to send, while there are words in the field: its

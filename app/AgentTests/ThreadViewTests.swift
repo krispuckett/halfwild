@@ -37,6 +37,16 @@ struct ThreadViewTests {
         }
     }
 
+    /// The bar's prompt is whole where it fits, and "Message" where it would be cut: at the largest text, on a
+    /// small iPhone sooner, and with a long name at any size.
+    @Test func thePromptIsNeverCut() {
+        func fits(_ words: String, _ phone: CGFloat, _ size: DynamicTypeSize) -> Bool { Composer.fits(words, in: phone - 32, at: size) }
+        #expect(fits("Message this thread", 402, .large) && fits("Message this thread", 375, .xxxLarge))
+        #expect(fits("Message this thread", 402, .accessibility2) && !fits("Message this thread", 375, .accessibility3))
+        #expect(!fits("Message this thread", 402, .accessibility5) && fits("Message", 375, .accessibility5))
+        #expect(!fits("Message Bartholomew the Magnificent, Keeper of Lists", 402, .large))
+    }
+
     /// Where the thread comes to rest as a reply lands in it, and as it opens on one.
     enum Reply: CaseIterable {
         case tallCard, wordsThenTallCard, shortCard, longWords
