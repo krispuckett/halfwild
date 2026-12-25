@@ -49,7 +49,8 @@ struct AttachSurface: View {
             if mode == .photos { photos } else { menu }
         }
         .frame(width: mode == .photos ? fullWidth : menuWidth, alignment: .leading)
-        .clipShape(.rect(cornerRadius: Theme.Radius.panel))
+        // Square, not the panel's round corners: with a round clip around it, iOS's photo grid took no taps.
+        .clipped()
         .foregroundStyle(Theme.ink)
         .glassEffect(.regular.tint(colorScheme == .dark ? .black.opacity(0.12) : Theme.paper.opacity(0.35)),
                      in: .rect(cornerRadius: Theme.Radius.panel))
