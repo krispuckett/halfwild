@@ -141,6 +141,7 @@ struct ThreadsPanel: View {
             // results keep clear of it.
             .ignoresSafeArea(.keyboard, edges: query.isEmpty ? .bottom : [])
             .background(Theme.paper)
+            .containerBackground(Theme.paper, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Settings up here, as a page in the panel's own stack, beside the way back.
