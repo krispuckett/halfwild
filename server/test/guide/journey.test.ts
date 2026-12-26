@@ -714,6 +714,61 @@ test("someone who picks Claude with nothing that can answer is told what's wrong
   assert.ok(program.asked().every((a) => a.args[0] === "--version" || a.args.at(-1) === "status"), "it was only ever asked its version and who's signed in");
 }));
 
+/** Who's signed in to the Codex on a pretend Mac. */
+const codexSays = (mac: Mac, said: object) => writeFileSync(join(mac.root, "codex-account.json"), JSON.stringify(said));
+const CHATGPT = { account: { type: "chatgpt", email: "sam.garden@example.com", planType: "plus" } };
+
+test("someone who picks Codex is told what's wrong with it, word for word, and goes on once it's signed in with ChatGPT", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  const says: [RegExp, string][] = [FIRST[0], [/Type a number.*: $/, "2"]];
+  const { out: missing } = await person(mac, [], says, { until: [/install line, for another Terminal window/, "SIGINT"] });
+  assert.match(missing, /Codex isn't on this Mac yet\. It's its maker's own program, and you sign in to it yourself\.\n[\s\S]*curl -fsSL https:\/\/chatgpt\.com\/codex\/install\.sh \| sh/);
+  mac.add("codex");
+  const pages: string[] = [];
+  for (const [name, said] of Object.entries({ "signed out": { account: null }, "run out": { refuse: "Your refresh token has expired. Please sign in again." }, "an API key": { account: { type: "apiKey" } }, "a work plan": { account: { ...CHATGPT.account, planType: "enterprise" } } })) {
+    codexSays(mac, said);
+    const { code, out } = await person(mac, [], says);
+    assert.equal(code, 1, out);
+    assert.ok(!out.includes("example.com"), "nobody's email is said");
+    pages.push(`= ${name}\n\n${out.slice(out.lastIndexOf(": 2\n") + 4).trim()}\n`);
+  }
+  same("codex-stops", plain(mac, pages.join("\n")));
+  assert.equal(mac.read("server/config.json"), "", "nothing was saved, so the list comes again");
+  const { need } = await coder(mac, ["--iphone", "yes", "--agent", "codex"]);
+  assert.deepEqual([need.at, need.needs, need.then], ["codex", "person", "./halfwild --iphone yes --agent codex"]);
+
+  codexSays(mac, CHATGPT);
+  const { code, out } = await person(mac, [], [...says, ...FIRST.slice(4)], { env: { OPENAI_API_KEY: KEY, ANTHROPIC_API_KEY: KEY } });
+  assert.equal(code, 0, out);
+  assert.match(out, /Codex is on this Mac, and signed in with your plan\.[\s\S]*Replies use your ChatGPT plan's limits, the same ones Codex itself uses\.\nIf you have credits there, going past a limit can spend them/);
+  assert.deepEqual({ ...config(mac).agent, command: "" }, { id: "codex", auth: "chatgpt", command: "" });
+  assert.ok(!mac.read("server/.env").includes("API_KEY"), "a key in the shell isn't kept");
+  const calls = mac.calls().filter((l) => /^codex /.test(l));
+  assert.ok(!calls.some((l) => /login|logout/.test(l)), "it never signs anyone in or out");
+
+  const later = await person(mac, [], []);
+  assert.match(later.out, /Agent {5}Codex with your plan/);
+  assert.match((await person(mac, ["key"], [])).out, /uses your ChatGPT plan, so there's no key to change\.\nTo use an OpenAI API key instead: run ~\/halfwild\/halfwild agent, and type openai at the list\./);
+  const plan = () => spawnSync("/bin/zsh", ["-fc", 'source "$1" help >/dev/null; check_server_setup && check_plan && check_running || say_next', "zsh", join(mac.kit, "halfwild")], { env: mac.env({ OPENAI_API_KEY: KEY }), encoding: "utf8" }).stdout;
+  assert.match(plan(), /ok +Codex is signed in with your plan\n/);
+  setAgent(mac, { ...config(mac).agent, auth: "key" });
+  assert.match(plan(), /The server that's running uses your ChatGPT plan, and config\.json says your OpenAI key\./);
+  setAgent(mac, { ...config(mac).agent, auth: "chatgpt" });
+  codexSays(mac, { account: null });
+  assert.match(plan(), /Codex on this Mac is signed out\./);
+}));
+
+test("Codex in a folder is read only on a ChatGPT plan, and full access goes by way of a key", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.add("codex");
+  codexSays(mac, CHATGPT);
+  mac.folder("robin", { "AGENTS.md": "# Robin" });
+  const { code, out } = await person(mac, ["~/robin"], [FIRST[0], [/for 1: $/, ""], [/for Robin: $/, ""], [/when you're ready: $/, ""], FIRST[9]]);
+  assert.equal(code, 0, out);
+  assert.match(out, /1 {2}Read only, with your ChatGPT plan \(untested\)\. [\s\S]* 2 {2}Full, with an OpenAI API key, billed for each reply \(untested\)\./);
+  assert.deepEqual({ ...config(mac).agent, command: "" }, { id: "codex", auth: "chatgpt", folder: join(mac.home, "robin"), access: "look", command: "" });
+  assert.match((await person(mac, ["access"], [])).out, /On a ChatGPT plan it stays that way: with full access, a command could read your Codex sign-in\.\nFull access needs an OpenAI API key\./);
+  assert.match((await person(mac, [], [])).out, /Agent {5}Codex with your plan, .*read only in ~\/robin\n/);
+}));
+
 test("when Claude Code stops being good later, ./halfwild says so and stops, and picks up once it's mended", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   await practicing(mac);
   setAgent(mac, { id: "claude", auth: "plan" });

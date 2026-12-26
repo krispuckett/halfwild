@@ -1,0 +1,39 @@
+= signed out
+
+Codex on this Mac is signed out.
+
+Sign in with ChatGPT. Type this in Terminal, and press Return:
+
+  codex login
+
+Once that's done, type ~/halfwild/halfwild and press Return.
+
+= run out
+
+Codex's sign-in on this Mac has run out.
+
+Sign in with ChatGPT. Type this in Terminal, and press Return:
+
+  codex login
+
+Once that's done, type ~/halfwild/halfwild and press Return.
+
+= an API key
+
+Codex on this Mac isn't signed in with a ChatGPT plan, so each reply would be billed.
+
+Sign in again, and pick ChatGPT. Type this in Terminal, and press Return:
+
+  codex login
+
+Once that's done, type ~/halfwild/halfwild and press Return.
+
+= a work plan
+
+Codex on this Mac is signed in with a work or school plan, and many of those bill for each reply.
+
+Sign in with a plan of your own, like Plus or Pro. Type this in Terminal, and press Return:
+
+  codex login
+
+Once that's done, type ~/halfwild/halfwild and press Return.

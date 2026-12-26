@@ -82,6 +82,30 @@ Where to change it, all under `server/`:
 
 The tests use a stand-in for the program (`test/agents/claude-stand-in.ts`), so they need no plan. After Claude Code has moved on a lot, `cd server && HALFWILD_REAL_CLAUDE=1 node --no-warnings --test test/agents/claude-plan-program.test.ts` asks the real one whether it still keeps to its limits, on a made-up sign-in and with no network.
 
+## How Codex is connected
+
+Codex answers in one of two ways, both through `codex app-server`, the way in that OpenAI publishes for other apps. `agent.auth` in `server/config.json` says which. Nobody has tried either on a real account yet.
+
+- **`chatgpt`**. The person's own `codex` program, run unchanged, with the ChatGPT sign-in they made in it. Halfwild asks it whose account would answer before each message, which is free, and anything but a personal plan stops there. No key or token is passed to it, even when the shell has one. It works with no folder, and in a folder it's read only, because a command could reach the sign-in.
+- **`key`**. The same program with the person's OpenAI API key from `server/.env`, in a folder only. Each reply is billed, and their Codex sign-in isn't touched. This is the way to full access.
+
+**Signing in is theirs alone here too.** Never run `codex login` or `codex logout` for them, and never read `~/.codex`. OpenAI's page on app-server says who may use it this way and can change: learn.chatgpt.com/docs/app-server.
+
+| State | How you can tell | What they do |
+|---|---|---|
+| Missing | `codex` isn't in PATH, `~/.local/bin` or Homebrew's folders | Get it from learn.chatgpt.com/docs/cli and sign in to it with ChatGPT |
+| Too old | `codex --version` is under `OLDEST` in `codex.ts` | Update it the way it came: `./halfwild` says which command |
+| Signed out, or run out | `codex login status` says so | `codex login` |
+| Signed out, and they say it isn't | Their shell sets `CODEX_HOME`. Halfwild uses `~/.codex` | `env -u CODEX_HOME codex login` |
+| Billed | It's signed in with an API key | `codex login`, with ChatGPT |
+| A work or school plan | Business, Edu, Enterprise, or a plan Halfwild doesn't know. Many of those bill for each reply | `codex login`, with a plan of their own |
+| Pointed elsewhere | Settings that someone else manages on this Mac send Codex to another address | Ask whoever manages it |
+| Limit used up | The reply says so, with the time it comes back when Codex gives one | Wait, or `./halfwild agent` |
+
+Worth telling them: their own `~/.codex/AGENTS.md` is always read, even with no folder, and their conversations are kept in `~/.codex/sessions`, like any others in Codex. Credits on their ChatGPT account can be spent once a limit is passed.
+
+All of it is in `server/agents/codex.ts`: `planArgs` and `bareSettings` for what it's started with, `signedIn` for the plans it takes. The words are in `guide/plan.ts` and `agents/words.ts`. The tests play its messages, so they need no account. Give any new one a stand-in as its `command`, or it finds the real Codex on this Mac.
+
 ## One entry point
 
 `./halfwild` is the only way in. Use its commands rather than calling `xcodebuild`, `xcodegen`, `npm` or `simctl` yourself; reach past it only to debug something it reported. `./halfwild help all` lists every one. These are for building, and print words rather than JSON:
@@ -181,7 +205,7 @@ The comments and names use a few house words. Each means one thing:
 - `app/AgentWidgets/`, `AgentShare/`, `AgentNotificationService/`, `AgentVoiceNotification/`: the Live Activities, the share sheet and the two notification extensions. `app/AgentTests/`: the app's tests. `app/scripts/`: sample pushes to try on the simulator. Run `./halfwild sim -demoNotifications YES` once and tap Allow, or iOS refuses them, then `xcrun simctl push <simulator> <app id> app/scripts/reply-push.apns`. The app id is `BRAND_BUNDLE_PREFIX` with `.agent` after it.
 - `server/server.ts`: the routes, with `http.ts` for what they share. `connect.ts` a phone's first minute and `./halfwild`'s own calls, `phones.ts` one time codes and a token for each phone, `store.ts` the SQLite store and search, `turn.ts` one message in and one reply out, `cards.ts` the cards a model may write, `names.ts` how a new thread names itself, `media.ts` photos, files and audio, `todos.ts` to-dos and their pings, `zone.ts` the clock where the person is, `activities.ts` and `apns.ts` Live Activities and pushes, `log.ts` the log with keys taken out, `temp.ts` temporary folders that go away again, `code.ts` the marks that tell `./halfwild` a running server, or an app it built, is from before an update, `setup.ts` and `pair.ts` what `./halfwild setup` and `./halfwild pair` call, `push.ts` the test push (`./halfwild push`, SETUP.md, Notifications), and `doctor.ts` the server's own check for a computer without `./halfwild` (`npm run doctor`; `./halfwild doctor` is written in the `halfwild` script itself). `server/persona.md` is the agent's voice, written by `./halfwild setup` and read fresh on every message; git ignores it, and `persona.example.md` shows its shape. `server/test/`: the server's tests.
 - `server/guide/`: `./halfwild` itself, once there's a Node to run it. `main.ts` says what order things go in and has the small commands, `agent-steps.ts` is who answers, their key and one real reply, `phone-steps.ts` Apple's tools, the address and the app. `front.ts` is how it talks: to a person (`screen.ts`, with the animal in `animals/`) or to you, as JSON. `a-folder.ts` reads what a folder starts without running anything, `plan.ts` says what's wrong with Claude Code or Codex and what to type, `switching.ts` holds a new agent until it has answered, `our-server.ts` starts and asks the server, `jobs.ts` keeps downloads and builds going, `this-mac.ts` asks what's true, `files.ts` writes the settings, and `words.ts` has the product's name and how lines are set. `server/test/guide/` runs all of it on a pretend Mac.
-- `server/agents/`: who answers. `agent.ts` says what an agent is, `index.ts` picks the one in `config.json`, `fake.ts` is the free practice one, and `claude/` is Claude: `plan.ts` on the person's plan, `claude.ts` with a key and the only packages of its own (How Claude is connected). `codex.ts` is the person's own Codex, and `codex-read.ts` what it reads its folder with when it may only look. `antigravity.ts` is Antigravity and `api.ts` a model called with a key. The rest is shared: `words.ts` every error sentence and status line, `prompt.ts`, `tool-server.ts` Halfwild's tools over MCP, `rpc.ts` and `sse.ts` for talking to a program or an API, `env.ts` and `folder.ts` what a program is given and where it may run, `state.ts` the free check in health. Every agent passes `server/test/agents/suite.ts`.
+- `server/agents/`: who answers. `agent.ts` says what an agent is, `index.ts` picks the one in `config.json`, `fake.ts` is the free practice one, and `claude/` is Claude: `plan.ts` on the person's plan, `claude.ts` with a key and the only packages of its own (How Claude is connected). `codex.ts` is the person's own Codex, on their ChatGPT plan or a key (How Codex is connected), and `codex-read.ts` what it reads its folder with when it may only look. `antigravity.ts` is Antigravity and `api.ts` a model called with a key. The rest is shared: `words.ts` every error sentence and status line, `prompt.ts`, `tool-server.ts` Halfwild's tools over MCP, `rpc.ts` and `sse.ts` for talking to a program or an API, `env.ts` and `folder.ts` what a program is given and where it may run, `state.ts` the free check in health. Every agent passes `server/test/agents/suite.ts`.
 
 ## What the starter server does
 
@@ -312,7 +336,7 @@ These keep the app looking like one app.
 
 | Error | Fix |
 |---|---|
-| Claude Code is missing, too old, signed out, run out or billed | How Claude is connected has each one and its fix |
+| Claude Code or Codex is missing, too old, signed out, run out or billed | How Claude is connected and How Codex is connected have each one and its fix |
 | Claude works in their Terminal, and the phone says it isn't on the Mac | The server starts at login with a short PATH. It looks in PATH, `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `~/.claude/local`. For anywhere else, put the full path in `server/config.json`, as `"command"` under `"agent"`, then `./halfwild server --stop` and `./halfwild` |
 | Missing Metal Toolchain | `xcodebuild -downloadComponent MetalToolchain` |
 | `xcodebuild` or `xcrun` says it "requires Xcode, but active developer directory" is the Command Line Tools | `./halfwild` finds Xcode by itself. For a command of your own, put `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` in front |

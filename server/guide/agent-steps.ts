@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { agentSettings, dailyReplies, file, loadConfig, newToken, serverDir, type AgentSettings, type Config } from "../config.ts";
 import type { Agent, Check } from "../agents/agent.ts";
+import { updateCommand } from "../agents/antigravity.ts";
 import { agentKey, makeAgent, settingsProblem } from "../agents/index.ts";
 import { claude } from "../agents/claude/claude.ts";
 import { findLocal } from "../agents/api.ts";
@@ -513,7 +514,8 @@ export async function ready(g: Guide, settings: AgentSettings, fresh = false): P
       case "not_installed": {
         const how = settings.id !== "claude" && PROGRAMS[settings.id as Program];
         if (!how) throw new Stopped("not_installed", [warn(words)]);
-        await again("install", [warn(answer.variant === "old" ? `This Mac's ${how.name} is too old for this.` : words), "", `Its maker's install line, for another Terminal window:`, "", `  ${how.install}`]);
+        const old = answer.variant === "old", update = old && settings.id === "antigravity" ? updateCommand(settings.command ?? how.command!) : how.install;
+        await again("install", [warn(old ? `This Mac's ${how.name} is too old for this.` : words), "", old ? "To update it, in another Terminal window:" : `Its maker's install line, for another Terminal window:`, "", `  ${update}`]);
         settings = { ...settings, command: find(how.command!) ?? settings.command };
         continue;
       }

@@ -41,7 +41,7 @@ Claude and OpenAI can read photos and PDFs, keep your to-dos, and use the web. G
 **Using a plan.** Halfwild runs the Claude Code or Codex already on your Mac. You sign in there, and Halfwild never sees that sign-in or asks for it. Only pair your own phones, since the plan is yours. If you have credits, going past a limit can spend them.
 
 - **Claude** goes through the Claude Agent SDK. You can check credits at [claude.ai/settings/usage](https://claude.ai/settings/usage). Some plans, like Pro, bill Fable models to them from the first reply, so Halfwild only uses one if you pick it with `./halfwild setup --model`. Enterprise plans don’t work here. Anthropic’s rules are on [their page](https://code.claude.com/docs/en/legal-and-compliance), and they can change.
-- **Codex** needs a plan like Plus or Pro, and you sign in with `codex login`. OpenAI’s rules for apps that run Codex are on [their page](https://learn.chatgpt.com/docs/app-server), and they can change too.
+- **Codex** needs a plan of your own, like Plus or Pro, and you sign in with `codex login`. Business, Edu, and Enterprise plans don’t work here. Codex reads your own `~/.codex/AGENTS.md` and keeps these conversations in `~/.codex/sessions`, like any others. OpenAI’s rules for apps that run Codex are on [their page](https://learn.chatgpt.com/docs/app-server), and they can change too.
 
 **Gemini CLI.** Halfwild doesn’t run it. Google stopped covering it with personal plans in June 2026 and moved people to Antigravity. For Gemini, use an API key, or Antigravity in a folder.
 
@@ -214,7 +214,9 @@ Run `./halfwild` first. It fixes what it can and tells you what to do about the 
 | Claude Code is “too old” | Run `claude update` (or `brew upgrade claude-code` if you got it from Homebrew), then `./halfwild` |
 | Claude is signed out, its sign-in “has run out,” or it “isn’t signed in with a plan” | Run `claude auth login` and use your Claude plan, then `./halfwild` |
 | “Codex isn’t on this Mac” | [Get it](https://learn.chatgpt.com/docs/cli), sign in with ChatGPT, then run `./halfwild` |
-| Codex is signed out, or “isn’t signed in with ChatGPT” | Run `codex login` and pick ChatGPT, then `./halfwild` |
+| Codex is “too old” | Run the update command `./halfwild` shows you, then `./halfwild` |
+| Codex is signed out, its sign-in “has run out,” or it “isn’t signed in with a ChatGPT plan” | Run `codex login` and pick ChatGPT, then `./halfwild` |
+| “Your ChatGPT plan’s limit is used up” | Wait until the time it gives you, or run `./halfwild agent` to pick another |
 | “Your Claude plan doesn’t include” a model | Run `./halfwild setup --model sonnet`, then `./halfwild` |
 | “Your Claude plan’s limit is used up” | Wait until the time it gives you, or run `./halfwild agent` to use a key |
 | “The build failed” | Run `./halfwild` once more. If it fails again, open this folder in Claude Code or Codex and say “the build failed” |

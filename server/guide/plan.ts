@@ -66,13 +66,20 @@ export function planProblem({ code, variant, detail }: Extract<Check, { ok: fals
 export function codexProblem({ code, variant, detail }: Extract<Check, { ok: false }>): [what: string, how: string, command?: string] {
   if (code === "not_installed" && variant === "old") return ["The Codex on this Mac is too old for this.", "Update it. Type this in Terminal, and press Return", codexUpdate()];
   if (code === "not_installed") return ["Codex isn't on this Mac.", "It's OpenAI's own program, and a ChatGPT plan covers it. Get it here, and sign in to it with ChatGPT", "https://learn.chatgpt.com/docs/cli"];
-  if (variant === "signed_out") return ["Codex on this Mac is signed out.", `${process.env.CODEX_HOME ? `Your shell has CODEX_HOME set, and ${PRODUCT} looks only in the usual place. Sign in there with ChatGPT.` : "Sign in with ChatGPT."} Type this in Terminal, and press Return`, `${process.env.CODEX_HOME ? "env -u CODEX_HOME " : ""}codex login`];
-  if (variant === "billed") return ["Codex on this Mac isn't signed in with ChatGPT, so each reply would be billed.", "Sign in again, and pick ChatGPT. Type this in Terminal, and press Return", "codex login"];
-  if (variant === "enterprise") return ["Codex on this Mac is signed in with a work plan, and many of those bill for each reply.", "Sign in with a Plus or Pro plan. Or, to use an API key", `${ANYWHERE} agent`];
+  // Halfwild gives Codex no CODEX_HOME, so a shell that sets one signs in somewhere else.
+  const signIn = `${process.env.CODEX_HOME ? "env -u CODEX_HOME " : ""}codex login`;
+  if (variant === "signed_out" || variant === "expired") return [
+    variant === "expired" ? "Codex's sign-in on this Mac has run out." : "Codex on this Mac is signed out.",
+    `${process.env.CODEX_HOME ? `Your shell has CODEX_HOME set, and ${PRODUCT} looks only in ~/.codex. Sign in there with ChatGPT.` : "Sign in with ChatGPT."} Type this in Terminal, and press Return`, signIn];
+  if (variant === "billed") return ["Codex on this Mac isn't signed in with a ChatGPT plan, so each reply would be billed.", "Sign in again, and pick ChatGPT. Type this in Terminal, and press Return", signIn];
+  if (variant === "enterprise") return ["Codex on this Mac is signed in with a work or school plan, and many of those bill for each reply.", "Sign in with a plan of your own, like Plus or Pro. Type this in Terminal, and press Return", signIn];
   if (code === "offline") return ["This Mac couldn't reach OpenAI.", "Check its internet connection"];
-  if (code === "unsafe") return ["Your Codex settings point it at another account or address, so it wasn't started.", `Take that out: ${detail ?? "look in ~/.codex/config.toml"}`];
-  return ["I can't tell if the Codex on this Mac works.", detail ? `What it said: ${detail.slice(0, 200)}` : "In Terminal, run: codex login status"];
+  if (code === "unsafe" && variant === "account") return ["Codex's settings on this Mac point it at another account or address, so it wasn't started.", `Those settings are managed for this Mac, so ask whoever set it up. What it said: ${clip(detail)}`];
+  if (code === "unsafe" && variant === "unreadable") return ["Codex can't read one of its settings files, so it wasn't started.", `Fix it, then try again. What it said: ${clip(detail)}`];
+  if (code === "unsafe") return ["Codex can't be kept to what you allowed here, so it wasn't started.", `What it said: ${clip(detail)}`];
+  return ["I can't tell if the Codex on this Mac works.", detail ? `What it said: ${clip(detail)}` : "In Terminal, run: codex login status"];
 }
+const clip = (words = "nothing") => words.slice(0, 200);
 /** How Codex is updated, which is up to where it came from. */
 function codexUpdate(): string {
   let real = "";
