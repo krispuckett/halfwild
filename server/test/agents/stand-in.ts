@@ -7,7 +7,7 @@ import { callTool, parts, pause, readFixture, toolAddress } from "./play.ts";
 
 const [fixture, heardFile, ...args] = process.argv.slice(2);
 // Antigravity is asked for its version before anything else, and no fixture has to say it.
-if (args[0] === "--version") { console.log(process.env.STAND_IN_VERSION ?? "1.6.1"); process.exit(0); }
+if (args[0] === "--version") { console.log(process.env.STAND_IN_VERSION ?? "1.6.2"); process.exit(0); }
 const note = (o: object) => appendFileSync(heardFile, JSON.stringify(o) + "\n");
 const before = readFileSync(heardFile, "utf8").split("\n").filter((l) => l.startsWith('{"started"')).length;
 const env = process.env as Record<string, string>;
