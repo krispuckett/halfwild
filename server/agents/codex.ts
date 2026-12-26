@@ -119,6 +119,8 @@ export function threadSettings(turn: Turn, folder: string, look: boolean, own: a
     developerInstructions: [own?.developer_instructions, turn.instructions, look ? READ_RULES : ""].filter(Boolean).join("\n\n"),
     config: {
       permissions: { [PROFILE]: limits(look) },
+      // Without it Codex can't say what's on in this thread, unless the person chose a sandbox of their own.
+      default_permissions: PROFILE,
       // OpenAI's own copy of the web. A page can't make it open an address of its choosing.
       web_search: own?.web_search === "disabled" ? "disabled" : "cached",
       ...(url ? { [`mcp_servers.${TOOL_SERVER}`]: {

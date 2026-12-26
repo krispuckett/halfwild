@@ -127,6 +127,11 @@ real("it answers with Halfwild's key, keeps the folder's voice, and has nothing 
   assert.equal(readFileSync(join(g.home, ".codex", "config.toml"), "utf8"), THEIRS, "their settings are as they were");
 });
 
+real("someone who never chose a sandbox in Codex gets an answer too", "look", async (g) => {
+  writeFileSync(join(g.home, ".codex", "config.toml"), 'web_search = "live"\n');
+  assert.equal((await g.turn(["Hello."])).said, "Hello.");
+});
+
 real("it reads the folder with Halfwild's tools, and a command it tries anyway goes nowhere", "look", async (g) => {
   assert.match((await g.turn([{ call: "read_file", with: { path: "plan.md" } }, "Garlic."])).output, /Plant garlic/);
   for (const path of [".env", "../home/diary.txt"]) assert.doesNotMatch((await g.turn([{ call: "read_file", with: { path } }, "No."])).output, /private words/);
