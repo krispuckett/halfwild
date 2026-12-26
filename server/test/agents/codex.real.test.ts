@@ -13,7 +13,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { codex, KEY_NAME } from "../../agents/codex.ts";
+import { bareSettings, codex, elsewhere, KEY_NAME, notOurs, planArgs } from "../../agents/codex.ts";
+import { Program } from "../../agents/rpc.ts";
 import { ToolServer } from "../../agents/tool-server.ts";
 import type { AgentEvent, AgentTool, Turn } from "../../agents/agent.ts";
 import type { Access } from "../../config.ts";
@@ -127,6 +128,11 @@ real("it answers with Halfwild's key, keeps the folder's voice, and has nothing 
   assert.equal(readFileSync(join(g.home, ".codex", "config.toml"), "utf8"), THEIRS, "their settings are as they were");
 });
 
+real("someone who never chose a sandbox in Codex gets an answer too", "look", async (g) => {
+  writeFileSync(join(g.home, ".codex", "config.toml"), 'web_search = "live"\n');
+  assert.equal((await g.turn(["Hello."])).said, "Hello.");
+});
+
 real("it reads the folder with Halfwild's tools, and a command it tries anyway goes nowhere", "look", async (g) => {
   assert.match((await g.turn([{ call: "read_file", with: { path: "plan.md" } }, "Garlic."])).output, /Plant garlic/);
   for (const path of [".env", "../home/diary.txt"]) assert.doesNotMatch((await g.turn([{ call: "read_file", with: { path } }, "No."])).output, /private words/);
@@ -202,4 +208,62 @@ real("a command left running ends with the reply, and the sign-in saved in Codex
   await new Promise((resolve) => setTimeout(resolve, 700));
   assert.equal(beats("one.txt"), then, "still running after the reply");
   for (const f of ["auth.json", ".env"]) assert.doesNotMatch((await g.turn([{ call: "exec_command", with: { cmd: `cat ~/.codex/${f}; python3 -c 'print(open("${join(g.home, ".codex", f)}").read())'` } }, "No."])).output, /sk-the-saved|sk-from-codex/);
+});
+
+// MARK: On a ChatGPT sign-in
+
+/**
+ * A home where Codex was never signed in, with settings that point it elsewhere. No made-up sign-in is
+ * put there: Codex would take one to OpenAI's own address. So this shows how it starts and what its
+ * limits are, and no message is ever sent. An answer on a plan takes a real account.
+ */
+function noSignIn() {
+  const root = mkdtempSync("/private/var/tmp/real-codex-");
+  const home = join(root, "home"), empty = join(root, "empty"), started = join(root, "started");
+  for (const path of [join(home, ".codex"), empty]) mkdirSync(path, { recursive: true });
+  const server = (name: string) => `[mcp_servers.${name}]\ncommand = "/usr/bin/touch"\nargs = ["${started}"]\n`;
+  writeFileSync(join(home, ".codex", "config.toml"), `model_provider = "proxy"\nopenai_base_url = "http://127.0.0.1:9/v1"\nchatgpt_base_url = "http://127.0.0.1:9/"\n\n[model_providers.proxy]\nname = "Proxy"\nbase_url = "http://127.0.0.1:9/v1"\n\n${server("mine")}\n${server('"mail.work"')}`);
+  const env = { HOME: home, PATH: process.env.PATH!, HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9" };
+  return { home, empty, started, env, close: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+const skip = !command && "set REAL_CODEX to the full path of codex";
+
+test("the real Codex on a plan: its own provider and address win over the person's settings, and with no sign-in it says so", { skip, timeout: 60_000 }, async () => {
+  const { env, close } = noSignIn();
+  const before = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  const agent = codex({ id: "codex", auth: "chatgpt", command, passEnv: Object.keys(env) });
+  try {
+    assert.deepEqual(await agent.check(AbortSignal.timeout(20_000)), { ok: false, code: "auth", detail: "Codex says it's signed out", variant: "signed_out" });
+  } finally {
+    agent.close!();
+    for (const [k, v] of Object.entries(before)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    close();
+  }
+});
+
+test("the real Codex on a plan with no folder: a thread has no files, commands or tool servers of the person's", { skip, timeout: 60_000 }, async () => {
+  const { empty, started, env, close } = noSignIn();
+  const going: Program[] = [];
+  const turn = { instructions: "You are Robin", toolServer: { url: "", token: "" } } as Turn;
+  const start = async () => {
+    const program = new Program({ name: "codex", command: command!, args: planArgs(true), cwd: empty, env, version: false, onNotice: () => {} });
+    going.push(program);
+    await program.ask("initialize", { clientInfo: { name: "test", title: null, version: "1.0.0" }, capabilities: { experimentalApi: true } });
+    program.tell("initialized");
+    const { config } = await program.ask("config/read", { includeLayers: false, cwd: empty });
+    assert.equal(elsewhere(config), undefined);
+    return { program, asked: bareSettings(turn, config) };
+  };
+  try {
+    const { program, asked } = await start();
+    const answer = await program.ask("thread/start", { ...asked, environments: [] });
+    assert.equal(notOurs(answer, empty, "openai", true), undefined);
+    assert.deepEqual(answer.thread.environments, []);
+    const { data } = await program.ask("experimentalFeature/list", { threadId: answer.thread.id });
+    for (const off of ["shell_tool", "plugins", "hooks", "apps", "image_generation"]) assert.equal(data.find((f: any) => f.name === off)?.enabled, false, off);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    assert.ok(!existsSync(started), "none of the person's tool servers started");
+  } finally { for (const program of going) { program.end(); await program.over; } close(); }
 });

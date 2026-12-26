@@ -282,6 +282,7 @@ test("every error sentence is the one CONTRACT.md promises, word for word, with 
   const mac = { name: "Mac", command: "~/halfwild/halfwild" };
   const openai = { label: "Codex", model: "gpt-x", folder: "/Users/sam/garden", who: { provider: "OpenAI", creditAt: "platform.openai.com" } };
   const plan = { label: "Claude", model: "sonnet", who: { provider: "Anthropic", signIn: "claude auth login" } };
+  const chatgpt = { label: "Codex", model: "gpt-x", who: { provider: "OpenAI", signIn: "codex login", plan: "ChatGPT" } };
   const agents: Record<string, [Pick<Agent, "label" | "model" | "who" | "folder">, Variant?]> = {
     "no key yet": [openai, "no_key"],
     "too old": [openai, "old"],
@@ -294,6 +295,9 @@ test("every error sentence is the one CONTRACT.md promises, word for word, with 
     "no answer from its program": [plan, "no_answer"],
     "one the plan doesn't have": [{ ...plan, model: "opus" }, "plan"],
     "an Enterprise plan": [plan, "enterprise"],
+    "a ChatGPT plan from work or school": [chatgpt, "enterprise"],
+    "a ChatGPT plan's limit": [chatgpt, "plan"],
+    "one a ChatGPT plan doesn't have": [chatgpt, "plan"],
     "an account on hold": [plan, "on_hold"],
     "an organization that turned it off": [plan, "org_off"],
     "a plan's limit": [plan, "plan"],
@@ -304,7 +308,7 @@ test("every error sentence is the one CONTRACT.md promises, word for word, with 
   today.setHours(15, 45);
   for (const { code, which, message, retry } of rows) {
     const [agent, variant] = which ? agents[which] : [openai, undefined];
-    assert.deepEqual(failure(code as any, { agent, name: "Halfwild", mac, limit: 200, ...(which === "a plan's limit" ? { back: today } : {}) }, variant), { code, message, retryable: retry }, `${code} ${which ?? ""}`);
+    assert.deepEqual(failure(code as any, { agent, name: "Halfwild", mac, limit: 200, ...(/^a (ChatGPT )?plan's limit$/.test(which ?? "") ? { back: today } : {}) }, variant), { code, message, retryable: retry }, `${code} ${which ?? ""}`);
   }
 });
 

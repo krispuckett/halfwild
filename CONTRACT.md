@@ -92,7 +92,7 @@ halfwild://pair?host=sams-macbook-air.tail1234.ts.net&code=<code>
 | `label` | Its name for a person: `Claude`, `Codex`, `Gemini`, `Ollama`, `Practice replies`. Settings says "Halfwild runs on Codex". |
 | `state` | `checking`, `ready` or `problem`. Any other value reads as `ready`. |
 | `problem` | `{"code", "message"}` when `state` is `problem`, otherwise `null` or left out. The codes and words are under Connect. |
-| `auth` | Only for Claude: `plan` when replies use the person's own Claude plan, `key` when each one bills an Anthropic key. `./halfwild` reads it. The app doesn't need it. |
+| `auth` | Only for Claude and Codex. `plan` when replies use the person's own Claude plan, `chatgpt` when they use their own ChatGPT plan, `key` when each one bills their Anthropic or OpenAI key. `./halfwild` reads it. The app doesn't need it. An older server leaves it out for Codex, which means `key`. |
 | `access` | Only for an agent in a folder. `look`: it reads the folder and changes nothing. `full`: it can change and delete files there and run commands. It's chosen on the Mac, and no call changes it. |
 | `folder` | Only for an agent in a folder: the folder's own name, never its path. |
 
@@ -225,15 +225,18 @@ Later, when a paired phone can't reach the Mac, the message field says "Can't re
 | `auth`, its sign-in ran out | Claude's sign-in on your Mac has run out. Run claude auth login there. | `true` |
 | `auth`, not a plan | Claude on your Mac isn't signed in with a plan, so each reply would be billed. Run claude auth login there. | `true` |
 | `auth`, an Enterprise plan | Claude on your Mac is signed in with an Enterprise plan, which may bill for each reply, so Halfwild stopped. On your Mac, run ~/halfwild/halfwild. | `true` |
+| `auth`, a ChatGPT plan from work or school | Codex on your Mac is signed in with a work or school plan, which may bill for each reply, so Halfwild stopped. On your Mac, run ~/halfwild/halfwild. | `true` |
 | `auth`, an account on hold | Your Claude account is on hold. See claude.ai/restricted. | `true` |
 | `auth`, an organization that turned it off | Your organization has turned off Claude Code for its plan. Ask its admin, or run ~/halfwild/halfwild agent on your Mac to use a key. | `true` |
 | `billing` | Your OpenAI account is out of credit. Add some at platform.openai.com. | `true` |
 | `rate_limit` | OpenAI asked for a short break. Try again in a minute. | `true` |
 | `rate_limit`, a plan's limit | Your Claude plan's limit is used up. It comes back at 3:45 PM. Try again then. | `true` |
 | `rate_limit`, a plan's limit with no time given | Your Claude plan's limit is used up. Try again later. | `true` |
+| `rate_limit`, a ChatGPT plan's limit | Your ChatGPT plan's limit is used up. It comes back at 3:45 PM. Try again then. | `true` |
 | `busy` | OpenAI is having trouble right now. Try again in a minute. | `true` |
 | `model` | OpenAI doesn't have a model called gpt-x. On your Mac, run ~/halfwild/halfwild agent. | `true` |
 | `model`, one the plan doesn't have | Your Claude plan doesn't include opus. On your Mac, run ~/halfwild/halfwild setup --model sonnet, then ~/halfwild/halfwild. | `true` |
+| `model`, one a ChatGPT plan doesn't have | Your ChatGPT plan doesn't include gpt-x. On your Mac, run ~/halfwild/halfwild agent. | `true` |
 | `offline` | Your Mac couldn't reach OpenAI. Check its internet connection. | `true` |
 | `offline`, a local model | Ollama isn't running on your Mac. Open it, then try again. | `true` |
 | `not_installed` | Codex isn't on your Mac any more. On your Mac, run ~/halfwild/halfwild. | `true` |

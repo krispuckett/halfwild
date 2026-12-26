@@ -28,7 +28,8 @@ Agents and services you may connect (none are part of this repo, and ./halfwild 
     Anthropic's terms: code.claude.com/docs/en/legal-and-compliance. It runs unchanged, and
     Halfwild never reads or keeps its sign-in.
   - OpenAI's API and Codex. Codex is under the Apache License 2.0. Replies use your own OpenAI
-    API key, under OpenAI's terms.
+    API key, or your own ChatGPT plan through your own sign-in to Codex, under OpenAI's terms.
+    Codex runs unchanged, and Halfwild never reads or keeps its sign-in.
   - Google's Gemini API, with your own key, and Antigravity, with your own Google sign-in. Each
     is under Google's terms, and Antigravity runs unchanged.
   - Models on your Mac, through Ollama, LM Studio or llama.cpp. Each app and model has its own

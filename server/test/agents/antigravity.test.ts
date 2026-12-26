@@ -5,12 +5,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, temp } from "../helpers.ts";
 import { suite } from "./suite.ts";
 import { fixturePath, standIn } from "./play.ts";
-import { antigravity, codeForError, listing, tooLoose, type Parts } from "../../agents/antigravity.ts";
+import { antigravity, codeForError, listing, tooLoose, updateCommand, type Parts } from "../../agents/antigravity.ts";
 import { decide, type Policy } from "../../agents/antigravity-gate.ts";
 import { NEVER_READ, halfwildFolders } from "../../agents/folder.ts";
 import { RpcError } from "../../agents/rpc.ts";
@@ -98,6 +98,36 @@ test("look refuses settings that would let it edit or run commands without askin
   }
 });
 
+test("settings that would spend AI credits or use a key stop it, with either access, and say what to change", async () => {
+  for (const settings of [{}, { useG1Credits: false }, { useG1Credits: "off" }, { useG1Credits: null }, { modelProvider: "" }]) assert.equal(tooLoose(homeWith(settings), "look"), undefined, JSON.stringify(settings));
+  const credits = "replies could spend your AI credits once the plan's quota is used up: turn off Use AI Credits in /config in agy";
+  const key = `"modelProvider" is "gemini", so replies would use an API key: take that line out of ~/.gemini/antigravity-cli/settings.json`;
+  for (const [settings, why] of [[{ useG1Credits: true }, credits], [{ useG1Credits: "on" }, credits], [{ useG1Credits: 1 }, credits], [{ modelProvider: "gemini" }, key]] as const) {
+    for (const access of ["look", "full"] as const) {
+      const { agent, program } = open("append", { access }, { home: homeWith(settings) });
+      assert.deepEqual(await agent.check(AbortSignal.timeout(5000)), { ok: false, code: "unsafe", detail: why });
+      await assert.rejects(collect(agent.run(turn(agent.folder!))), { code: "unsafe", message: why });
+      assert.equal(program.starts().length, 0, "nothing was started");
+    }
+  }
+});
+
+test("one that's too old names the update for where it came from", async () => {
+  const root = newFolder("halfwild brew"), bin = join(root, "bin"), cask = join(root, "Caskroom", "antigravity-cli", "1.5.30");
+  for (const path of [bin, cask]) mkdirSync(path, { recursive: true });
+  const real = join(cask, "antigravity");
+  const program = (path: string, words: string) => { writeFileSync(path, `#!/bin/sh\n${words}\n`); chmodSync(path, 0o755); };
+  program(real, "echo 1.5.30");
+  symlinkSync(real, join(bin, "agy"));
+  program(join(bin, "wrapped"), `exec "${real}" "$@"`);
+  program(join(bin, "plain"), "echo 1.5.30");
+  const brew = "brew upgrade --cask antigravity-cli";
+  assert.deepEqual([updateCommand("agy", `/nowhere:${bin}`), updateCommand(join(bin, "wrapped")), updateCommand(join(bin, "plain")), updateCommand("agy", "/nowhere")], [brew, brew, "agy update", "agy update"]);
+  for (const [name, how] of [["agy", brew], ["plain", "agy update"]]) {
+    await assert.rejects(open("ready", { command: join(bin, name) }).agent.check(AbortSignal.timeout(5000)), { code: "not_installed", variant: "old", message: `agy --version says "1.5.30", and this needs 1.6.2 or newer: run ${how}` });
+  }
+});
+
 test("rules shared with Antigravity's other apps, and saved for a project, count as well", () => {
   const cases: [unknown, boolean, boolean][] = [
     [{}, true, true],
@@ -112,6 +142,9 @@ test("rules shared with Antigravity's other apps, and saved for a project, count
     [{ toolPermission: "always-proceed" }, false, false],
     [{ toolPermission: "proceed-in-sandbox" }, false, true],
     [{ toolPermission: "request-review" }, true, true],
+    [{ userSettings: { use_ai_credits: false } }, true, true],
+    [{ userSettings: { use_ai_credits: true } }, false, false],
+    [{ useG1Credits: true }, false, false],
     ["{ not json", false, false],
     ["[]", false, false],
   ];
@@ -129,7 +162,7 @@ test("rules shared with Antigravity's other apps, and saved for a project, count
 });
 
 test("one from before the gate held is too old, for the check and for a turn that starts without it", async () => {
-  for (const [version, ok] of [["1.5.29", false], ["1.4.40", false], ["0.9.99", false], ["Antigravity CLI", false], ["1.5.30", true], ["agy version 1.6.0 (darwin)", true], ["2.0.0", true]] as const) {
+  for (const [version, ok] of [["1.6.1", false], ["1.5.32", false], ["1.4.40", false], ["0.9.99", false], ["Antigravity CLI", false], ["1.6.2", true], ["agy version 1.6.4 (darwin)", true], ["2.0.0", true]] as const) {
     process.env.STAND_IN_VERSION = version;
     try {
       const checked = open("ready", { passEnv: ["STAND_IN_VERSION"] });

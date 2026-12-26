@@ -30,7 +30,7 @@ export function timeAt(at: Date, now = new Date(), zone = new Zone()): string {
  * same message can't go through later either. A sign-in, a setting or the day's limit is mended, and then it does. */
 export function failure(code: Code, about: About, variant?: Variant): Failure {
   const { agent, name, mac } = about;
-  const { provider, creditAt, signIn, local } = agent.who;
+  const { provider, creditAt, signIn, local, plan } = agent.who;
   // "The practice agent" and "The model's app" start a sentence as they are; inside one they don't.
   const inside = provider.replace(/^The /, "the "), bare = provider.replace(/^The /, "");
   const halfwild = mac.command;
@@ -40,18 +40,18 @@ export function failure(code: Code, about: About, variant?: Variant): Failure {
       if (variant === "signed_out" && signIn) return say(`${agent.label} is signed out on your Mac. Run ${signIn} there.`);
       if (variant === "expired" && signIn) return say(`${agent.label}'s sign-in on your Mac has run out. Run ${signIn} there.`);
       if (variant === "billed" && signIn) return say(`${agent.label} on your Mac isn't signed in with a plan, so each reply would be billed. Run ${signIn} there.`);
-      if (variant === "enterprise") return say(`${agent.label} on your Mac is signed in with an Enterprise plan, which may bill for each reply, so ${name} stopped. On your Mac, run ${halfwild}.`);
+      if (variant === "enterprise") return say(`${agent.label} on your Mac is signed in with ${plan ? "a work or school plan" : "an Enterprise plan"}, which may bill for each reply, so ${name} stopped. On your Mac, run ${halfwild}.`);
       if (variant === "on_hold") return say(`Your ${agent.label} account is on hold. See claude.ai/restricted.`);
       if (variant === "org_off") return say(`Your organization has turned off ${agent.label} Code for its plan. Ask its admin, or run ${halfwild} agent on your Mac to use a key.`);
       if (variant === "no_key") return say(`${name} has no ${bare} key yet. On your Mac, run ${halfwild} key.`);
       return say(`${provider} didn't accept the key. On your Mac, run ${halfwild} key.`);
     case "billing": return say(`Your ${bare} account is out of credit.${creditAt ? ` Add some at ${creditAt}.` : ""}`);
     case "rate_limit":
-      if (variant === "plan") return say(`Your ${agent.label} plan's limit is used up. ${about.back ? `It comes back ${timeAt(about.back, new Date(), about.zone)}. Try again then.` : "Try again later."}`);
+      if (variant === "plan") return say(`Your ${plan ?? agent.label} plan's limit is used up. ${about.back ? `It comes back ${timeAt(about.back, new Date(), about.zone)}. Try again then.` : "Try again later."}`);
       return say(`${provider} asked for a short break. Try again in a minute.`);
     case "busy": return say(`${provider} is having trouble right now. Try again in a minute.`);
     case "model":
-      if (variant === "plan") return say(`Your ${agent.label} plan doesn't include ${agent.model}. On your Mac, run ${halfwild} setup --model sonnet, then ${halfwild}.`);
+      if (variant === "plan") return say(`Your ${plan ?? agent.label} plan doesn't include ${agent.model}. On your Mac, run ${plan ? `${halfwild} agent` : `${halfwild} setup --model sonnet, then ${halfwild}`}.`);
       return say(`${provider} doesn't have a model called ${agent.model}. On your Mac, run ${halfwild} agent.`);
     case "offline":
       return local ? say(`${provider} isn't running on your Mac. Open it, then try again.`)

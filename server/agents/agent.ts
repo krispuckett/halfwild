@@ -124,6 +124,8 @@ export type Who = {
   creditAt?: string;
   /** The command that signs its program in: "agy login". */
   signIn?: string;
+  /** The plan's name, when it isn't the agent's own: "ChatGPT". */
+  plan?: string;
   /** The model runs on this Mac. */
   local?: boolean;
 };
@@ -135,8 +137,8 @@ export interface Agent {
   readonly model: string;
   /** Who pays, for the line that names the model: "each reply bills your Anthropic key". */
   readonly billing: string;
-  /** For one that can answer on a plan or on a key: which. */
-  readonly auth?: "plan" | "key";
+  /** For one that can answer on a plan or on a key: which, by its name in config.json. */
+  readonly auth?: "plan" | "chatgpt" | "key";
   readonly who: Who;
   readonly can: Can;
   /** Only for an agent in a folder: its full path, and what it may do there. */

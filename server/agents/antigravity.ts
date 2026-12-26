@@ -13,9 +13,9 @@
 // The program ends with the turn, so nothing works on in the folder and the next one starts fresh.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, relative } from "node:path";
+import { delimiter, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { serverDir, type AgentSettings } from "../config.ts";
 import { AgentError, SessionLost, notBuilt, onStop, type Agent, type AgentEvent, type Check, type Code, type Turn } from "./agent.ts";
@@ -36,11 +36,12 @@ const WHO = { provider: "Google", signIn: "agy login" };
 /** How long it may take to start, open a session or change the mode. */
 const SOON = 30_000;
 /**
- * The oldest one that keeps to the gate, from its changelog. 1.5.26 brought tool servers like ours,
- * 1.5.27 stopped running some tools a hook had said no to, 1.5.28 brought `agy login --status`, and
- * 1.5.30 made `agy acp` follow the person's own saved rules.
+ * The oldest one that keeps to the gate and the folder, from its changelog. 1.5.32 stopped an added
+ * folder, like the gate's, taking the main one's place, 1.6.0 keeps the agent out of its own sign-in
+ * files, 1.6.1 stopped a conversation that's picked up again running in its old folder, and 1.6.2
+ * stopped `agy acp` hanging when a reply breaks off.
  */
-const OLDEST = [1, 5, 30];
+const OLDEST = [1, 6, 2];
 /** The most files named to an agent that can't list them itself. */
 const MOST_FILES = 200;
 
@@ -58,6 +59,10 @@ function readSettings(path: string): Record<string, unknown> | undefined {
   if (typeof given !== "object" || given === null || Array.isArray(given)) throw new Error("not an object");
   return given as Record<string, unknown>;
 }
+
+/** Whether a setting is on. Google doesn't say how it writes this one, so whatever isn't plainly off counts. */
+const on = (given: unknown) => ![undefined, null, false, 0, "", "off", "false"].includes(given as any);
+const CREDITS = "replies could spend your AI credits once the plan's quota is used up: turn off Use AI Credits in /config in agy";
 
 /** Whether a rule like command(git) lets more happen than was chosen. */
 function looseRule(rule: unknown, access: "look" | "full"): boolean {
@@ -79,6 +84,8 @@ function looseAnywhere(given: unknown, access: "look" | "full", key = ""): strin
     }
     return undefined;
   }
+  // It takes this one over from here when it starts.
+  if (/^use_?(ai|g1)_?credits$/i.test(key) && on(given)) return `"${key}" is on, so ${CREDITS}`;
   if (typeof given !== "string") return undefined;
   const goesAhead = /preset|permission|policy|execution/i.test(key) && /turbo|always.?(proceed|allow|approve)|proceed/i.test(given) && !(access === "full" && given === "proceed-in-sandbox");
   const isRule = key === "allow" || /^\s*(command|unsandboxed|write_file|mcp)\s*\(/.test(given);
@@ -90,7 +97,10 @@ export function tooLoose(home: string, access: "look" | "full"): string | undefi
   let own: any;
   // No file is Antigravity as it comes, which asks.
   try { own = readSettings(settingsFile(home)) ?? {}; } catch { return "settings.json can't be read"; }
-  const { toolPermission = "", permissions } = own;
+  const { toolPermission = "", permissions, useG1Credits, modelProvider = "" } = own;
+  // Both decide who pays, and either way it wouldn't be the plan alone. `agy acp` follows the first from 1.6.2.
+  if (on(useG1Credits)) return CREDITS;
+  if (modelProvider) return `"modelProvider" is ${clip(JSON.stringify(modelProvider), 60)}, so replies would use an API key: take that line out of ~/.gemini/antigravity-cli/settings.json`;
   if (!(access === "full" ? ["", "request-review", "strict", "proceed-in-sandbox"] : ["", "request-review", "strict"]).includes(toolPermission)) return `"toolPermission" is ${clip(JSON.stringify(toolPermission), 60)}`;
   const allow = permissions?.allow ?? [];
   if (!Array.isArray(allow)) return `"permissions" can't be read`;
@@ -114,6 +124,17 @@ function theirModel(home: string): string | undefined {
     const { model } = readSettings(settingsFile(home)) ?? {};
     return typeof model === "string" && model.trim() ? model.trim() : undefined;
   } catch { return undefined; }
+}
+
+/** What updates it: Homebrew for one that came from there, since `agy update` leaves that one alone. */
+export function updateCommand(command: string, path = process.env.PATH ?? ""): string {
+  try {
+    const real = realpathSync(command.includes("/") ? command : path.split(delimiter).map((d) => join(d, command)).find((p) => existsSync(p)) ?? "");
+    // Homebrew may put a few lines of its own in front, that start the real one.
+    const words = statSync(real).size < 4096 ? readFileSync(real, "utf8") : "";
+    if (/\/Caskroom\/antigravity-cli\//.test(`${real}\n${words}`)) return "brew upgrade --cask antigravity-cli";
+  } catch { /* it isn't where it was */ }
+  return "agy update";
 }
 
 // MARK: The gate
@@ -274,13 +295,13 @@ export function antigravity(settings: AgentSettings, parts: Parts = {}): Agent {
     const { said } = await once(["--version"], cwd, signal);
     const [, ...is] = said.match(/(\d+)\.(\d+)\.(\d+)/) ?? [];
     const at = OLDEST.findIndex((n, i) => Number(is[i]) !== n);
-    if (!is.length || (at >= 0 && Number(is[at]) < OLDEST[at])) throw new AgentError("not_installed", `agy --version says ${clip(JSON.stringify(said.trim()), 80)}, and this needs ${OLDEST.join(".")} or newer`, "old");
+    if (!is.length || (at >= 0 && Number(is[at]) < OLDEST[at])) throw new AgentError("not_installed", `agy --version says ${clip(JSON.stringify(said.trim()), 80)}, and this needs ${OLDEST.join(".")} or newer: run ${updateCommand(command)}`, "old");
   }
 
   /** Says hello to it, and checks it's new enough to be given our tools. */
   async function hello(program: Program) {
     const { agentCapabilities: has, protocolVersion } = await program.ask("initialize", HELLO, SOON);
-    if (protocolVersion !== 1 || !has?.mcpCapabilities?.http) throw new AgentError("not_installed", "it can't take tool servers over HTTP: run agy update", "old");
+    if (protocolVersion !== 1 || !has?.mcpCapabilities?.http) throw new AgentError("not_installed", `it can't take tool servers over HTTP: run ${updateCommand(command)}`, "old");
     return has;
   }
 
