@@ -25,7 +25,7 @@
 // needs was read at rust-v0.180.0. The settings were tried for free on a real Codex 0.166.0
 // (test/agents/codex.real.test.ts).
 
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -207,15 +207,20 @@ export function bareSettings(turn: Turn, own: any, model?: string | null): Recor
 /** Codex's word for no files and no commands. A thread that's picked up again needs it with every message. */
 const NOWHERE = { environments: [] };
 
+const toRemove = new Set<string>();
+process.on("exit", () => { for (const path of toRemove) try { rmdirSync(path); } catch { /* gone already, or something is in it */ } });
+
 /**
  * Where Codex runs when there's no folder: an empty one of its own, outside this repo, so nobody's
  * instructions come along. The path stays the same, or Codex's threads couldn't be picked up again.
+ * The folder itself goes when this program ends, and the next message makes it again.
  */
 export function emptyFolder(path = join(tmpdir(), "agent-codex-empty")): string {
   const make = () => mkdirSync(path, { recursive: true, mode: 0o700 });
   make();
   const is = lstatSync(path);
   if (!is.isDirectory() || is.uid !== (process.getuid?.() ?? is.uid)) throw new AgentError("unsafe", `${path} should be an empty folder of yours`);
+  toRemove.add(path);
   if (readdirSync(path).length) { letGo(path); make(); }
   return realpathSync.native(path);
 }
