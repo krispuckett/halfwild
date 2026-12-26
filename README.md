@@ -21,7 +21,7 @@ More at [krispuckett.com/halfwild](https://www.krispuckett.com/halfwild).
 
 ## Start
 
-Get [Claude Code](https://code.claude.com/docs/en/setup) on your Mac and sign in. Then open Terminal and paste this:
+Get [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://learn.chatgpt.com/docs/cli) on your Mac and sign in. Then open Terminal and paste this:
 
 ```
 [ -d ~/halfwild ] || { curl -fsSL https://github.com/krispuckett/halfwild/archive/refs/heads/main.tar.gz -o /tmp/halfwild.tgz && tar xzf /tmp/halfwild.tgz -C /tmp && mv /tmp/halfwild-main ~/halfwild; } && ~/halfwild/halfwild
@@ -29,14 +29,14 @@ Get [Claude Code](https://code.claude.com/docs/en/setup) on your Mac and sign in
 
 It asks you one thing at a time and ends with your agent on your phone. If you close the window, run `~/halfwild/halfwild` to pick up where you left off.
 
-You can also clone this repo to `~/halfwild`, open it in Claude Code, and say “help me get Halfwild on my phone.”
+You can also clone this repo to `~/halfwild`, open it in your coding agent, and say “help me get Halfwild on my phone.”
 
 ## What you need
 
 - **A Mac.** macOS 26.6 or newer with about 20 GB free. Your agent runs on it, so it has to stay awake, and a laptop has to be plugged in with the lid open.
 - **Xcode.** Free in the App Store. It’s about a 12 GB download with everything else from Apple.
 - **An iPhone.** iOS 27 or newer and a cable. You can try it in the simulator first.
-- **Claude Code.** A Pro, Max, Ultra, or Team plan. It uses that plan’s limits. I’ve only tested this with a Claude plan, so API keys, other agents, and local models are in there but [turned off](SETUP.md#who-can-answer).
+- **An agent.** Claude Code with a Claude plan, Codex with a ChatGPT plan, Antigravity, a Gemini key, or a model on your Mac. I’ve only tested Claude on a plan, so setup marks the others “untested.” [Who can answer](SETUP.md#who-can-answer) has what each one needs and who pays.
 - **A Tailscale account.** Free. It’s how your phone gets to your Mac from anywhere.
 - **An Apple Account.** You can use a free one, but you won’t get notifications, and you’ll have to plug in your phone and run `~/halfwild/halfwild phone` every week to keep the app working. Apple’s developer program is $99 a year, and [notifications](SETUP.md#notifications) take a few more steps.
 

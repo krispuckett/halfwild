@@ -10,7 +10,7 @@ They may never have used Terminal. Run the commands yourself, and keep going unt
 
 ## Setting it up
 
-Run `./halfwild` in this folder, or `./halfwild <path>` with the folder of an agent they already have. (A folder that runs on Codex or Antigravity also needs `HALFWILD_ALL_AGENTS=1` in front: nobody has tried those on a real account yet.) It never waits for typing when you run it. It does what it can, then prints one line of JSON and ends, always inside 90 seconds:
+Run `./halfwild` in this folder, or `./halfwild <path>` with the folder of an agent they already have. It never waits for typing when you run it. It does what it can, then prints one line of JSON and ends, always inside 90 seconds:
 
 ```json
 {"at":"hello","needs":"answer","say":"Next, Robin says one short hello to this Mac...","then":"./halfwild --iphone yes --hello"}
@@ -31,13 +31,13 @@ Run `./halfwild` in this folder, or `./halfwild <path>` with the folder of an ag
 
 Three things need their yes in this chat, each time, after they've read `say`:
 
-- **`--hello`** makes a real reply. It uses their Claude plan's limits, or bills their key: `say` has which.
+- **`--hello`** makes a real reply. It uses their Claude or ChatGPT plan's limits, or bills their key: `say` has which.
 - **`--trust-folder`** lets a folder's tool servers and hooks start by themselves. `starts` lists them, with `yours` on the ones from their own settings. Show them that list. The value stands for exactly what it shows, so when something changes you're asked again.
 - **`--pass-<name>`** gives one of their keys to a folder's tools.
 
-Some things only they can do, and Halfwild opens the right window for each: pasting a key (never ask for one in the chat), and choosing full access. Signing in to Claude, Xcode and Tailscale, and everything on the iPhone, is theirs too.
+Some things only they can do, and Halfwild opens the right window for each: pasting a key (never ask for one in the chat), and choosing full access. Signing in to Claude, Codex, Antigravity, Xcode and Tailscale, and everything on the iPhone, is theirs too.
 
-Plain `./halfwild` offers their own Claude plan, Claude in a folder and practice replies. Nobody has tried the other agents on a real account yet (`TRIED` in `server/agents/index.ts`), and that includes Claude with an API key. If they want one anyway, run `HALFWILD_ALL_AGENTS=1 ./halfwild`, and say that it's untried.
+Halfwild doesn't favor one agent. Ask which they use, and set up that one. Only Claude on a plan and practice replies have answered on a real account so far (`TRIED` in `server/agents/index.ts`). The menu marks the rest "(untested)", so tell them that before they pick one. `--agent` takes `claude`, `codex`, `gemini`, `practice`, `folder`, `key` (Claude with an API key) and `openai` (OpenAI with one), and `local` when an app with a model is open.
 
 Once it's set up, `./halfwild` says how things are, and `./halfwild agent`, `key`, `access look`, `limit 50`, `phones` and `phone` each change one thing, with the same JSON. `SETUP.md` is the same path for a person. Keep the two in step when you change either.
 
@@ -109,7 +109,6 @@ The tests use a stand-in for the program (`test/agents/claude-stand-in.ts`), so 
 It reads these from the environment:
 
 - `HALFWILD_MODEL=fake`: the server's free practice replies, for one `./halfwild server`. No key, no cost. It wins over `config.json`, except in the background server.
-- `HALFWILD_ALL_AGENTS=1`: offers the agents nobody has tried on a real account yet, and keeps offering them. `0` turns that off.
 - `HALFWILD_SIM`: which simulator, by name or UDID. Without it, an iPhone that's already running on iOS 27 or later, else the newest one.
 - `HALFWILD_PHONE`: which iPhone, when more than one is connected.
 - `HALFWILD_DERIVED_DATA`: where Xcode builds (`app/build/DerivedData` by default).
@@ -145,7 +144,7 @@ Then `./halfwild`, which gets new packages and starts the server again on the ne
 - Make the app call a model or any service other than its own server. Everything the agent knows or does goes through `server/`.
 - Hard-code the app's name, bundle id or link scheme. Swift uses `Brand.name`, `Brand.appID` and `Brand.scheme`; Info.plist uses `$(BRAND_NAME)`; the values live in `app/Brand.xcconfig`.
 - Push, publish or share their repo, or spend their money, without their word.
-- Sign in to Claude for them, or read, ask for or store a Claude sign-in or token (How Claude is connected).
+- Sign in to Claude, Codex or Antigravity for them, or read, ask for or store a sign-in or token of theirs (How Claude is connected, How Codex is connected).
 
 ## Words the code uses
 
@@ -181,7 +180,7 @@ The comments and names use a few house words. Each means one thing:
 - `app/Agent/App/`: the app's model, the welcome and pairing, pushes, notification actions, the turn's Live Activity and the offline outbox.
 - `app/AgentWidgets/`, `AgentShare/`, `AgentNotificationService/`, `AgentVoiceNotification/`: the Live Activities, the share sheet and the two notification extensions. `app/AgentTests/`: the app's tests. `app/scripts/`: sample pushes to try on the simulator. Run `./halfwild sim -demoNotifications YES` once and tap Allow, or iOS refuses them, then `xcrun simctl push <simulator> <app id> app/scripts/reply-push.apns`. The app id is `BRAND_BUNDLE_PREFIX` with `.agent` after it.
 - `server/server.ts`: the routes, with `http.ts` for what they share. `connect.ts` a phone's first minute and `./halfwild`'s own calls, `phones.ts` one time codes and a token for each phone, `store.ts` the SQLite store and search, `turn.ts` one message in and one reply out, `cards.ts` the cards a model may write, `names.ts` how a new thread names itself, `media.ts` photos, files and audio, `todos.ts` to-dos and their pings, `zone.ts` the clock where the person is, `activities.ts` and `apns.ts` Live Activities and pushes, `log.ts` the log with keys taken out, `temp.ts` temporary folders that go away again, `code.ts` the marks that tell `./halfwild` a running server, or an app it built, is from before an update, `setup.ts` and `pair.ts` what `./halfwild setup` and `./halfwild pair` call, `push.ts` the test push (`./halfwild push`, SETUP.md, Notifications), and `doctor.ts` the server's own check for a computer without `./halfwild` (`npm run doctor`; `./halfwild doctor` is written in the `halfwild` script itself). `server/persona.md` is the agent's voice, written by `./halfwild setup` and read fresh on every message; git ignores it, and `persona.example.md` shows its shape. `server/test/`: the server's tests.
-- `server/guide/`: `./halfwild` itself, once there's a Node to run it. `main.ts` says what order things go in and has the small commands, `agent-steps.ts` is who answers, their key and one real reply, `phone-steps.ts` Apple's tools, the address and the app. `front.ts` is how it talks: to a person (`screen.ts`, with the animal in `animals/`) or to you, as JSON. `a-folder.ts` reads what a folder starts without running anything, `plan.ts` says what's wrong with Claude Code and what to type, `switching.ts` holds a new agent until it has answered, `our-server.ts` starts and asks the server, `jobs.ts` keeps downloads and builds going, `this-mac.ts` asks what's true, `files.ts` writes the settings, and `words.ts` has the product's name and how lines are set. `server/test/guide/` runs all of it on a pretend Mac.
+- `server/guide/`: `./halfwild` itself, once there's a Node to run it. `main.ts` says what order things go in and has the small commands, `agent-steps.ts` is who answers, their key and one real reply, `phone-steps.ts` Apple's tools, the address and the app. `front.ts` is how it talks: to a person (`screen.ts`, with the animal in `animals/`) or to you, as JSON. `a-folder.ts` reads what a folder starts without running anything, `plan.ts` says what's wrong with Claude Code or Codex and what to type, `switching.ts` holds a new agent until it has answered, `our-server.ts` starts and asks the server, `jobs.ts` keeps downloads and builds going, `this-mac.ts` asks what's true, `files.ts` writes the settings, and `words.ts` has the product's name and how lines are set. `server/test/guide/` runs all of it on a pretend Mac.
 - `server/agents/`: who answers. `agent.ts` says what an agent is, `index.ts` picks the one in `config.json`, `fake.ts` is the free practice one, and `claude/` is Claude: `plan.ts` on the person's plan, `claude.ts` with a key and the only packages of its own (How Claude is connected). `codex.ts` is the person's own Codex, and `codex-read.ts` what it reads its folder with when it may only look. `antigravity.ts` is Antigravity and `api.ts` a model called with a key. The rest is shared: `words.ts` every error sentence and status line, `prompt.ts`, `tool-server.ts` Halfwild's tools over MCP, `rpc.ts` and `sse.ts` for talking to a program or an API, `env.ts` and `folder.ts` what a program is given and where it may run, `state.ts` the free check in health. Every agent passes `server/test/agents/suite.ts`.
 
 ## What the starter server does
@@ -227,7 +226,7 @@ An agent is whoever answers: Claude, Codex, a model called with a key, or one of
 6. The guide: whose key it takes and its line on the menu in `server/guide/choices.ts`, and the same key in `key_facts` in `halfwild`, which `./halfwild doctor` reads. A program that runs in a folder also goes in `PROGRAMS` in `guide/agent-steps.ts`, and what it starts by itself in `starts` in `guide/a-folder.ts`, since the person's yes covers only what's listed there.
 7. `CONTRACT.md`, Health: the id in the `agent` table.
 
-Then pick it in `server/config.json`, `"agent": {"id": "<id>"}`, run `./halfwild verify --server`, and restart the server. A key it needs goes in `server/.env`, which the person fills in themselves. The first real reply bills their account, so ask before you send one. A program that signs itself in, like Claude Code, is the person's to sign in to: say the command and stop (`guide/plan.ts`).
+Then pick it in `server/config.json`, `"agent": {"id": "<id>"}`, run `./halfwild verify --server`, and restart the server. A key it needs goes in `server/.env`, which the person fills in themselves. The first real reply bills their account, so ask before you send one. A program that signs itself in, like Claude Code or Codex, is the person's to sign in to: say the command and stop (`guide/plan.ts`).
 
 ## Add an animal
 

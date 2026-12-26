@@ -17,33 +17,39 @@ The rest of this page writes that as `./halfwild`, which works after you run `cd
 You’ll have to do a few things yourself:
 
 1. **Xcode.** Get it from the App Store, agree to the license, and sign in with your Apple Account. It’s the longest download, so it starts first.
-2. **Your agent.** Pick who answers. If Claude Code is on your Mac and signed in with your plan, just press Return.
+2. **Your agent.** Pick who answers. If it’s Claude Code or Codex, get it on your Mac and sign in to it first.
 3. **Tailscale.** Sign in with the same account on your Mac and your phone. It lets your phone reach your Mac from anywhere, and nobody else can.
 4. **Your iPhone.** Plug it in, trust the Mac, and turn on Developer Mode. Your phone restarts once.
 
 ## Who can answer
 
-I’ve only tested Claude on a paid plan, with an agent in a folder and without one. That’s what `./halfwild` offers, along with free practice replies. The rest of this table is built, but nobody has tried it on a real account yet. To turn it on anyway, run `HALFWILD_ALL_AGENTS=1 ./halfwild`.
+You pick one during setup, and `./halfwild agent` changes it later. I’ve only tested Claude on a paid plan and the practice replies. The rest is built, but nobody has tried it on a real account yet, so setup marks it “untested.”
 
 | | What you need | Who pays |
 |---|---|---|
 | Claude with your plan | [Claude Code](https://code.claude.com/docs/en/setup) on your Mac, signed in with a paid plan | Your plan, within its limits |
-| Claude with a key | A key from [platform.claude.com](https://platform.claude.com/settings/keys) | Your Anthropic account, for each reply |
-| OpenAI | A key from [platform.openai.com](https://platform.openai.com/api-keys) | Your OpenAI account, for each reply |
-| Gemini | A key from [aistudio.google.com](https://aistudio.google.com/api-keys) | Your Google account, for each reply once billing is on |
-| A model on your Mac | Ollama, LM Studio, or llama.cpp, open with a model in it | Free |
-| Your own agent in a folder | The folder, and Claude, Codex, or Antigravity | Your Claude plan or key, an OpenAI key for Codex, or Antigravity’s own quota |
+| Codex with your ChatGPT plan (untested) | [Codex](https://learn.chatgpt.com/docs/cli) on your Mac, signed in with ChatGPT | Your plan, within its limits |
+| Gemini (untested) | A key from [aistudio.google.com](https://aistudio.google.com/api-keys) | Your Google account, for each reply once billing is on |
+| Your own agent in a folder | The folder, and Claude Code, Codex, or Antigravity (the last two are untested) | Your plan or key. Antigravity has its own quota |
+| A model on your Mac (untested) | Ollama, LM Studio, or llama.cpp, open with a model in it | Free |
+| Claude with a key (untested) | A key from [platform.claude.com](https://platform.claude.com/settings/keys) | Your Anthropic account, for each reply |
+| OpenAI with a key (untested) | A key from [platform.openai.com](https://platform.openai.com/api-keys) | Your OpenAI account, for each reply |
 | Practice replies | Nothing | Free |
 
 Claude and OpenAI can read photos and PDFs, keep your to-dos, and use the web. Gemini does everything but the web. With a local model, it depends on the model.
 
-**Your Claude plan.** Halfwild uses the Claude Agent SDK, through the Claude Code already on your Mac. You sign in there, and Halfwild never sees that sign-in or asks for it. Replies count toward your plan’s limits. If you’ve turned on usage credits, going past a limit costs money, and you can check that at [claude.ai/settings/usage](https://claude.ai/settings/usage). Some plans, like Pro, bill Fable models to those credits from the first reply, so Halfwild only uses one if you pick it with `./halfwild setup --model`. Only pair your own phones, since the plan is yours. Enterprise plans don’t work here. Anthropic’s rules for using a plan are on [their page](https://code.claude.com/docs/en/legal-and-compliance), and they can change.
+**Using a plan.** Halfwild runs the Claude Code or Codex already on your Mac. You sign in there, and Halfwild never sees that sign-in or asks for it. Only pair your own phones, since the plan is yours. If you have credits, going past a limit can spend them.
 
-**API keys.** You paste the key during setup, and it’s saved in `server/.env` on your Mac. A reply usually costs a few cents, or more in a long thread. A ChatGPT or Gemini subscription doesn’t cover it. Claude Max, Ultra, and Team plans include some API credit, which you can claim at [claude.ai/settings/billing](https://claude.ai/settings/billing) once the plan is a week old. On Team, an owner has to claim it.
+- **Claude** goes through the Claude Agent SDK. You can check credits at [claude.ai/settings/usage](https://claude.ai/settings/usage). Some plans, like Pro, bill Fable models to them from the first reply, so Halfwild only uses one if you pick it with `./halfwild setup --model`. Enterprise plans don’t work here. Anthropic’s rules are on [their page](https://code.claude.com/docs/en/legal-and-compliance), and they can change.
+- **Codex** needs a plan like Plus or Pro, and you sign in with `codex login`. OpenAI’s rules for apps that run Codex are on [their page](https://learn.chatgpt.com/docs/app-server), and they can change too.
+
+**Gemini CLI.** Halfwild doesn’t run it. Google stopped covering it with personal plans in June 2026 and moved people to Antigravity. For Gemini, use an API key, or Antigravity in a folder.
+
+**API keys.** You paste the key during setup, and it’s saved in `server/.env` on your Mac. A reply usually costs a few cents, or more in a long thread. Your plan doesn’t cover it, though some include API credit. For Claude Max, Ultra, and Team, claim it at [claude.ai/settings/billing](https://claude.ai/settings/billing) once the plan is a week old. On Team, an owner has to claim it. For a paid Google AI plan, claim it in AI Studio.
 
 **Daily limit.** Halfwild stops at 200 replies a day, and `./halfwild limit 50` changes that. When Claude works in a folder, one reply also stops after about $2 of work. Nothing else limits a single reply.
 
-**Google.** With a free Gemini key or Antigravity, people at Google may read what you say. Turning on billing changes that for a key. In Antigravity, open `agy`, type `/config`, and turn off Enable Telemetry.
+**Google and your messages.** With a free Gemini key or Antigravity, people at Google may read what you say. Turning on billing changes that for a key. In Antigravity, open `agy`, type `/config`, and turn off Enable Telemetry.
 
 ### An agent in a folder
 
@@ -56,7 +62,9 @@ It reads the folder to see whose agent it is, then asks what it can do from your
 - **Read only.** It can read the folder and use its tools, but it can’t change files or run commands, so skills that run scripts won’t work. Tools you’ve already allowed can still change things outside the folder, like a calendar.
 - **Full.** It can also change and delete files there and run commands. Treat that as full access to your Mac account.
 
-On a Claude plan it’s always read only, because a command could read your Claude sign-in. Full access needs an Anthropic API key, which is one of the untested options above. Tool servers stay off on a plan until you allow each one by name in `~/.claude/settings.json`, like `mcp__linear`. The ones from plugins don’t start at all.
+On a Claude or ChatGPT plan it’s always read only, because a command could read your sign-in. Full access needs an API key. With Claude on a plan, tool servers stay off until you allow each one by name in `~/.claude/settings.json`, like `mcp__linear`, and the ones from plugins don’t start at all.
+
+**Before you use Antigravity.** Google’s terms allow running it from another app, but some people have reported losing their Antigravity access after they did. If you can’t risk that, use Gemini with a key.
 
 You’ll see every tool server and hook that starts on its own, and you’ll be asked before a tool gets one of your keys. A Claude skill or subagent with its own hooks won’t open. `./halfwild access` changes your choice later, and it only works on your Mac.
 
@@ -73,7 +81,7 @@ You’ll see every tool server and hook that starts on its own, and you’ll be 
 ./halfwild help         this list
 ```
 
-A new agent has to answer once on your Mac before your phone switches to it. To move Claude between your plan and a key, run `./halfwild agent`, then pick 1 for the plan or type `key`. If you started with practice replies, they stay in your threads, but your agent won’t read them unless you reply to one or branch from it.
+A new agent has to answer once on your Mac before your phone switches to it. To move Claude to a key, run `./halfwild agent` and type `key`. For OpenAI with a key, type `openai`. If you started with practice replies, they stay in your threads, but your agent won’t read them unless you reply to one or branch from it.
 
 **Every week, with a free Apple Account.** The app stops opening after 7 days. Plug in your phone and run `./halfwild phone`. It stays paired.
 
@@ -205,6 +213,8 @@ Run `./halfwild` first. It fixes what it can and tells you what to do about the 
 | “Claude Code isn’t on this Mac” | [Get it](https://code.claude.com/docs/en/setup), sign in with your plan, then run `./halfwild` |
 | Claude Code is “too old” | Run `claude update` (or `brew upgrade claude-code` if you got it from Homebrew), then `./halfwild` |
 | Claude is signed out, its sign-in “has run out,” or it “isn’t signed in with a plan” | Run `claude auth login` and use your Claude plan, then `./halfwild` |
+| “Codex isn’t on this Mac” | [Get it](https://learn.chatgpt.com/docs/cli), sign in with ChatGPT, then run `./halfwild` |
+| Codex is signed out, or “isn’t signed in with ChatGPT” | Run `codex login` and pick ChatGPT, then `./halfwild` |
 | “Your Claude plan doesn’t include” a model | Run `./halfwild setup --model sonnet`, then `./halfwild` |
 | “Your Claude plan’s limit is used up” | Wait until the time it gives you, or run `./halfwild agent` to use a key |
 | “The build failed” | Run `./halfwild` once more. If it fails again, open this folder in Claude Code or Codex and say “the build failed” |
