@@ -1,12 +1,12 @@
 # Halfwild
 
-Your own AI agent, in an iPhone app you build yourself, running on a Mac you own. It answers with the Claude you already have: it runs on the Claude Agent SDK, through the Claude Code on your Mac, and uses your own Claude plan. You can also connect an API key, a model on your Mac, or the agent you already keep in a folder.
+Halfwild is open source, and it lets you connect the agent of your choice to a beautiful iOS app.
 
 <p align="center">
   <img src="docs/images/animals.webp" width="540" alt="The Dynamic Island opens onto seven of the eight pixel art animals in turn: a wren, a whale, a crow, a lion, a dolphin, a bat and a wolf">
 </p>
 
-This is a starting point. It's free, it comes as it is, and I don't offer support for it. Your own Claude can read [AGENTS.md](AGENTS.md) and help you change anything.
+It’s free, and it comes as is. I’ll push updates here and there, but I don’t offer support for it. Your coding agent can help you make your own version.
 
 <p>
   <img src="docs/images/new-thread.png" width="200" alt="A new thread: a wren on its twig in a wood, lit by the hour, with three starters below it">
@@ -15,36 +15,35 @@ This is a starting point. It's free, it comes as it is, and I don't offer suppor
   <img src="docs/images/threads.png" width="200" alt="The threads panel with pinned and recent threads">
 </p>
 
-You write or talk to it in threads. Replies stream in word by word, with checklists and choices you can tap. There are to-dos, hands-free talk, voice memos, photos and files, search and the share sheet. While your agent thinks, an animal keeps you company in the Dynamic Island, and it's at home in every new thread. There are eight, and you pick yours in Settings. With the Apple Developer Program, to-dos ping at their time and a reply can reach you after you've left the app.
+You talk to your agent in threads, one for each thing you’re working on. Tell it your reminders, your to-dos, anything in your head, and it keeps the list. It can plan your day and look at photos, and you can talk to it hands-free once you turn that on in Settings. There are eight pixel art animals to pick from, and yours moves around the Dynamic Island while you’re in the app waiting on an answer.
+
+More at [krispuckett.com/halfwild](https://www.krispuckett.com/halfwild).
 
 ## Start
 
-You'll want [Claude Code](https://code.claude.com/docs/en/setup) on the Mac first, signed in with your Claude plan. Then press Command-Space, type `Terminal` and press Return. Paste this and press Return:
+Get [Claude Code](https://code.claude.com/docs/en/setup) on your Mac and sign in. Then open Terminal and paste this:
 
 ```
 [ -d ~/halfwild ] || { curl -fsSL https://github.com/krispuckett/halfwild/archive/refs/heads/main.tar.gz -o /tmp/halfwild.tgz && tar xzf /tmp/halfwild.tgz -C /tmp && mv /tmp/halfwild-main ~/halfwild; } && ~/halfwild/halfwild
 ```
 
-It asks one thing at a time, gets what's missing, and ends when your agent has said hello on your iPhone. Close the window whenever you like: `~/halfwild/halfwild` goes on from there. Someone with git can clone the repo and run `./halfwild` in it.
+It asks you one thing at a time and ends with your agent on your phone. If you close the window, run `~/halfwild/halfwild` to pick up where you left off.
 
-- **You already have an agent in a folder:** `~/halfwild/halfwild ~/its-folder`
-- **You use Claude Code or Codex:** open the `halfwild` folder in it and say "help me get Halfwild on my phone". It runs the same steps and stops where only you can tap.
-
-> **Where this stands.** I've tested it on my own Claude plan, with an agent in a folder and without one. API keys, Codex, Antigravity and a model on your Mac are built, and nobody has tried them on a real account yet. To use one anyway: `HALFWILD_ALL_AGENTS=1 ~/halfwild/halfwild`
+You can also clone this repo to `~/halfwild`, open it in Claude Code, and say “help me get Halfwild on my phone.”
 
 ## What you need
 
-- **A Mac** on macOS 26.6 or newer, with about 20 GB free. About 12 GB of that is Apple's free tools, and most of the wait is that download.
-- **An iPhone** on iOS 27 or newer, and its cable. No iPhone handy? There's a pretend one on the Mac.
-- **A free Tailscale account**, which lets your iPhone reach your Mac from anywhere. Setup walks you through it.
-- **Claude Code, signed in with a paid Claude plan** like Pro or Max. Replies use your plan's limits, the same ones Claude itself uses. You sign in there, in Claude's own program, and Halfwild never asks for it.
-- **Or a key.** Anthropic, OpenAI and Gemini keys bill each reply, usually a few cents, and a ChatGPT or Gemini subscription doesn't cover that. Practice replies and a model on your Mac are free.
-- **An Apple Account.** With a free one, the app stops opening after 7 days until you plug the iPhone in and run `~/halfwild/halfwild phone`, and it can't send notifications. The Apple Developer Program ($99 a year) lifts both.
+- **A Mac.** macOS 26.6 or newer with about 20 GB free. Your agent runs on it, so it has to stay awake, and a laptop has to be plugged in with the lid open.
+- **Xcode.** Free in the App Store. It’s about a 12 GB download with everything else from Apple.
+- **An iPhone.** iOS 27 or newer and a cable. You can try it in the simulator first.
+- **Claude Code.** A Pro, Max, Ultra, or Team plan. It uses that plan’s limits. I’ve only tested this with a Claude plan, so API keys, other agents, and local models are in there but [turned off](SETUP.md#who-can-answer).
+- **A Tailscale account.** Free. It’s how your phone gets to your Mac from anywhere.
+- **An Apple Account.** You can use a free one, but you won’t get notifications, and you’ll have to plug in your phone and run `~/halfwild/halfwild phone` every week to keep the app working. Apple’s developer program is $99 a year, and [notifications](SETUP.md#notifications) take a few more steps.
 
-[SETUP.md](SETUP.md) has the rest: who can answer and what each one may do, notifications, making it yours, and what to do when something breaks. [CONTRACT.md](CONTRACT.md) lists every call between the app and the server.
+The rest is in [SETUP.md](SETUP.md), like how to connect an agent you already have in a folder.
 
 ## License
 
-MIT, in [LICENSE](LICENSE). Other people's work in this repo, and the terms of what it talks to, are in [NOTICE](NOTICE).
+[MIT](LICENSE). Other people’s work is credited in [NOTICE](NOTICE).
 
-Made by Kris Puckett. A free resource from NEUMA.
+Built by Kris Puckett. A free resource from NEUMA.
