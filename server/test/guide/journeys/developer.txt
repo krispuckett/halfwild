@@ -10,12 +10,15 @@ It runs on Codex 0.179.0.
 
 What may it do there, from your phone?
 
-  1  Read only. It reads the folder and uses its tools. Skills that run scripts won't work.
+  1  Read only, with your ChatGPT plan (untested). It reads the folder and uses its tools. Skills that run scripts won't work.
      Tools you've already allowed can still change things outside this folder.
-  2  Full. It can also change files and run commands.
+  2  Full, with an OpenAI API key, billed for each reply (untested). It can also change files and run commands.
 
 Either way, these start by themselves when it answers: linear (mcp.linear.app) and calendar.
-Type a number, or press Return for 1:
+
+Untested means nobody has tried it on a real account yet.
+For read only with an API key, type key.
+Type a number, or press Return for 1: key
 
 linear needs LINEAR_API_KEY. I found it in your shell.
 

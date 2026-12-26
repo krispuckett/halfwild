@@ -16,13 +16,14 @@ Press Return once it's on its way:
 Which AI should answer you?
 
   1  Claude, with your Claude plan, like Pro or Max
-  2  OpenAI
-  3  Gemini, from Google
+  2  Codex, with your ChatGPT plan, like Plus or Pro (untested)
+  3  Gemini, with a Google API key (untested)
   4  Practice replies, free, to see it work first
-  5  An agent I already have, in a folder
+  5  An agent I already have, in a folder (Claude, Codex or Antigravity)
 
-2 and 3 bill each reply. A ChatGPT or Gemini subscription doesn't cover that.
-No Claude plan? Type key for Claude on a pay as you go account.
+Untested means nobody has tried it on a real account yet.
+3 bills each reply.
+No plan? Type key for Claude with an API key, or openai for OpenAI with one. Both are untested, and bill each reply.
 Type a number, or press Return for 1:
 
 Claude Code is on this Mac, and signed in with your plan.

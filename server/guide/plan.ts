@@ -1,20 +1,29 @@
-// What to say about the Claude Code on this Mac, for the guide and both doctors: what's wrong, and
-// the one thing to do in Claude's own program. Halfwild names that command and never runs it.
-// Signing in is between the person and Claude.
+// What to say about the Claude Code or the Codex on this Mac when it answers on the person's own
+// plan, for the guide and both doctors: what's wrong, and the one thing to do in that program.
+// Halfwild names the command and never runs it. Signing in is between the person and its maker.
 
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname } from "node:path";
 import type { AgentSettings } from "../config.ts";
 import type { Check } from "../agents/agent.ts";
+import { makeAgent } from "../agents/index.ts";
 import { claudePlan, findClaude, mayCost, passedOver, PLAN_MODEL } from "../agents/claude/plan.ts";
+import { find } from "./this-mac.ts";
 import { ANYWHERE, PRODUCT } from "./words.ts";
 
 /** Runs on the person's own Claude plan. */
 export const onPlan = (s: AgentSettings) => s.id === "claude" && s.auth === "plan";
 
-/** Who answers, and which Claude: the plan's or the key's. A switch between the two would read as Claude to Claude. */
-export const runsOn = (s: AgentSettings, label: string) => (s.id !== "claude" ? label : onPlan(s) ? "Claude with your plan" : "Claude with an API key");
+/** Runs on the person's own ChatGPT plan, through their Codex. */
+export const onChatGPT = (s: AgentSettings) => s.id === "codex" && s.auth === "chatgpt";
+/** Either of them: replies use a plan's limits, and the sign-in is a program's own. */
+export const withPlan = (s: AgentSettings) => onPlan(s) || onChatGPT(s);
+/** The plan's name, who answers on it, its program's name, and whose key is the other way. */
+export const planOf = (s: AgentSettings) => (onChatGPT(s) ? { plan: "ChatGPT plan", name: "Codex", program: "Codex", key: "OpenAI" } : { plan: "Claude plan", name: "Claude", program: "Claude Code", key: "Anthropic" });
+
+/** Who answers, and on what: the plan or the key. A switch between the two would read as Claude to Claude. */
+export const runsOn = (s: AgentSettings, label: string) => (s.id !== "claude" && s.id !== "codex" ? label : withPlan(s) ? `${label} with your plan` : `${label} with an API key`);
 
 const DAY = 86_400_000;
 
@@ -53,9 +62,31 @@ export function planProblem({ code, variant, detail }: Extract<Check, { ok: fals
   if (code === "unsafe") return ["Claude's settings point it at another account or address, so it wasn't started.", `Take that out: ${detail ?? "look in .claude/settings.json"}`];
   return ["I can't tell if the Claude Code on this Mac works.", detail ? `What it said: ${detail.slice(0, 200)}` : `In Terminal, run: ${claude("auth status")}`];
 }
+/** The same for Codex. */
+export function codexProblem({ code, variant, detail }: Extract<Check, { ok: false }>): [what: string, how: string, command?: string] {
+  if (code === "not_installed" && variant === "old") return ["The Codex on this Mac is too old for this.", "Update it. Type this in Terminal, and press Return", codexUpdate()];
+  if (code === "not_installed") return ["Codex isn't on this Mac.", "It's OpenAI's own program, and a ChatGPT plan covers it. Get it here, and sign in to it with ChatGPT", "https://learn.chatgpt.com/docs/cli"];
+  if (variant === "signed_out") return ["Codex on this Mac is signed out.", `${process.env.CODEX_HOME ? `Your shell has CODEX_HOME set, and ${PRODUCT} looks only in the usual place. Sign in there with ChatGPT.` : "Sign in with ChatGPT."} Type this in Terminal, and press Return`, `${process.env.CODEX_HOME ? "env -u CODEX_HOME " : ""}codex login`];
+  if (variant === "billed") return ["Codex on this Mac isn't signed in with ChatGPT, so each reply would be billed.", "Sign in again, and pick ChatGPT. Type this in Terminal, and press Return", "codex login"];
+  if (variant === "enterprise") return ["Codex on this Mac is signed in with a work plan, and many of those bill for each reply.", "Sign in with a Plus or Pro plan. Or, to use an API key", `${ANYWHERE} agent`];
+  if (code === "offline") return ["This Mac couldn't reach OpenAI.", "Check its internet connection"];
+  if (code === "unsafe") return ["Your Codex settings point it at another account or address, so it wasn't started.", `Take that out: ${detail ?? "look in ~/.codex/config.toml"}`];
+  return ["I can't tell if the Codex on this Mac works.", detail ? `What it said: ${detail.slice(0, 200)}` : "In Terminal, run: codex login status"];
+}
+/** How Codex is updated, which is up to where it came from. */
+function codexUpdate(): string {
+  let real = "";
+  try { real = realpathSync(find("codex") ?? ""); } catch { /* it isn't here */ }
+  if (/\/Caskroom\/codex\//.test(real)) return "brew upgrade --cask codex";
+  return /\/node_modules\//.test(real) ? "npm install -g @openai/codex@latest" : "curl -fsSL https://chatgpt.com/codex/install.sh | sh";
+}
+
+/** What's wrong with whichever program these settings use. */
+export const problemWith = (settings: AgentSettings, problem: Extract<Check, { ok: false }>) => (onChatGPT(settings) ? codexProblem : planProblem)(problem);
+
 /** The same on two lines, for the doctors. */
-export function planFix(problem: Extract<Check, { ok: false }>): [what: string, how: string] {
-  const [what, how, command] = planProblem(problem);
+export function planFix(problem: Extract<Check, { ok: false }>, settings: AgentSettings = { id: "claude", auth: "plan" }): [what: string, how: string] {
+  const [what, how, command] = problemWith(settings, problem);
   return [what, command ? `${how}: ${command}` : how];
 }
 
@@ -68,6 +99,10 @@ export function signInWords(ends: Date, now = new Date()): string {
 
 /** What replies use, before the first one. */
 export function planLimits(settings: AgentSettings): string[] {
+  if (onChatGPT(settings)) return [
+    "Replies use your ChatGPT plan's limits, the same ones Codex itself uses.",
+    "If you have credits there, going past a limit can spend them: chatgpt.com/settings/usage",
+  ];
   const theirs = passedOver(settings);
   return [
     "Replies use your Claude plan's limits, the same ones Claude itself uses.",
@@ -77,5 +112,10 @@ export function planLimits(settings: AgentSettings): string[] {
   ];
 }
 
-export const askPlan = (settings: AgentSettings): Promise<Check> => claudePlan(settings).check(AbortSignal.timeout(20_000), settings.folder)
-  .catch((err) => ({ ok: false as const, code: err?.code ?? "unknown", detail: String(err?.message ?? err), variant: err?.variant }));
+/** The free check: whether the program is here, and signed in with a plan. */
+export async function askPlan(settings: AgentSettings): Promise<Check> {
+  const agent = onChatGPT(settings) ? makeAgent(settings) : claudePlan(settings);
+  try { return await agent.check(AbortSignal.timeout(20_000), settings.folder); }
+  catch (err: any) { return { ok: false, code: err?.code ?? "unknown", detail: String(err?.message ?? err), variant: err?.variant }; }
+  finally { agent.close?.(); }
+}

@@ -1,6 +1,6 @@
 // Who can answer: the names on the menu, whose key each takes, where to get one, and the settings
 // each one is saved as. A way in that hasn't answered on a real account yet (TRIED in
-// agents/index.ts) stays off the menu, unless HALFWILD_ALL_AGENTS=1.
+// agents/index.ts) says so beside its name.
 
 import type { AgentSettings } from "../config.ts";
 import { TRIED } from "../agents/index.ts";
@@ -36,6 +36,7 @@ const GOOGLE: Key = {
   page: "https://aistudio.google.com/api-keys", billing: "https://aistudio.google.com/billing",
   help: [
     "New here? Sign in with Google, then make a key.",
+    "On a paid Google AI plan? It includes some API credit each month. Claim it in AI Studio first.",
     "On the free tier, people at Google may read your messages. For a personal agent, turn on billing first (usually 5 dollars at least).",
   ],
 };
@@ -56,25 +57,28 @@ export const keyNamed = (env: string) => [ANTHROPIC, OPENAI, GOOGLE].find((k) =>
 
 export type Choice = {
   /** What a coding agent calls it: --agent <id>. */
-  id: "claude" | "key" | "openai" | "gemini" | "practice" | "folder" | "local";
+  id: "claude" | "codex" | "gemini" | "practice" | "folder" | "local" | "key" | "openai";
   words: string;
-  tried: (keyof typeof TRIED)[];
+  /** Which of TRIED it is. A folder's isn't known until its program is. */
+  way?: keyof typeof TRIED;
   settings?: AgentSettings;
+  /** Has no number of its own: it's typed, by its id. */
+  typed?: true;
 };
 
 const CHOICES: Choice[] = [
-  { id: "claude", words: "Claude, with your Claude plan, like Pro or Max", tried: ["claude-plan"], settings: { id: "claude", auth: "plan" } },
-  { id: "key", words: "Claude, with an Anthropic API key", tried: ["claude"], settings: { id: "claude", auth: "key" } },
-  { id: "openai", words: "OpenAI", tried: ["openai"], settings: { id: "api", auth: "key", provider: "openai" } },
-  { id: "gemini", words: "Gemini, from Google", tried: ["gemini"], settings: { id: "api", auth: "key", provider: "gemini" } },
-  { id: "practice", words: "Practice replies, free, to see it work first", tried: ["fake"], settings: { id: "fake" } },
-  { id: "folder", words: "An agent I already have, in a folder", tried: ["claude-plan", "claude-folder", "codex", "antigravity"] },
-  { id: "local", words: "A model on this Mac", tried: ["local"], settings: { id: "api", auth: "none", provider: "local" } },
+  { id: "claude", words: "Claude, with your Claude plan, like Pro or Max", way: "claude-plan", settings: { id: "claude", auth: "plan" } },
+  { id: "codex", words: "Codex, with your ChatGPT plan, like Plus or Pro", way: "codex-plan", settings: { id: "codex", auth: "chatgpt" } },
+  { id: "gemini", words: "Gemini, with a Google API key", way: "gemini", settings: { id: "api", auth: "key", provider: "gemini" } },
+  { id: "practice", words: "Practice replies, free, to see it work first", way: "fake", settings: { id: "fake" } },
+  { id: "folder", words: "An agent I already have, in a folder (Claude, Codex or Antigravity)" },
+  { id: "local", words: "A model on this Mac", way: "local", settings: { id: "api", auth: "none", provider: "local" } },
+  { id: "key", words: "Claude, with an Anthropic API key", way: "claude", settings: { id: "claude", auth: "key" }, typed: true },
+  { id: "openai", words: "OpenAI, with an API key", way: "openai", settings: { id: "api", auth: "key", provider: "openai" }, typed: true },
 ];
 
-/** Every way in, with HALFWILD_ALL_AGENTS=1. */
-export const showAll = () => process.env.HALFWILD_ALL_AGENTS === "1";
-export const isTried = (id: keyof typeof TRIED) => showAll() || TRIED[id];
+/** What's said beside a way in that nobody has tried on a real account yet. */
+export const mark = (way?: keyof typeof TRIED) => (way && !TRIED[way] ? " (untested)" : "");
 
-/** What can be picked. A model on this Mac is there only when an app with one is open. The key way in has no number of its own while Claude with a plan is there: it's typed, as "key". */
-export const choices = (local: boolean): Choice[] => CHOICES.filter((c) => c.tried.some(isTried) && (c.id !== "local" || local));
+/** What can be picked. A model on this Mac is there only when an app with one is open. */
+export const choices = (local: boolean): Choice[] => CHOICES.filter((c) => c.id !== "local" || local);

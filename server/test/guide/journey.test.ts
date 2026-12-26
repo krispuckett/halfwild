@@ -78,7 +78,7 @@ test("a first timer with a Claude plan goes from nothing to a hello on their iPh
 test("someone without a plan types key, and Claude answers on their API key", onMac, () => on(fakeMac(), async (mac) => {
   const { code, out } = await person(mac, [], FIRST);
   assert.equal(code, 0, out);
-  assert.match(out, /No Claude plan\? Type key for Claude on a pay as you go account\./);
+  assert.match(out, /No plan\? Type key for Claude with an API key, or openai for OpenAI with one\. Both are untested, and bill each reply\./);
   assert.deepEqual(config(mac).agent, { id: "claude", auth: "key" });
   assert.equal(statSync(join(mac.kit, "server/.env")).mode & 0o777, 0o600);
   assert.ok(!out.includes(KEY) && !mac.calls().some((l) => l.includes(KEY)), "the key is in no output and on no command line");
@@ -90,7 +90,7 @@ test("a developer brings an agent in a folder, word for word", onMac, () => on(f
   mac.add("codex");
   mac.folder("robin", DEVELOPER);
   const { code, out } = await person(mac, ["./robin"], [
-    [/for a pretend iPhone: $/, ""], [/press Return for 1: $/, ""], [/type n: $/, ""], [/paste another: $/, ""], [/for Robin: $/, ""], [/when you're ready: $/, ""], [/type n: $/, ""],
+    [/for a pretend iPhone: $/, ""], [/press Return for 1: $/, "key"], [/type n: $/, ""], [/paste another: $/, ""], [/for Robin: $/, ""], [/when you're ready: $/, ""], [/type n: $/, ""],
   ], { env: { OPENAI_API_KEY: "sk-proj-abcdefghijklmnopqrstuvwxyz9c1d", LINEAR_API_KEY: "lin-api-0123456789" } });
   assert.equal(code, 0, out);
   same("developer", plain(mac, out));
@@ -443,7 +443,7 @@ test("full access takes the word, and what the folder starts by itself is said f
     const { out } = await person(mac, ["~/garden"], [FIRST[0], [/press Return for 1: $/, "2"], [/for read only: $/, word], [/^Key: $/m, KEY], [/for Garden: $/, ""]], { until: [/when you're ready: $/, "SIGINT"] });
     assert.match(out, /Its tool servers stay off until you allow them in your own Claude settings\.[\s\S]*Either way, these start by themselves when it answers: 1 hook\.\n\nWith an API key, these start by themselves when it answers: beds\./);
     assert.match(out, /Garden can change and delete files here and run commands\. Treat this as full access to your Mac account\./);
-    assert.match(out, /1 {2}Read only, with your Claude plan\. [\s\S]* 2 {2}Full, with an Anthropic API key, billed for each reply\./);
+    assert.match(out, /1 {2}Read only, with your Claude plan\. [\s\S]* 2 {2}Full, with an Anthropic API key, billed for each reply \(untested\)\./);
     if (word === "full") assert.match(out, /One reply stops at 2 dollars, and a day at 200 replies\./);
     assert.deepEqual([config(mac).agent.access, config(mac).agent.auth], [end, word === "full" ? "key" : "plan"]);
     for (const file of ["server/config.json", "server/persona.md"]) if (word === "yes") rmSync(join(mac.kit, file));
@@ -836,7 +836,7 @@ test("a coding agent goes from practice to Claude by following only what it's to
   mac.set({ "npm-fails": "" });
   const before = mac.read("server/config.json");
   let need = (await coder(mac, ["agent"])).need;
-  assert.deepEqual([need.at, need.then], ["agent", "./halfwild agent --agent <claude|key|openai|gemini|practice|folder>"]);
+  assert.deepEqual([need.at, need.then], ["agent", "./halfwild agent --agent <claude|codex|gemini|practice|folder|key|openai>"]);
   need = (await coder(mac, following(need.then, "key"))).need;
   assert.deepEqual([need.at, need.needs, need.then], ["key", "person", "./halfwild agent --agent key"]);
   assert.match(mac.read(".tools/Paste your key.command"), /' key claude\n$/);
@@ -1264,16 +1264,10 @@ test("a coding agent's yes for a folder is for what was shown: a folder that cha
   assert.match(again.need.say, /These start by themselves when it answers\.\nFrom this folder: beds\nFrom your own Claude settings: mail \(mail\.example\)/);
 }));
 
-test("setup offers their own Claude, a folder and practice, and leaves out what nobody has tried for real", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
-  mac.folder("garden", { "AGENTS.md": "x", ".codex/config.toml": "" });
-  const env = { HALFWILD_ALL_AGENTS: "0" };
-  const { out } = await person(mac, [], [FIRST[0]], { env, until: [/Type a number.*: $/, "SIGINT"] });
-  assert.match(out, /  1  Claude, with your Claude plan, like Pro or Max\n  2  Practice replies, free, to see it work first\n  3  An agent I already have, in a folder\n/);
-  assert.doesNotMatch(out, /  4  |Type key|bills? each reply/);
-  assert.match(out, /To see them too, stop here and run HALFWILD_ALL_AGENTS=1 ~\/halfwild\/halfwild/);
-  const folder = await person(mac, ["~/garden"], [FIRST[0]], { env });
-  assert.equal(folder.code, 1);
-  assert.match(folder.out, /Running Codex in a folder is built, and nobody has tried it on a real account yet/);
+test("setup offers Claude, Codex and Gemini side by side, and says which nobody has tried for real", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  const { out } = await person(mac, [], [FIRST[0]], { until: [/Type a number.*: $/, "SIGINT"] });
+  assert.match(out, /  1  Claude, with your Claude plan, like Pro or Max\n  2  Codex, with your ChatGPT plan, like Plus or Pro \(untested\)\n  3  Gemini, with a Google API key \(untested\)\n  4  Practice replies, free, to see it work first\n  5  An agent I already have, in a folder \(Claude, Codex or Antigravity\)\n/);
+  assert.match(out, /Untested means nobody has tried it on a real account yet\.\n3 bills each reply\.\n/);
 }));
 
 test("the halfwild script gets its own Node and packages first, and says so to whoever's there", onMac, () => on(fakeMac(), async (mac) => {
@@ -1286,13 +1280,12 @@ test("the halfwild script gets its own Node and packages first, and says so to w
   const agent = await coder(mac, []);
   assert.equal(agent.code, 10);
   assert.deepEqual(agent.need, { at: "getting-ready", needs: "person", say: "The first small download didn't arrive. Check this Mac's internet connection.", wait: 60, then: "./halfwild" });
-  // What was asked for is asked again, and so is every agent.
+  // What was asked for is asked again.
   const folder = mac.folder('my "$5" agent', { "AGENTS.md": "x" });
   const words = [folder, "--name", "Robin", "--about", "a `b` \\ c\nand\td"];
-  const { then } = (await coder(mac, words, { HALFWILD_ALL_AGENTS: "1" })).need;
+  const { then } = (await coder(mac, words)).need;
   const typed = spawnSync("/bin/zsh", ["-fc", `print -rN -- ${then.slice("./halfwild ".length)}`], { encoding: "utf8" });
   assert.deepEqual(typed.stdout.split("\0").slice(0, -1), words, then);
-  assert.ok(existsSync(join(mac.kit, ".tools/all-agents")));
   assert.match((await person(mac, ["~/garden"], [])).out, /\nNext: ~\/halfwild\/halfwild ~\/garden\n/);
   assert.equal((await coder(mac, ["agent"])).need.then, "./halfwild agent");
   mac.set({ "curl-wrong": "" });

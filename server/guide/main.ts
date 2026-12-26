@@ -18,7 +18,7 @@ import { codeMark } from "../code.ts";
 import { changeConfig, dailyReplies, file, httpsPort, loadConfig, pairingHost, type AgentSettings } from "../config.ts";
 import { configModelLine, makeAgent } from "../agents/index.ts";
 import { access, agentName, choose, claudeParts, getClaudeParts, hasPrice, inSwitch, introduce, isBegun, isProven, noServer, openAccessWindow, openKeyWindow, planIsHere, prove, ready, save, settingsNow, signInLine, toolKey, type Guide } from "./agent-steps.ts";
-import { askPlan, onPlan, planFix, runsOn, signInWords } from "./plan.ts";
+import { askPlan, onPlan, planFix, planOf, runsOn, signInWords, withPlan } from "./plan.ts";
 import { lookIn, pastedFolder, realFolder, type Program } from "./a-folder.ts";
 import { KEY_NAMES, keyFor } from "./choices.ts";
 import { hasConfig, saveKey, writeConfig } from "./files.ts";
@@ -281,7 +281,7 @@ async function keyCommand(g: Guide, args: Args) {
   const own = now && keyFor(now) && (!given || keyFor(given) === keyFor(now)) ? now : undefined;
   const settings = own ?? given ?? (now ? undefined : PROVIDERS.claude);
   if (!settings) {
-    await g.front.end(onPlan(now!) ? [`${agentName()} uses your Claude plan, so there's no key to change.`, `To use an Anthropic API key instead: run ${ANYWHERE} agent, and type key at the list.`]
+    await g.front.end(withPlan(now!) ? [`${agentName()} uses your ${planOf(now!).plan}, so there's no key to change.`, `To use an ${planOf(now!).key} API key instead: run ${ANYWHERE} agent, and type ${onPlan(now!) ? "key" : "openai"} at the list.`]
       : [`${agentName()} runs on ${makeAgent(now!).label}, which doesn't use a key.`, `To pick another: ${ANYWHERE} agent`]);
     return;
   }
@@ -305,8 +305,9 @@ async function keyCommand(g: Guide, args: Args) {
 async function accessCommand(g: Guide, args: Args) {
   const settings = hasConfig() ? settingsNow() : undefined;
   if (!settings?.folder) { await g.front.end(["Only an agent in a folder has something to allow. Yours can't open files on this Mac.", `To connect one: ${ANYWHERE} ~/its-folder`]); return; }
-  if (onPlan(settings)) {
-    await g.front.end([bold(`${agentName()} is read only in its folder.`), "On a Claude plan it stays that way: with full access, a command could read your Claude sign-in.", `Full access needs an Anthropic API key. To switch: run ${ANYWHERE} agent, and pick its folder again.`]);
+  if (withPlan(settings)) {
+    const { plan, name, key } = planOf(settings);
+    await g.front.end([bold(`${agentName()} is read only in its folder.`), `On a ${plan} it stays that way: with full access, a command could read your ${name} sign-in.`, `Full access needs an ${key} API key. To switch: run ${ANYWHERE} agent, and pick its folder again.`]);
     return;
   }
   const asked = args.words[0];
@@ -473,11 +474,11 @@ async function main() {
   if (first === "line") { process.stdout.write(configModelLine(loadConfig()) + "\n"); return; }
   // The mark of the code that's here, for its doctor to hold the running server's to.
   if (first === "mark") { process.stdout.write(codeMark() + "\n"); return; }
-  // And for its doctor: what's wrong with the Claude Code on this Mac, or when its sign-in ends. Free.
+  // And for its doctor: what's wrong with the program that answers on a plan, or when its sign-in ends. Free.
   if (first === "plan") {
     const settings = settingsNow();
     const answer = await askPlan(settings);
-    process.stdout.write((answer.ok ? ["ok", ...(answer.signInEnds ? [signInWords(answer.signInEnds)] : [])] : ["fix", ...planFix(answer)]).join("\n") + "\n");
+    process.stdout.write((answer.ok ? ["ok", `${planOf(settings).program} is signed in with your plan`, ...(answer.signInEnds ? [signInWords(answer.signInEnds)] : [])] : ["fix", ...planFix(answer, settings)]).join("\n") + "\n");
     return;
   }
   // An agent's program may have things to say while it's checked. They go in a file, not over the page.
@@ -489,12 +490,6 @@ async function main() {
     process.stdout.write(JSON.stringify(next ? await server.tryOut(next, () => {}) : { ok: false, code: "unknown", message: "The switch was left. Start it again." }) + "\n");
     return;
   }
-  // Someone who asked for every agent once keeps seeing them, so "run it again" works as it's said.
-  const every = join(jobs.tools, "all-agents");
-  if (process.env.HALFWILD_ALL_AGENTS === "1") { mkdirSync(jobs.tools, { recursive: true }); writeFileSync(every, ""); }
-  else if (process.env.HALFWILD_ALL_AGENTS !== undefined) rmSync(every, { force: true });
-  else if (existsSync(every)) process.env.HALFWILD_ALL_AGENTS = "1";
-
   const args = parse(rest);
   const shell: Guide["shell"] = {};
   // server/.env was read into this program already. What was in the shell is what's different from it.

@@ -17,8 +17,8 @@ import { clip } from "../log.ts";
 const MAKERS: Record<AgentID, (settings: AgentSettings) => Agent> = { claude, codex, antigravity, api, fake };
 
 /**
- * Whether each way in has answered on a real account. Each is false until the owner's own test
- * of it passes. Setup offers only the ones that are true, unless HALFWILD_ALL_AGENTS=1.
+ * Whether each way in has answered on a real account. Each is false until someone's own test of it
+ * passes, and until then setup offers it with "untested" beside it.
  */
 export const TRIED = {
   "claude-plan": true, // the person's own Claude Code, in a folder or without one. Tried on a Max plan, December 22, 2026

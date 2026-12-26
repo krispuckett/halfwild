@@ -74,7 +74,7 @@ export async function fakeMac({ ready = false, called = "halfwild" } = {}): Prom
     },
     env: (extra = {}) => ({
       HOME: home, USER: "sam", TMPDIR: join(root, "tmp"), PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`, LANG: "en_US.UTF-8", FAKE_MAC: root, HALFWILD_APPLICATIONS: apps,
-      NODE_OPTIONS: `--import ${JSON.stringify(join(root, "net.mjs"))} --no-warnings`, HALFWILD_PACE: "40", HALFWILD_FIRST_PORT: String(ports.first), HALFWILD_ALL_AGENTS: "1", ...extra,
+      NODE_OPTIONS: `--import ${JSON.stringify(join(root, "net.mjs"))} --no-warnings`, HALFWILD_PACE: "40", HALFWILD_FIRST_PORT: String(ports.first), ...extra,
     }),
     end: () => {
       for (const pid of servers(root)) { try { process.kill(pid); } catch { /* gone */ } }

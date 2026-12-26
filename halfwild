@@ -409,14 +409,14 @@ check_server_setup() {
   fi
 }
 
-# The Claude Code on this Mac, when replies come from the person's own plan: free, and no sign-in
-# starts from here (server/guide/plan.ts has the words).
+# The Claude Code or Codex on this Mac, when replies come from the person's own plan: free, and no
+# sign-in starts from here (server/guide/plan.ts has the words).
 check_plan() {
-  [[ $(cfg agent.auth) == plan && $DOCTOR_MODEL != fake ]] || return 0
+  [[ $(cfg agent.auth) == (plan|chatgpt) && $DOCTOR_MODEL != fake ]] || return 0
   local lines=("${(@f)$(cd "$SERVER" && node --no-warnings guide/main.ts plan)}")
-  [[ $lines[1] == ok ]] || { problem "${lines[2]:-Claude Code on this Mac couldn't be asked.}" "${lines[3]:-./halfwild}"; return 1 }
-  ok "Claude Code is signed in with your plan"
-  [[ -z ${lines[2]:-} ]] || note "$lines[2]"
+  [[ $lines[1] == ok ]] || { problem "${lines[2]:-The program that answers couldn't be asked.}" "${lines[3]:-./halfwild}"; return 1 }
+  ok "$lines[2]"
+  [[ -z ${lines[3]:-} ]] || note "$lines[3]"
 }
 
 # The line that says who's calling, for curl to read from its stdin (-H @-). On curl's own command
@@ -447,13 +447,14 @@ check_running() {
   case $code in
     200)
       ok "The server answers on this Mac"
-      # The running server says its model in GET health, and for Claude who pays. Both have to be what's shown above.
+      # The running server says its model in GET health, and for Claude and Codex who pays. Both have to be what's shown above.
       local said=$(health_body $port)
       local running=$(print -r -- "$said" | sed -nE 's/.*"model":"([^"]*)".*/\1/p')
-      if [[ $(agent_id) == claude && ${DOCTOR_MODEL:-} != fake ]]; then
+      if [[ $(agent_id) == (claude|codex) && ${DOCTOR_MODEL:-} != fake ]]; then
         local pays=$(print -r -- "$said" | sed -nE 's/.*"auth":"([^"]*)".*/\1/p') want=$(cfg agent.auth)
         if [[ ${pays:-key} != ${want:-key} && $running != fake ]]; then
-          local -A who=(plan "your Claude plan" key "your Anthropic key")
+          local whose=Anthropic; [[ $(agent_id) == codex ]] && whose=OpenAI
+          local -A who=(plan "your Claude plan" chatgpt "your ChatGPT plan" key "your $whose key")
           problem "The server that's running uses ${who[${pays:-key}]}, and config.json says ${who[${want:-key}]:-$want}." "./halfwild" "It started before that changed, and ./halfwild starts it again."
           return 1
         fi
@@ -1134,8 +1135,6 @@ guide() {
       # It goes on by itself when this command has to hand back.
       local mark=$TOOLS/getting-ready
       mkdir -p "$TOOLS"
-      # Kept for the next run, as guide/main.ts does.
-      [[ ${HALFWILD_ALL_AGENTS:-} == 1 ]] && : > "$TOOLS/all-agents"
       if [[ ! -f $mark ]] || ! kill -0 $(<"$mark") 2>/dev/null; then
         rm -f "$mark.failed"
         ( guide_tools || print -r -- "${GET_WHY:-$why}" > "$mark.failed" ) >/dev/null 2>&1 </dev/null &!

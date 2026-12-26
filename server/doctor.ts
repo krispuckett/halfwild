@@ -15,7 +15,7 @@ import { failure } from "./agents/words.ts";
 import { mac } from "./mac.ts";
 import { keyFor } from "./guide/choices.ts";
 import { savedKey } from "./guide/files.ts";
-import { askPlan, onPlan, planFix, signInWords } from "./guide/plan.ts";
+import { askPlan, planFix, planOf, signInWords, withPlan } from "./guide/plan.ts";
 
 const live = process.argv.includes("--live");
 let problems = 0;
@@ -64,12 +64,12 @@ if (fake) {
   }
 }
 
-if (onPlan(agentSettings(config))) {
-  // Free, and it never leaves this Mac.
+if (withPlan(agentSettings(config))) {
+  // Free: no reply is made.
   const answer = await askPlan(agentSettings(config));
-  if (!answer.ok) fix(...planFix(answer));
+  if (!answer.ok) fix(...planFix(answer, agentSettings(config)));
   else {
-    ok("Claude Code is signed in with your plan");
+    ok(`${planOf(agentSettings(config)).program} is signed in with your plan`);
     if (answer.signInEnds) note(signInWords(answer.signInEnds));
   }
 } else if (live && !fake) {
@@ -126,8 +126,9 @@ if (health.startsWith("200")) {
   ok(local ? "The server answers on this computer" : `The server answers at ${config.host}`);
   try {
     const running = JSON.parse(health.slice(4));
-    const pays = config.agent?.id === "claude" && (onPlan(config.agent) ? "plan" : "key");
-    if (pays && model !== "fake" && running.agent?.auth !== pays) fix(`The running server doesn't use your ${pays === "plan" ? "Claude plan" : "Anthropic key"}, and config.json says it should`, "Restart it: it started before that changed.");
+    const mine = config.agent && ["claude", "codex"].includes(config.agent.id) ? config.agent : undefined;
+    const pays = mine && (withPlan(mine) ? mine.auth : "key");
+    if (pays && model !== "fake" && (running.agent?.auth ?? "key") !== pays) fix(`The running server doesn't use your ${withPlan(mine) ? planOf(mine).plan : "API key"}, and config.json says it should`, "Restart it: it started before that changed.");
     else if (running.model !== model) note(`The running server uses ${running.model}; restart it to use ${model}.`);
     else note(`The running server: ${running.model}`);
   } catch { /* an older server's answer */ }

@@ -17,13 +17,13 @@ import { findClaude, PLAN_MODEL, serversThatStart, STEERS, theirSettings } from 
 import { mac } from "../mac.ts";
 import { hide } from "../log.ts";
 import { hostOf, lookIn, nameFrom, pastedFolder, shown, startMark, type Found, type Program } from "./a-folder.ts";
-import { choices, isTried, keyFor, keyNamed, showAll, type Key } from "./choices.ts";
+import { choices, keyFor, keyNamed, mark, type Choice, type Key } from "./choices.ts";
 import { brand, cleanKey, cleanName, hasConfig, LONGEST_NAME, saveKey, savedKey, schemeFor, setBrand, writeConfig, writePersona } from "./files.ts";
 import { Stopped, type Front } from "./front.ts";
 import * as jobs from "./jobs.ts";
 import * as server from "./our-server.ts";
 import { find, firstName, open, version } from "./this-mac.ts";
-import { onPlan, planLimits, planProblem, runsOn, signInWords } from "./plan.ts";
+import { onChatGPT, onPlan, planLimits, planOf, problemWith, signInWords, withPlan } from "./plan.ts";
 import { ANYWHERE, bold, COMMAND, count, good, list, PRODUCT, quiet, typed as atKeys, warn } from "./words.ts";
 
 export type Guide = {
@@ -61,36 +61,29 @@ export function noServer(): Stopped {
 
 // MARK: Which agent
 
-/** What to type to get at the agents nobody has tried for real, from here or once there's a setup. */
-const ANYWAY = () => bold(`HALFWILD_ALL_AGENTS=1 ${ANYWHERE}${isBegun() ? " agent" : ""}`);
-const NOT_YET = (what: string) => [
-  `${what} is built, and nobody has tried it on a real account yet, so this version leaves it out.`,
-  `To try it anyway: ${ANYWAY()}`,
-];
+const UNTESTED = "Untested means nobody has tried it on a real account yet.";
 
 export async function choose(g: Guide, folder?: string, before?: AgentSettings): Promise<AgentSettings> {
   if (folder !== undefined) return folderAgent(g, folder, before);
-  const local = isTried("local") ? await findLocal().catch(() => []) : [];
+  const local = await findLocal().catch(() => []);
   const all = choices(local.length > 0);
-
-  // With a plan on the list, a key is the quieter way to the same Claude: a word to type.
-  const plan = all.some((c) => c.id === "claude"), byKey = plan && all.some((c) => c.id === "key");
-  const menu = all.filter((c) => c.id !== "key" || !plan);
-  const paid = menu.map((c, i) => (["key", "openai", "gemini"].includes(c.id) ? i + 1 : 0)).filter(Boolean);
+  // A key is the quieter way to an agent that's on the list with a plan: a word to type.
+  const menu = all.filter((c) => !c.typed);
+  const at = (id: Choice["id"]) => menu.findIndex((c) => c.id === id);
   const kept = menu.findIndex((c) => c.settings && keyFor(c.settings) && savedKey(keyFor(c.settings)!.env));
-  // A key that was saved here was a choice already. After that, a Claude Code that's here is the likeliest.
-  const usual = kept >= 0 ? kept : plan && findClaude() ? 0 : -1;
+  // A key that was saved here was a choice already. After that, a program that's here is the likeliest.
+  const usual = kept >= 0 ? kept : findClaude() ? at("claude") : find("codex") ? at("codex") : -1;
   let wrong: string[] = [];
   for (;;) {
     const answer = await g.front.ask({
       at: "agent", flag: "agent", choices: all.map((c) => c.id),
       text: [
         ...wrong, bold("Which AI should answer you?"), "",
-        ...menu.map((c, i) => `  ${i + 1}  ${c.words}${c.id === "local" ? ` (${list(local.map((l) => l.app))})` : ""}`),
+        ...menu.map((c, i) => `  ${i + 1}  ${c.words}${c.id === "local" ? `, in ${list(local.map((l) => l.app))}` : ""}${mark(c.way)}`),
         "",
-        ...(paid.length ? [`${list(paid.map(String))} ${paid.length > 1 ? "bill" : "bills"} each reply. A ${plan ? "" : "Claude, "}ChatGPT or Gemini subscription doesn't cover that.`] : []),
-        ...(byKey ? [quiet("No Claude plan? Type key for Claude on a pay as you go account.")] : []),
-        ...(showAll() ? [] : [quiet("API keys, Codex, Antigravity and a model on this Mac are built, and nobody has tried them on a real account yet."), quiet(`To see them too, stop here and run ${ANYWAY()}`)]),
+        UNTESTED,
+        `${at("gemini") + 1} bills each reply.`,
+        quiet("No plan? Type key for Claude with an API key, or openai for OpenAI with one. Both are untested, and bill each reply."),
       ],
       prompt: `Type a number${usual >= 0 ? `, or press Return for ${usual + 1}` : " and press Return"}:`,
     });
@@ -103,6 +96,7 @@ export async function choose(g: Guide, folder?: string, before?: AgentSettings):
     }
     if (picked.id === "folder") return folderAgent(g, undefined, before);
     if (picked.id === "local") return localModel(g, local);
+    if (picked.id === "codex") return { ...picked.settings!, command: await installed(g, "codex", false) };
     return { ...picked.settings! };
   }
 }
@@ -127,9 +121,9 @@ async function localModel(g: Guide, apps: Awaited<ReturnType<typeof findLocal>>)
 
 // MARK: An agent in a folder
 
-const PROGRAMS: Record<Program, { name: string; command?: string; install?: string; page?: string; way: "claude-plan" | "codex" | "antigravity" }> = {
-  claude: { name: "Claude", way: "claude-plan" },
-  codex: { name: "Codex", command: "codex", install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh", page: "https://learn.chatgpt.com/docs/cli", way: "codex" },
+const PROGRAMS: Record<Program, { name: string; command?: string; install?: string; page?: string; way: Choice["way"]; keyWay?: Choice["way"] }> = {
+  claude: { name: "Claude", way: "claude-plan", keyWay: "claude-folder" },
+  codex: { name: "Codex", command: "codex", install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh", page: "https://learn.chatgpt.com/docs/cli", way: "codex-plan", keyWay: "codex" },
   antigravity: { name: "Antigravity", command: "agy", install: "curl -fsSL https://antigravity.google/cli/install.sh | bash", page: "https://antigravity.google/docs/getting-started/?tab=cli", way: "antigravity" },
 };
 
@@ -160,13 +154,11 @@ async function folderAgent(g: Guide, given: string | undefined, before?: AgentSe
   const folder = realpathSync.native(path);
   const program = await whichProgram(g, folder);
   const how = PROGRAMS[program];
-  if (!isTried(how.way) && !(program === "claude" && isTried("claude-folder"))) throw new Stopped("agent", NOT_YET(`Running ${how.name} in a folder`), `HALFWILD_ALL_AGENTS=1 ${COMMAND}${isBegun() ? " agent" : ""}`);
-
   const command = how.command && (await installed(g, program));
   const found = lookIn(folder, program);
   const same = before?.folder === folder && before.id === program;
   const settings: AgentSettings = { id: program, auth: program === "antigravity" ? "google" : "key", folder, access: "look", ...(command ? { command } : {}) };
-  if (program === "claude") Object.assign(settings, await claudeAccess(g, folder, found, same ? before : undefined));
+  if (program !== "antigravity") Object.assign(settings, await planAccess(g, folder, found, program, command ? await version(command) : "", same ? before : undefined));
   else settings.access = same && before.access === "full" && g.front.keyboard ? "full" : await access(g, folder, found, program, command ? await version(command) : "", undefined);
   if (guarded(folder)) g.front.tell("macOS may ask whether Node can open that folder. Click Allow.");
   const pass = await passKeys(g, onPlan(settings) ? onAPlan(folder, found) : found, settings, same ? before.passEnv ?? [] : []);
@@ -190,7 +182,7 @@ async function whichProgram(g: Guide, folder: string): Promise<Program> {
       text: [
         ...wrong,
         ...(fits.length ? [`${pretty(folder)} is set up for ${list(all.map((p) => PROGRAMS[p].name))}.`] : [`${pretty(folder)} has no CLAUDE.md, AGENTS.md or GEMINI.md yet, so any of these can run there.`]),
-        "", bold("Which one do you use here?"), "", ...all.map((p, i) => `  ${i + 1}  ${PROGRAMS[p].name}`),
+        "", bold("Which one do you use here?"), "", ...all.map((p, i) => `  ${i + 1}  ${PROGRAMS[p].name}${mark(PROGRAMS[p].way)}`),
       ],
       prompt: "Type a number and press Return:",
     });
@@ -201,14 +193,14 @@ async function whichProgram(g: Guide, folder: string): Promise<Program> {
 }
 
 /** Its program's full path. The guide never installs it: it opens the maker's page and waits. */
-async function installed(g: Guide, program: Program): Promise<string> {
+async function installed(g: Guide, program: Program, folder = true): Promise<string> {
   const { name, command, install, page } = PROGRAMS[program];
   const there = find(command!);
   if (there) return there;
   if (jobs.once(`page-${program}`)) await open(page!);
   return g.front.wait({
     at: "install", for: "person", every: 2000,
-    text: [`${bold(`This folder runs on ${name}`)}, and it isn't on this Mac yet.`, "", "I've opened its page. Its own install line, for another Terminal window:", "", `  ${install}`, "", atKeys("I'll go on by myself once it's here.")],
+    text: [folder ? `${bold(`This folder runs on ${name}`)}, and it isn't on this Mac yet.` : `${bold(`${name} isn't on this Mac yet.`)} It's its maker's own program, and you sign in to it yourself.`, "", "I've opened its page. Its own install line, for another Terminal window:", "", `  ${install}`, "", atKeys("I'll go on by myself once it's here.")],
     look: async () => find(command!),
   });
 }
@@ -231,7 +223,11 @@ function starts(f: Found, program: string, first: string): string[] {
   return own ? [`${first} start by themselves when it answers, from your own ${program} settings: ${own}.`] : [];
 }
 
-const GOOGLE_READS = ["People at Google may read what's said through Antigravity.", "To turn that off: open agy, type /config, and switch off Enable Telemetry."];
+const GOOGLE_READS = [
+  "People at Google may read what's said through Antigravity.", "To turn that off: open agy, type /config, and switch off Enable Telemetry.", "",
+  "Google's terms allow running it from another app. Some people have still reported losing their Antigravity access after they did.",
+  `For Gemini without that risk, stop here and pick Gemini with an API key: ${ANYWHERE} agent`,
+];
 
 export const FULL = (name: string) => `${name} can change and delete files here and run commands. Treat this as full access to your Mac account.`;
 
@@ -243,37 +239,39 @@ function onAPlan(folder: string, found: Found): Found {
 const stayOff = (all: boolean) => `Its ${all ? "" : "other "}tool servers stay off until you allow them in your own Claude settings.`;
 
 /**
- * What Claude may do in a folder, which also says whose account answers: a plan is read only
- * (agents/claude/plan.ts says why), and full access needs an API key.
+ * What Claude or Codex may do in a folder, which also says whose account answers: a plan is read
+ * only, since a command could reach the sign-in, and full access needs an API key.
  */
-async function claudeAccess(g: Guide, folder: string, found: Found, before?: AgentSettings): Promise<Pick<AgentSettings, "auth" | "access">> {
-  // A key that was picked for this folder stays, and so does one when it's the only way that's offered.
-  const stays = before?.auth === "key" && !g.front.keyboard;
-  if (stays || !isTried("claude-plan")) return { auth: "key", access: await access(g, folder, found, "claude", "", before?.access) };
-  const plan = onAPlan(folder, found), off = found.servers.length > plan.servers.length, none = !plan.servers.length;
+async function planAccess(g: Guide, folder: string, found: Found, program: "claude" | "codex", version: string, before?: AgentSettings): Promise<Pick<AgentSettings, "auth" | "access">> {
+  const auth = program === "claude" ? "plan" : "chatgpt";
+  const { plan: planName, key } = planOf({ id: program, auth });
+  const { way, keyWay } = PROGRAMS[program];
+  // A key that was picked for this folder stays.
+  if (before?.auth === "key" && !g.front.keyboard) return { auth: "key", access: await access(g, folder, found, program, version, before?.access) };
+  // Only Claude holds a folder's tool servers back on a plan.
+  const plan = program === "claude" ? onAPlan(folder, found) : found, off = found.servers.length > plan.servers.length, none = !plan.servers.length;
   if (!g.front.keyboard) {
     if (off) g.front.tell(stayOff(none));
-    return { auth: "plan", access: await access(g, folder, plan, "claude", "", undefined) };
+    return { auth, access: await access(g, folder, plan, program, version, undefined) };
   }
-  const byKey = isTried("claude-folder");
   let wrong: string[] = [];
   for (;;) {
     const answer = (await g.front.ask({
       at: "access",
       text: [
-        ...wrong, ...foundHere(folder, found, "claude", ""), "", bold("What may it do there, from your phone?"), "",
-        `  1  Read only, with your Claude plan. ${mayRead(found, off && none)}`, ...[...(off ? [stayOff(none)] : []), ...others(plan)].map((l) => `     ${l}`),
-        ...(byKey ? ["  2  Full, with an Anthropic API key, billed for each reply. It can also change files and run commands."] : []),
-        ...startsLines(plan, "claude", byKey ? "Either way, these" : "These"),
-        ...(off && byKey ? startsLines({ ...found, hooks: [] }, "claude", "With an API key, these") : []),
-        ...(byKey ? ["", quiet("For read only with an API key, type key.")] : []),
+        ...wrong, ...foundHere(folder, found, program, version), "", bold("What may it do there, from your phone?"), "",
+        `  1  Read only, with your ${planName}${mark(way)}. ${mayRead(found, off && none)}`, ...[...(off ? [stayOff(none)] : []), ...others(plan)].map((l) => `     ${l}`),
+        `  2  Full, with an ${key} API key, billed for each reply${mark(keyWay)}. It can also change files and run commands.`,
+        ...startsLines(plan, program, "Either way, these"),
+        ...(off ? startsLines({ ...found, hooks: [] }, program, "With an API key, these") : []),
+        "", UNTESTED, quiet("For read only with an API key, type key."),
       ],
-      prompt: byKey ? "Type a number, or press Return for 1:" : "Press Return to allow that:",
+      prompt: "Type a number, or press Return for 1:",
     })).toLowerCase();
-    if (answer === "" || answer === "1") return { auth: "plan", access: "look" };
-    if (byKey && answer === "key") return { auth: "key", access: "look" };
-    if (byKey && answer === "2") return (await fully(g, folder)) ? { auth: "key", access: "full" } : { auth: "plan", access: "look" };
-    wrong = [warn(byKey ? "That wasn't one of the numbers." : "Press Return, or Control-C to stop."), ""];
+    if (answer === "" || answer === "1") return { auth, access: "look" };
+    if (answer === "key") return { auth: "key", access: "look" };
+    if (answer === "2") return (await fully(g, folder)) ? { auth: "key", access: "full" } : { auth, access: "look" };
+    wrong = [warn("That wasn't one of the numbers."), ""];
   }
 }
 
@@ -283,7 +281,7 @@ const mayRead = (f: Found, off = false) => `It reads the folder${off ? "" : " an
 const startsLines = (f: Found, program: Program, first: string) => starts(f, PROGRAMS[program].name, first).flatMap((l, i) => (i ? [l] : ["", l]));
 const foundHere = (folder: string, f: Found, program: Program, version: string) => [
   holds(f) ? `Found your agent in ${bold(pretty(folder))}: ${holds(f)}.` : `Your agent will run in ${bold(pretty(folder))}.`,
-  `It runs on ${`${PROGRAMS[program].name} ${version}`.trim()}.`, ...(program === "antigravity" ? ["", ...GOOGLE_READS] : []),
+  `It runs on ${`${PROGRAMS[program].name} ${version}`.trim()}.${program === "antigravity" ? " Nobody has tried that here on a real account yet." : ""}`, ...(program === "antigravity" ? ["", ...GOOGLE_READS] : []),
 ];
 /** Full access takes the word, typed. */
 const fully = async (g: Guide, folder: string) => (await g.front.ask({ at: "access", text: [warn(FULL(callIt(folder)))], prompt: "Type full to allow that, or press Return for read only:" })).toLowerCase() === "full";
@@ -455,7 +453,7 @@ let signInEnds: Date | undefined;
 export const signInLine = () => signInEnds && signInWords(signInEnds);
 
 /** Said once, when a plan was just picked and it's good. */
-export const planIsHere = (g: Guide, settings: AgentSettings) => { if (onPlan(settings)) g.front.tell(good("Claude Code is on this Mac, and signed in with your plan.")); };
+export const planIsHere = (g: Guide, settings: AgentSettings) => { if (withPlan(settings)) g.front.tell(good(`${planOf(settings).program} is on this Mac, and signed in with your plan.`)); };
 
 /** Gets these settings to where the agent could answer. Everything wrong that a person can fix is fixed here. */
 export async function ready(g: Guide, settings: AgentSettings, fresh = false): Promise<AgentSettings> {
@@ -475,10 +473,10 @@ export async function ready(g: Guide, settings: AgentSettings, fresh = false): P
       if (key) { if (savedKey(key.env) !== value) saveKey(key.env, value!); if (asked) g.front.tell(good(`${provider} knows this key.`)); }
       return settings;
     }
-    // Claude's own program is the person's to mend, so this names the step and stops.
-    if (onPlan(settings)) {
-      const [what, how, command] = planProblem(answer);
-      throw new Stopped("claude", [warn(what), "", ...(command ? [`${how}:`, "", `  ${command}`] : [how]), ...thenAgain(settings)]);
+    // A program that answers on a plan is the person's to mend, so this names the step and stops.
+    if (withPlan(settings)) {
+      const [what, how, command] = problemWith(settings, answer);
+      throw new Stopped(settings.id, [warn(what), "", ...(command ? [`${how}:`, "", `  ${command}`] : [how]), ...thenAgain(settings)]);
     }
     const words = atMac(failure(answer.code, { agent, name, mac }, answer.variant).message);
     const again = (at: string, text: string[]) => g.front.ask({ at, text, prompt: "Press Return to try again:", person: { say: "Then run it again.", wait: 60 } });
@@ -610,11 +608,11 @@ export async function claudeParts(g: Guide, settings: AgentSettings) {
 }
 
 /** Whether a reply costs the person anything, so the first one waits for a yes. */
-export const hasPrice = (settings: AgentSettings) => Boolean(keyFor(settings)) || onPlan(settings);
+export const hasPrice = (settings: AgentSettings) => Boolean(keyFor(settings)) || withPlan(settings);
 
 /** What the short hello is for, and what replies cost, before anyone pays for one. */
 function beforeHello(name: string, provider: string, settings: AgentSettings, why: "first" | "key" | "switch" | "practice"): string[] {
-  if (onPlan(settings)) return [
+  if (withPlan(settings)) return [
     why === "first" ? `Next, ${name} says one short hello to this Mac, and one to your phone.`
       : `${name} says one short hello to this Mac${why === "key" ? "." : ` on the new agent. Your phone stays on the old one until that works.${why === "practice" ? ` Then ${name} says one there too.` : ""}`}`,
     ...planLimits(settings), `Replies stop at ${dailyReplies()} a day. To change that: ${ANYWHERE} limit 50`,
@@ -695,9 +693,9 @@ export async function mend(g: Guide, { code, message }: { code: string; message:
     await g.front.ask({ at: "credit", text: [warn("The key works, and the account has no credit."), "", `I've opened its billing page: ${key.billing.replace("https://", "")}. Add a little there.`], prompt: "Press Return when it's added:", person: { say: "Then run it again.", wait: 60 } });
     return settings;
   }
-  if (code === "auth" && onPlan(settings)) {
-    await ready(g, settings); // stops with what's wrong and how to mend it, when Claude knows
-    throw new Stopped("claude", [warn(atMac(message)), ...thenAgain(settings)]);
+  if (code === "auth" && withPlan(settings)) {
+    await ready(g, settings); // stops with what's wrong and how to mend it, when the program knows
+    throw new Stopped(settings.id, [warn(atMac(message)), ...thenAgain(settings)]);
   }
   if (code === "model" && onPlan(settings)) {
     const { model } = makeAgent(settings);

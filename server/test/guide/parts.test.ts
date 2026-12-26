@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { lookIn, nameFrom, pastedFolder, shown, startMark, tomlServers } from "../../guide/a-folder.ts";
-import { choices, keyFor } from "../../guide/choices.ts";
+import { choices, keyFor, mark } from "../../guide/choices.ts";
 import { cleanName, schemeFor } from "../../guide/files.ts";
 import { Agent, Needed, spoken } from "../../guide/front.ts";
 import { parse } from "../../guide/main.ts";
@@ -167,22 +167,16 @@ test("a failed build says why: its errors, or the last words of one that never s
   assert.deepEqual(whyItFailed(""), []);
 });
 
-test("the menu has only what's been tried, and every way in uses the right key", () => {
-  const before = process.env.HALFWILD_ALL_AGENTS;
-  try {
-    process.env.HALFWILD_ALL_AGENTS = "1";
-    assert.deepEqual(choices(true).map((c) => c.id), ["claude", "key", "openai", "gemini", "practice", "folder", "local"]);
-    assert.deepEqual(choices(false).map((c) => c.id), ["claude", "key", "openai", "gemini", "practice", "folder"]);
-    assert.deepEqual(choices(false)[0].settings, { id: "claude", auth: "plan" }, "the first choice is the Claude they have");
-    assert.ok(!choices(true).some((c) => /chatgpt/i.test(c.words)), "nothing promises ChatGPT until it ships");
-    delete process.env.HALFWILD_ALL_AGENTS;
-    assert.deepEqual(choices(true).filter((c) => c.tried.every((t) => !TRIED[t])), []);
-    assert.deepEqual(choices(true).map((c) => c.id), ["claude", "practice", "folder"], "their own Claude comes first");
-  } finally { if (before === undefined) delete process.env.HALFWILD_ALL_AGENTS; else process.env.HALFWILD_ALL_AGENTS = before; }
+test("the menu has every way in, marks what nobody has tried, and uses the right key", () => {
+  assert.deepEqual(choices(true).map((c) => c.id), ["claude", "codex", "gemini", "practice", "folder", "local", "key", "openai"]);
+  assert.ok(!choices(false).some((c) => c.id === "local"), "a model on this Mac only when an app with one is open");
+  assert.deepEqual(choices(false).slice(0, 2).map((c) => c.settings), [{ id: "claude", auth: "plan" }, { id: "codex", auth: "chatgpt" }], "plans come first");
+  assert.deepEqual(choices(true).filter((c) => c.typed).map((c) => c.id), ["key", "openai"]);
+  for (const c of choices(true)) assert.equal(mark(c.way), !c.way || TRIED[c.way] ? "" : " (untested)", c.id);
   assert.equal(keyFor({ id: "claude" })?.env, "ANTHROPIC_API_KEY");
   assert.equal(keyFor({ id: "codex", auth: "key" })?.env, "OPENAI_API_KEY");
   assert.equal(keyFor({ id: "api", provider: "gemini" })?.env, "GEMINI_API_KEY");
-  for (const none of [{ id: "fake" }, { id: "claude", auth: "plan" }, { id: "api", provider: "local", auth: "none" }, { id: "antigravity", auth: "google" }] as const) assert.equal(keyFor(none), undefined);
+  for (const none of [{ id: "fake" }, { id: "claude", auth: "plan" }, { id: "codex", auth: "chatgpt" }, { id: "api", provider: "local", auth: "none" }, { id: "antigravity", auth: "google" }] as const) assert.equal(keyFor(none), undefined);
 });
 
 test("with nobody at the keyboard an answer is used once, passed on until it's kept, and never asked for", async () => {
@@ -314,6 +308,7 @@ test("./halfwild doctor knows whose key each agent uses", { skip: process.platfo
     assert.equal(facts({ id: "claude", auth: "key" }), "claude|ANTHROPIC_API_KEY Anthropic sk-ant-||sk-ant-one");
     assert.equal(facts({ id: "claude", auth: "plan" }), "claude|||", "a plan has no key, and a saved one isn't its");
     assert.equal(facts({ id: "codex", auth: "key" }), "codex|OPENAI_API_KEY OpenAI sk-||from-the-shell");
+    assert.equal(facts({ id: "codex", auth: "chatgpt" }), "codex|||", "a ChatGPT plan has no key either");
     assert.equal(facts({ id: "api", provider: "gemini", model: "gemini-helium" }), "api|GEMINI_API_KEY Google A|gemini-helium|AIza-two");
     assert.equal(facts({ id: "api", provider: "local", auth: "none" }), "api|||");
     assert.equal(facts({ id: "antigravity", auth: "google" }), "antigravity|||");
