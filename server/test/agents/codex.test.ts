@@ -19,6 +19,10 @@ import { TOOL_SERVER } from "../../agents/tool-server.ts";
 import type { AgentEvent, Turn } from "../../agents/agent.ts";
 import type { AgentSettings } from "../../config.ts";
 
+// A test that forgets to name its stand-in finds this, and never the real Codex with the person's sign-in.
+process.env.PATH = "/usr/bin:/bin";
+process.env.HOME = realpathSync.native(temp("halfwild home"));
+
 const KEY = "sk-proj-only-for-this-test-1234";
 const answering = (status: number, body = "{}") => (async () => new Response(body, { status })) as unknown as typeof fetch;
 const newFolder = () => realpathSync.native(temp("halfwild garden"));
@@ -204,14 +208,13 @@ test("the check: a wrong key, a model OpenAI doesn't have, no internet, and a ke
   assert.deepEqual([asked.url, asked.method, asked.headers.authorization], ["https://api.openai.com/v1/models/gpt-x", undefined, `Bearer ${KEY}`]);
 });
 
-test("the check: no Codex, one that's too old, no folder, and a ChatGPT sign-in, which isn't built", async () => {
+test("the check: no Codex, one that's too old, and no folder", async () => {
   const folder = newFolder();
   const check = (settings: Partial<AgentSettings>) => codex({ id: "codex", folder, ...settings }, { key: () => KEY, fetch: answering(200) }).check(AbortSignal.timeout(5000));
   await assert.rejects(check({ command: "/nowhere/codex" }), { code: "not_installed", variant: undefined });
   const old = play("ready", folder, (lines) => lines.map((l) => JSON.parse(JSON.stringify(l).replace("0.179.0", "0.150.2"))));
   await assert.rejects(check({ command: old.command }), { code: "not_installed", variant: "old" });
   assert.equal(((await check({ folder: null })) as any).code, "no_folder");
-  assert.equal(((await check({ auth: "chatgpt" })) as any).variant, "not_built");
 });
 
 // MARK: Turns
