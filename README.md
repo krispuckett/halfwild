@@ -9,10 +9,10 @@ Halfwild is open source, and it lets you connect the agent of your choice to a b
 It’s free, and it comes as is. I’ll push updates here and there, but I don’t offer support for it. Your coding agent can help you make your own version.
 
 <p>
-  <img src="docs/images/new-thread.png" width="200" alt="A new thread: a wren on its twig in a wood, lit by the hour, with three starters below it">
-  <img src="docs/images/reply.png" width="200" alt="A reply in a thread with a choice card: three buttons, and a tap sends one as the next message">
-  <img src="docs/images/checklist.png" width="200" alt="A checklist card in a thread">
-  <img src="docs/images/threads.png" width="200" alt="The threads panel with pinned and recent threads">
+  <img src="docs/images/new-thread.png" width="23%" alt="A new thread: a wren on its twig in a wood, lit by the hour, with three starters below it">
+  <img src="docs/images/reply.png" width="23%" alt="A reply in a thread with a choice card: three buttons, and a tap sends one as the next message">
+  <img src="docs/images/checklist.png" width="23%" alt="A checklist card in a thread">
+  <img src="docs/images/threads.png" width="23%" alt="The threads panel with pinned and recent threads">
 </p>
 
 You talk to your agent in threads, one for each thing you’re working on. Tell it your reminders, your to-dos, anything in your head, and it keeps the list. It can plan your day and look at photos, and you can talk to it hands-free once you turn that on in Settings. There are eight pixel art animals to pick from, and yours moves around the Dynamic Island while you’re in the app waiting on an answer.
