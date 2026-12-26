@@ -188,7 +188,7 @@ Your coding agent can do any of these for you. Run `./halfwild sim` afterward an
 
 ## On Windows or Linux
 
-You need a Mac with Xcode to build the app, but the server runs on Linux. Install Node 22.18 or newer from [nodejs.org](https://nodejs.org), then:
+You need a Mac with Xcode to build the app, but the server runs on Linux. Setup there uses Claude with an Anthropic API key, and you pay for each reply. For free practice replies, type `npm run setup -- --model fake` as the third line instead. Install Node 22.18 or newer from [nodejs.org](https://nodejs.org), then:
 
 ```
 cd server

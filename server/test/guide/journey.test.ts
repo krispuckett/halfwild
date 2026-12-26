@@ -790,6 +790,38 @@ test("Codex in a folder is read only on a ChatGPT plan, and full access goes by 
   assert.match((await person(mac, [], [])).out, /Agent {5}Codex with your plan, .*read only in ~\/robin\n/);
 }));
 
+test("a coding agent's next command names the folder again, even when the iPhone is asked about first", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.add("codex");
+  codexSays(mac, CHATGPT);
+  mac.folder("robin", { "AGENTS.md": "# Robin" });
+  const { need } = await coder(mac, ["~/robin"]);
+  assert.equal(need.at, "iphone");
+  assert.match(need.then, /--folder ".*\/robin" --iphone/);
+  assert.equal((await coder(mac, following(need.then, "yes"))).need.at, "trust");
+}));
+
+test("a new key for a Codex that has moved saves where it is now", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.add("codex");
+  mac.folder("robin", { "AGENTS.md": "# Robin" });
+  const { code, out } = await person(mac, ["~/robin"], [FIRST[0], [/for 1: $/, "key"], [/^Key: $/m, KEY], [/for Robin: $/, ""], [/when you're ready: $/, ""], FIRST[9]]);
+  assert.equal(code, 0, out);
+  setAgent(mac, { ...config(mac).agent, command: "/gone/bin/codex" });
+  const key = await person(mac, ["key"], [[/^Key: $/m, KEY.replace("4f2a", "9d9d")], [/when you're ready: $/, ""]]);
+  assert.equal(key.code, 0, key.out);
+  assert.match(key.out, /Robin uses it from now on\./);
+  assert.ok(existsSync(config(mac).agent.command));
+}));
+
+test("a Claude folder that goes from a key to a plan says which tool stops working", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.folder("garden", { "CLAUDE.md": "x", ".mcp.json": JSON.stringify({ mcpServers: { beds: { command: "npx", env: { AT: "${ANTHROPIC_BASE_URL}" } } } }) });
+  mkdirSync(join(mac.home, ".claude"), { recursive: true });
+  writeFileSync(join(mac.home, ".claude/settings.json"), JSON.stringify({ permissions: { allow: ["mcp__beds"] } }));
+  await practicing(mac);
+  setAgent(mac, { id: "claude", auth: "key", folder: join(mac.home, "garden"), access: "look", passEnv: ["ANTHROPIC_BASE_URL"] });
+  const { out } = await person(mac, ["agent", "~/garden"], [[/press Return for 1: $/, "1"]], { until: [/when you're ready: $/, "SIGINT"] });
+  assert.match(out, /beds asks for ANTHROPIC_BASE_URL, and Claude never hands that key on, so beds won't work from your phone\./);
+}));
+
 test("when Claude Code stops being good later, ./halfwild says so and stops, and picks up once it's mended", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   await practicing(mac);
   setAgent(mac, { id: "claude", auth: "plan" });
@@ -1343,7 +1375,7 @@ test("a coding agent's yes for a folder is for what was shown: a folder that cha
 test("setup offers Claude, Codex and Gemini side by side, and says which nobody has tried for real", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   const { out } = await person(mac, [], [FIRST[0]], { until: [/Type a number.*: $/, "SIGINT"] });
   assert.match(out, /  1  Claude, with your Claude plan, like Pro or Max\n  2  Codex, with your ChatGPT plan, like Plus or Pro \(untested\)\n  3  Gemini, with a Google API key \(untested\)\n  4  Practice replies, free, to see it work first\n  5  An agent I already have, in a folder \(Claude, Codex or Antigravity\)\n/);
-  assert.match(out, /Untested means nobody has tried it on a real account yet\.\n3 bills each reply\.\n/);
+  assert.match(out, /Untested means nobody has tried it on a real account yet\.\n3 bills each reply once billing is on for your key\.\n/);
 }));
 
 test("the halfwild script gets its own Node and packages first, and says so to whoever's there", onMac, () => on(fakeMac(), async (mac) => {

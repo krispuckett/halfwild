@@ -212,8 +212,8 @@ function apnsFromFlags(before: ApnsConfig | undefined): ApnsConfig {
 
 const existing: Config | null = hasConfig() ? JSON.parse(readFileSync(file("config.json"), "utf8")) : null;
 if (existing && "key" in flags && withPlan(agentSettings(existing, {}))) {
-  const { plan, key, name } = planOf(agentSettings(existing, {}));
-  stop(`${existing.name} uses your ${plan}, so there's no key to change.`, `To use an ${key} API key instead: run ./halfwild agent, and type ${name === "Codex" ? "openai" : "key"} at the list.`);
+  const { plan, key, name } = planOf(agentSettings(existing, {})), { folder } = agentSettings(existing, {});
+  stop(`${existing.name} uses your ${plan}, so there's no key to change.`, `To use an ${key} API key instead: run ./halfwild agent, ${folder ? "pick its folder again, and type key" : `and type ${name === "Codex" ? "openai" : "key"} at the list`}.`);
 }
 const apns = "apns" in flags ? apnsFromFlags(existing?.apns) as ApnsConfig & { source: string } : undefined;
 const changes: string[] = [];

@@ -20,7 +20,7 @@ export const halfwildFolders = () => [...new Set([serverDir, home].flatMap((p) =
 export function codexSignIns(): string[] {
   const homes = [join(process.env.HOME || homedir(), ".codex"), process.env.CODEX_HOME].filter((h) => h !== undefined && isAbsolute(h)) as string[];
   const real = (path: string) => { try { return realpathSync.native(path); } catch { return path; } };
-  return [...new Set(homes.flatMap((h) => ["auth.json", ".env"].flatMap((f) => [join(h, f), join(real(h), f), real(join(h, f))])))];
+  return [...new Set(homes.flatMap((h) => ["auth.json", ".env"].flatMap((f) => [join(h, f), join(real(h), f), real(join(h, f))])).flatMap(bothPaths))];
 }
 
 /** A folder by what it is on the disk, whichever path led to it. */

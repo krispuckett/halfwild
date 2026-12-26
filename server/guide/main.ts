@@ -103,7 +103,7 @@ function folderFrom(g: Guide, args: Args): string | undefined {
   const typed = args.words[0] ?? args.flags.get("folder");
   if (!typed) { args.flags.delete("folder"); return undefined; }
   const folder = realFolder(resolve(pastedFolder(typed)));
-  if (g.front.keyboard) args.flags.delete("folder"); else args.flags.set("folder", folder);
+  if (g.front.keyboard) args.flags.delete("folder"); else { args.flags.set("folder", folder); g.front.given?.("folder"); }
   return folder;
 }
 
@@ -294,7 +294,9 @@ async function keyCommand(g: Guide, args: Args) {
   writeFileSync(mark, String(process.pid));
   process.once("exit", () => rmSync(mark, { force: true }));
   process.env[keyFor(settings)!.env] = "";
-  await ready(g, settings, true);
+  const checked = await ready(g, settings, true);
+  // Its program may have been found somewhere new.
+  if (own && JSON.stringify(checked) !== JSON.stringify(own)) await save(checked);
   if (own && isBegun() && (await server.health())) {
     await server.restart();
     await prove(g);

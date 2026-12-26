@@ -86,7 +86,7 @@ export async function choose(g: Guide, folder?: string, before?: AgentSettings):
         ...menu.map((c, i) => `  ${i + 1}  ${c.words}${c.id === "local" ? `, in ${list(local.map((l) => l.app))}` : ""}${mark(c.way)}`),
         "",
         UNTESTED,
-        `${at("gemini") + 1} bills each reply.`,
+        `${at("gemini") + 1} bills each reply once billing is on for your key.`,
         quiet("No plan? Type key for Claude with an API key, or openai for OpenAI with one. Both are untested, and bill each reply."),
       ],
       prompt: `Type a number${usual >= 0 ? `, or press Return for ${usual + 1}` : " and press Return"}:`,
@@ -336,13 +336,15 @@ async function passKeys(g: Guide, found: Found, settings: AgentSettings, already
   for (const s of found.servers) for (const need of s.needs) names.set(need, [...(names.get(need) ?? []), s.name]);
   for (const [need, users] of names) {
     const who = list([...new Set(users)]);
-    if (already.includes(need) && !(onChatGPT(settings) && CODEX_STEERS.test(need))) { pass.push(need); continue; }
+    // A plan never passes these on, whatever was allowed while a key answered.
+    const kept = (onChatGPT(settings) && CODEX_STEERS.test(need)) || (onPlan(settings) && STEERS.test(need));
+    if (already.includes(need) && !kept) { pass.push(need); continue; }
     const flag = `pass-${need.toLowerCase().replace(/_/g, "-")}`;
     const saved = savedKey(need);
     const value = saved ?? (g.shell[need] || process.env[need]);
     const paid = keyNamed(need);
-    if (onChatGPT(settings) && CODEX_STEERS.test(need)) { g.front.tell(warn(`${who} asks for ${need}, and on a ChatGPT plan Codex never gets that key, so ${who} won't work from your phone.`)); continue; }
-    if (settings.id === "claude" && (paid === keyFor({ id: "claude" }) || (onPlan(settings) && STEERS.test(need)))) { g.front.tell(warn(`${who} asks for ${need}, and Claude never hands that key on, so ${who} won't work from your phone.`)); continue; }
+    if (kept && onChatGPT(settings)) { g.front.tell(warn(`${who} asks for ${need}, and on a ChatGPT plan Codex never gets that key, so ${who} won't work from your phone.`)); continue; }
+    if (settings.id === "claude" && (paid === keyFor({ id: "claude" }) || kept)) { g.front.tell(warn(`${who} asks for ${need}, and Claude never hands that key on, so ${who} won't work from your phone.`)); continue; }
     if (paid) {
       if (!value) { g.front.tell(warn(`${who} asks for ${need}, your ${paid.provider} key, and it isn't on this Mac. It won't work from your phone.`)); continue; }
       const answer = await g.front.ask({

@@ -66,7 +66,10 @@ if (fake) {
 
 if (withPlan(agentSettings(config))) {
   // Free: no reply is made.
-  const answer = await askPlan(agentSettings(config));
+  // Its program may have things to say while it's asked. They don't belong on this page.
+  const say = console.log;
+  console.log = () => {};
+  const answer = await askPlan(agentSettings(config)).finally(() => { console.log = say; });
   if (!answer.ok) fix(...planFix(answer, agentSettings(config)));
   else {
     ok(`${planOf(agentSettings(config)).program} is signed in with your plan`);

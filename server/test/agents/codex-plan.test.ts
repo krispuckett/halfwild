@@ -240,6 +240,12 @@ test("in a folder that leads to ~/.codex, the sign-in there is never read", asyn
     assert.equal(read.success, false);
     assert.doesNotMatch(read.text, /made-up/);
     assert.equal((await readTool(folder, "search_files", { words: "made-up" })).text.split("\n").length, 1, "only the other file by that name");
+    // The same disk, by its other path.
+    const other = "/System/Volumes/Data" + folder;
+    if (existsSync(other)) {
+      assert.equal((await readTool(other, "read_file", { path: "codex/auth.json" })).success, false);
+      assert.equal((await readTool(other, "search_files", { words: "made-up" })).text.split("\n").length, 1);
+    }
     assert.equal((limits(true) as any).filesystem[join(folder, "codex", "auth.json")], "deny");
   } finally { process.env.HOME = home; }
 });

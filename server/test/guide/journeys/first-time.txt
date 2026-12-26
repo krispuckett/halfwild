@@ -22,7 +22,7 @@ Which AI should answer you?
   5  An agent I already have, in a folder (Claude, Codex or Antigravity)
 
 Untested means nobody has tried it on a real account yet.
-3 bills each reply.
+3 bills each reply once billing is on for your key.
 No plan? Type key for Claude with an API key, or openai for OpenAI with one. Both are untested, and bill each reply.
 Type a number, or press Return for 1:
 

@@ -35,7 +35,7 @@ Three things need their yes in this chat, each time, after they've read `say`:
 - **`--trust-folder`** lets a folder's tool servers and hooks start by themselves. `starts` lists them, with `yours` on the ones from their own settings. Show them that list. The value stands for exactly what it shows, so when something changes you're asked again.
 - **`--pass-<name>`** gives one of their keys to a folder's tools.
 
-Some things only they can do, and Halfwild opens the right window for each: pasting a key (never ask for one in the chat), and choosing full access. Signing in to Claude, Codex, Antigravity, Xcode and Tailscale, and everything on the iPhone, is theirs too.
+Some things only they can do. Halfwild opens a window for pasting a key (never ask for one in the chat), and for choosing full access when a folder's agent already runs on a key or Antigravity. On a Claude or ChatGPT plan no window opens: they run `./halfwild agent` in Terminal themselves, pick the folder again, and choose Full. Signing in to Claude, Codex, Antigravity, Xcode and Tailscale, and everything on the iPhone, is theirs too.
 
 Halfwild doesn't favor one agent. Ask which they use, and set up that one. Only Claude on a plan and practice replies have answered on a real account so far (`TRIED` in `server/agents/index.ts`). The menu marks the rest "(untested)", so tell them that before they pick one. `--agent` takes `claude`, `codex`, `gemini`, `practice`, `folder`, `key` (Claude with an API key) and `openai` (OpenAI with one), and `local` when an app with a model is open.
 
@@ -95,7 +95,7 @@ Codex answers in one of two ways, both through `codex app-server`, the way in th
 |---|---|---|
 | Missing | `codex` isn't in PATH, `~/.local/bin` or Homebrew's folders | Get it from learn.chatgpt.com/docs/cli and sign in to it with ChatGPT |
 | Too old | `codex --version` is under `OLDEST` in `codex.ts` | Update it the way it came: `./halfwild` says which command |
-| Signed out, or run out | `codex login status` says so | `codex login` |
+| Signed out, or run out | `./halfwild` says which. `codex login status` only looks for a saved sign-in, so it can say "Logged in" for one that has run out | `codex login` |
 | Signed out, and they say it isn't | Their shell sets `CODEX_HOME`. Halfwild uses `~/.codex` | `env -u CODEX_HOME codex login` |
 | Billed | It's signed in with an API key | `codex login`, with ChatGPT |
 | A work or school plan | Usage-based Business, Edu, Enterprise, or a plan Halfwild doesn't know. Many of those bill for each reply | `codex login`, with a plan of their own |
