@@ -24,7 +24,8 @@ export const TRIED = {
   "claude-plan": true, // the person's own Claude Code, in a folder or without one. Tried on a Max plan, December 22, 2026
   claude: false, // with an API key, not tried on a real account yet
   "claude-folder": false, // with an API key, not tried on a real account yet
-  codex: false, // not tried on a real account yet
+  "codex-plan": false, // the person's own Codex, signed in with ChatGPT, not tried on a real account yet
+  codex: false, // with an API key, not tried on a real account yet
   antigravity: false, // not tried on a real account yet
   openai: false, // not tried on a real account yet
   gemini: false, // not tried on a real account yet
