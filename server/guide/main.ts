@@ -281,7 +281,7 @@ async function keyCommand(g: Guide, args: Args) {
   const own = now && keyFor(now) && (!given || keyFor(given) === keyFor(now)) ? now : undefined;
   const settings = own ?? given ?? (now ? undefined : PROVIDERS.claude);
   if (!settings) {
-    await g.front.end(withPlan(now!) ? [`${agentName()} uses your ${planOf(now!).plan}, so there's no key to change.`, `To use an ${planOf(now!).key} API key instead: run ${ANYWHERE} agent, and type ${onPlan(now!) ? "key" : "openai"} at the list.`]
+    await g.front.end(withPlan(now!) ? [`${agentName()} uses your ${planOf(now!).plan}, so there's no key to change.`, `To use an ${planOf(now!).key} API key instead: run ${ANYWHERE} agent, ${now!.folder ? "pick its folder again, and type key" : `and type ${onPlan(now!) ? "key" : "openai"} at the list`}.`]
       : [`${agentName()} runs on ${makeAgent(now!).label}, which doesn't use a key.`, `To pick another: ${ANYWHERE} agent`]);
     return;
   }
@@ -471,9 +471,11 @@ async function frontFor(args: Args, verb: string): Promise<Front> {
 async function main() {
   const [first, ...rest] = process.argv.slice(2);
   // For the halfwild script: the line that names the model.
-  if (first === "line") { process.stdout.write(configModelLine(loadConfig()) + "\n"); return; }
+  if (first === "line") { process.stdout.write(configModelLine(loadConfig(), process.env) + "\n"); return; }
   // The mark of the code that's here, for its doctor to hold the running server's to.
   if (first === "mark") { process.stdout.write(codeMark() + "\n"); return; }
+  // An agent's program may have things to say while it's checked. They go in a file, not over the page.
+  console.log = console.error = (...words: unknown[]) => { mkdirSync(jobs.tools, { recursive: true }); appendFileSync(join(jobs.tools, "guide.log"), words.join(" ") + "\n", { mode: 0o600 }); };
   // And for its doctor: what's wrong with the program that answers on a plan, or when its sign-in ends. Free.
   if (first === "plan") {
     const settings = settingsNow();
@@ -481,8 +483,6 @@ async function main() {
     process.stdout.write((answer.ok ? ["ok", `${planOf(settings).program} is signed in with your plan`, ...(answer.signInEnds ? [signInWords(answer.signInEnds)] : [])] : ["fix", ...planFix(answer, settings)]).join("\n") + "\n");
     return;
   }
-  // An agent's program may have things to say while it's checked. They go in a file, not over the page.
-  console.log = console.error = (...words: unknown[]) => { mkdirSync(jobs.tools, { recursive: true }); appendFileSync(join(jobs.tools, "guide.log"), words.join(" ") + "\n", { mode: 0o600 }); };
   // For a coding agent's run, as a job: one real reply, answered as a line of JSON.
   if (first === "proof") { process.stdout.write(JSON.stringify(await server.proof(() => {})) + "\n"); return; }
   if (first === "trial") {

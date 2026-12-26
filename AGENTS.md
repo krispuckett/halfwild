@@ -31,7 +31,7 @@ Run `./halfwild` in this folder, or `./halfwild <path>` with the folder of an ag
 
 Three things need their yes in this chat, each time, after they've read `say`:
 
-- **`--hello`** makes a real reply. It uses their Claude or ChatGPT plan's limits, or bills their key: `say` has which.
+- **`--hello`** makes a real reply. It uses their Claude or ChatGPT plan's limits or Antigravity's quota, or bills their key: `say` has which.
 - **`--trust-folder`** lets a folder's tool servers and hooks start by themselves. `starts` lists them, with `yours` on the ones from their own settings. Show them that list. The value stands for exactly what it shows, so when something changes you're asked again.
 - **`--pass-<name>`** gives one of their keys to a folder's tools.
 
@@ -86,7 +86,7 @@ The tests use a stand-in for the program (`test/agents/claude-stand-in.ts`), so 
 
 Codex answers in one of two ways, both through `codex app-server`, the way in that OpenAI publishes for other apps. `agent.auth` in `server/config.json` says which. Nobody has tried either on a real account yet.
 
-- **`chatgpt`**. The person's own `codex` program, run unchanged, with the ChatGPT sign-in they made in it. Halfwild asks it whose account would answer before each message, which is free, and anything but a personal plan stops there. No key or token is passed to it, even when the shell has one. It works with no folder, and in a folder it's read only, because a command could reach the sign-in.
+- **`chatgpt`**. The person's own `codex` program, run unchanged, with the ChatGPT sign-in they made in it. Halfwild asks it whose account would answer before each message, which is free, and anything but a plan with limits of its own stops there. No key or token is passed to it, even when the shell has one. It works with no folder, and in a folder it's read only, because a command could reach the sign-in.
 - **`key`**. The same program with the person's OpenAI API key from `server/.env`, in a folder only. Each reply is billed, and their Codex sign-in isn't touched. This is the way to full access.
 
 **Signing in is theirs alone here too.** Never run `codex login` or `codex logout` for them, and never read `~/.codex`. OpenAI's page on app-server says who may use it this way and can change: learn.chatgpt.com/docs/app-server.
@@ -98,7 +98,7 @@ Codex answers in one of two ways, both through `codex app-server`, the way in th
 | Signed out, or run out | `codex login status` says so | `codex login` |
 | Signed out, and they say it isn't | Their shell sets `CODEX_HOME`. Halfwild uses `~/.codex` | `env -u CODEX_HOME codex login` |
 | Billed | It's signed in with an API key | `codex login`, with ChatGPT |
-| A work or school plan | Business, Edu, Enterprise, or a plan Halfwild doesn't know. Many of those bill for each reply | `codex login`, with a plan of their own |
+| A work or school plan | Usage-based Business, Edu, Enterprise, or a plan Halfwild doesn't know. Many of those bill for each reply | `codex login`, with a plan of their own |
 | Pointed elsewhere | Settings that someone else manages on this Mac send Codex to another address | Ask whoever manages it |
 | Limit used up | The reply says so, with the time it comes back when Codex gives one | Wait, or `./halfwild agent` |
 

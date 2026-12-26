@@ -2,7 +2,7 @@
 
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { home, serverDir } from "../config.ts";
 import type { Check } from "./agent.ts";
 
@@ -15,6 +15,13 @@ const bothPaths = (real: string) => [real, ...(existsSync(DATA + real) ? [DATA +
 
 /** Halfwild's own folders, by every path that leads there: the keys, every message, and what the agent is allowed. */
 export const halfwildFolders = () => [...new Set([serverDir, home].flatMap((p) => bothPaths(realpathSync.native(p))))];
+
+/** The person's own Codex sign-in and keys, by every path that leads there. */
+export function codexSignIns(): string[] {
+  const homes = [join(process.env.HOME || homedir(), ".codex"), process.env.CODEX_HOME].filter((h) => h !== undefined && isAbsolute(h)) as string[];
+  const real = (path: string) => { try { return realpathSync.native(path); } catch { return path; } };
+  return [...new Set(homes.flatMap((h) => ["auth.json", ".env"].flatMap((f) => [join(h, f), join(real(h), f), real(join(h, f))])))];
+}
 
 /** A folder by what it is on the disk, whichever path led to it. */
 function idOf(path: string): string {

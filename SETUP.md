@@ -2,7 +2,7 @@
 
 The line in the README walks you through all of this. Come here if you get stuck or want to change something.
 
-You can also open this folder in Claude Code or Codex and say “help me get Halfwild on my phone.” It does what it can and tells you when it needs you.
+You can also open this folder in your coding agent, like Claude Code, Codex, or Antigravity, and say “help me get Halfwild on my phone.” It does what it can and tells you when it needs you.
 
 ## Start
 
@@ -12,12 +12,12 @@ Open Terminal (press Command-Space and type `Terminal`), paste the line under St
 ~/halfwild/halfwild
 ```
 
-The rest of this page writes that as `./halfwild`, which works after you run `cd ~/halfwild`. If you put the folder somewhere else, use that path.
+For every other command on this page, type `cd ~/halfwild` and press Return first. Then `./halfwild` works. If you put the folder somewhere else, use that path.
 
 You’ll have to do a few things yourself:
 
 1. **Xcode.** Get it from the App Store, agree to the license, and sign in with your Apple Account. It’s the longest download, so it starts first.
-2. **Your agent.** Pick who answers. If it’s Claude Code or Codex, get it on your Mac and sign in to it first.
+2. **Your agent.** Pick who answers. For Claude or Codex on your plan, get the program on your Mac and sign in to it first. For a key, setup opens the page where you make one. For a model on your Mac, have its app open.
 3. **Tailscale.** Sign in with the same account on your Mac and your phone. It lets your phone reach your Mac from anywhere, and nobody else can.
 4. **Your iPhone.** Plug it in, trust the Mac, and turn on Developer Mode. Your phone restarts once.
 
@@ -36,18 +36,20 @@ You pick one during setup, and `./halfwild agent` changes it later. I’ve only 
 | OpenAI with a key (untested) | A key from [platform.openai.com](https://platform.openai.com/api-keys) | Your OpenAI account, for each reply |
 | Practice replies | Nothing | Free |
 
-Claude and OpenAI can read photos and PDFs, keep your to-dos, and use the web. Gemini does everything but the web. With a local model, it depends on the model.
+Claude, and OpenAI with a key, can read photos and PDFs, keep your to-dos, and use the web. Codex does all of that but PDFs, and Gemini does all of it but the web. With a local model, it depends on the model.
 
 **Using a plan.** Halfwild runs the Claude Code or Codex already on your Mac. You sign in there, and Halfwild never sees that sign-in or asks for it. Only pair your own phones, since the plan is yours. If you have credits, going past a limit can spend them.
 
-- **Claude** goes through the Claude Agent SDK. You can check credits at [claude.ai/settings/usage](https://claude.ai/settings/usage). Some plans, like Pro, bill Fable models to them from the first reply, so Halfwild only uses one if you pick it with `./halfwild setup --model`. Enterprise plans don’t work here. Anthropic’s rules are on [their page](https://code.claude.com/docs/en/legal-and-compliance), and they can change.
-- **Codex** needs a plan of your own, like Plus or Pro, and you sign in with `codex login`. Business, Edu, and Enterprise plans don’t work here. Codex reads your own `~/.codex/AGENTS.md` and keeps these conversations in `~/.codex/sessions`, like any others. OpenAI’s rules for apps that run Codex are on [their page](https://learn.chatgpt.com/docs/app-server), and they can change too.
+- **Claude** needs a Pro, Max, Ultra, or Team plan. Some plans, like Pro, charge credits for every reply from a Fable model, so Halfwild won’t use Fable unless you pick it with `./halfwild setup --model`. You can see your credits at [claude.ai/settings/usage](https://claude.ai/settings/usage). Halfwild uses the Claude Agent SDK, and Anthropic’s rules for that are on [their page](https://code.claude.com/docs/en/legal-and-compliance).
+- **Codex** needs a ChatGPT plan with its own limits, like Plus, Pro, or Business, and you sign in with `codex login`. It reads your own `~/.codex/AGENTS.md` and keeps these conversations in `~/.codex/sessions`, like any others. OpenAI’s rules for apps that run Codex are on [their page](https://learn.chatgpt.com/docs/app-server).
+
+Enterprise and school plans don’t work here, since many of them bill for each reply. Both companies can change their rules.
 
 **Gemini CLI.** Halfwild doesn’t run it. Google stopped covering it with personal plans in June 2026 and moved people to Antigravity. For Gemini, use an API key, or Antigravity in a folder.
 
-**API keys.** You paste the key during setup, and it’s saved in `server/.env` on your Mac. A reply usually costs a few cents, or more in a long thread. Your plan doesn’t cover it, though some include API credit. For Claude Max, Ultra, and Team, claim it at [claude.ai/settings/billing](https://claude.ai/settings/billing) once the plan is a week old. On Team, an owner has to claim it. For a paid Google AI plan, claim it in AI Studio.
+**API keys.** You paste the key during setup, and it’s saved in `server/.env` on your Mac. A reply usually costs a few cents, or more in a long thread. Your plan doesn’t cover that, but some plans include API credit you can claim. With Claude Max or Ultra, claim it at [claude.ai/settings/billing](https://claude.ai/settings/billing) once the plan is a week old. On Team, an owner claims it at [claude.ai/admin-settings/billing](https://claude.ai/admin-settings/billing). With a paid Google AI plan, claim it in AI Studio.
 
-**Daily limit.** Halfwild stops at 200 replies a day, and `./halfwild limit 50` changes that. When Claude works in a folder, one reply also stops after about $2 of work. Nothing else limits a single reply.
+**Daily limit.** Halfwild stops at 200 replies a day, and `./halfwild limit 50` changes that. When Claude works in a folder, one reply also stops after about $2 of work. Nothing else has a dollar limit on a single reply, though a very long one can get cut off.
 
 **Google and your messages.** With a free Gemini key or Antigravity, people at Google may read what you say. Turning on billing changes that for a key. In Antigravity, open `agy`, type `/config`, and turn off Enable Telemetry.
 
@@ -62,11 +64,11 @@ It reads the folder to see whose agent it is, then asks what it can do from your
 - **Read only.** It can read the folder and use its tools, but it can’t change files or run commands, so skills that run scripts won’t work. Tools you’ve already allowed can still change things outside the folder, like a calendar.
 - **Full.** It can also change and delete files there and run commands. Treat that as full access to your Mac account.
 
-On a Claude or ChatGPT plan it’s always read only, because a command could read your sign-in. Full access needs an API key. With Claude on a plan, tool servers stay off until you allow each one by name in `~/.claude/settings.json`, like `mcp__linear`, and the ones from plugins don’t start at all.
+On a Claude or ChatGPT plan it’s always read only, because a command could read your sign-in. For full access, run `./halfwild agent`, pick the folder again, and use an API key. With Claude on a plan, tool servers stay off until you allow each one by name in `~/.claude/settings.json`, like `mcp__linear`, and the ones from plugins don’t start at all.
 
 **Before you use Antigravity.** Google’s terms allow running it from another app, but some people have reported losing their Antigravity access after they did. If you can’t risk that, use Gemini with a key.
 
-You’ll see every tool server and hook that starts on its own, and you’ll be asked before a tool gets one of your keys. A Claude skill or subagent with its own hooks won’t open. `./halfwild access` changes your choice later, and it only works on your Mac.
+You’ll see every tool server and hook that starts on its own, and you’ll be asked before a tool gets one of your keys. A Claude skill or subagent with its own hooks won’t open. With a key or Antigravity, `./halfwild access` changes your choice later, and it only works on your Mac.
 
 ## Change something later
 
@@ -81,15 +83,15 @@ You’ll see every tool server and hook that starts on its own, and you’ll be 
 ./halfwild help         this list
 ```
 
-A new agent has to answer once on your Mac before your phone switches to it. To move Claude to a key, run `./halfwild agent` and type `key`. For OpenAI with a key, type `openai`. If you started with practice replies, they stay in your threads, but your agent won’t read them unless you reply to one or branch from it.
+Your phone switches once the new agent has answered on your Mac. To use Claude or OpenAI with a key, run `./halfwild agent` and type `key` or `openai`. Practice replies stay in your threads, and your agent only reads one if you reply to it or branch from it.
 
 **Every week, with a free Apple Account.** The app stops opening after 7 days. Plug in your phone and run `./halfwild phone`. It stays paired.
 
-**Updating.** If you cloned the repo, run `git pull`, then `./halfwild` for the server and `./halfwild phone` for the app. If you pasted the line from the README, open the folder in Claude Code or Codex and say “update Halfwild.” Your threads, settings, and names stay.
+**Updating.** If you cloned the repo, run `git pull`, then `./halfwild` for the server and `./halfwild phone` for the app. If you pasted the line from the README, open the folder in your coding agent and say “update Halfwild.” Your threads, settings, and names stay.
 
 **Keeping your Mac awake.** In System Settings, open Battery, then Options (or Energy, on a Mac with no battery). Turn on “Prevent automatic sleeping” for when the display is off. A laptop also has to be plugged in with the lid open.
 
-**Stopping it.** `./halfwild server --stop` stops the server, and `./halfwild` starts it again. `./halfwild server --background` starts it every time you log in.
+**Stopping it.** `./halfwild server --stop` stops the server, and it won’t start when you log in anymore. `./halfwild` starts it again for now, and `./halfwild server --background` starts it every time you log in.
 
 ## Notifications
 
@@ -174,7 +176,7 @@ Your coding agent can do any of these for you. Run `./halfwild sim` afterward an
 
 **Name.** `./halfwild setup --name Robin` renames your agent everywhere, including the app on your Home Screen. Then `./halfwild phone` puts the renamed app on your iPhone. `--you Sam` changes your first name, and `--about "I teach fourth grade"` changes what it knows about you.
 
-**Voice.** `server/persona.md` is how your agent talks. Edit it, and your next message uses it. You’ll only hear the difference from a real agent, so those replies use your plan or bill your key. An agent in a folder uses its own instructions.
+**Voice.** `server/persona.md` is how your agent talks. Edit it, and your next message uses it. Practice replies ignore it, so try it with a real agent. An agent in a folder uses its own instructions.
 
 **Animal.** Pick one on your phone, in Settings, Animal. It’s in the Dynamic Island while your agent thinks and the app is open, and in every new thread. New phones start with the wren, and `AGENTS.md` has how to change that or draw your own.
 
@@ -201,7 +203,7 @@ When the app says “your Mac,” it means whatever computer runs the server. On
 
 ## When something breaks
 
-Run `./halfwild` first. It fixes what it can and tells you what to do about the rest. `./halfwild doctor` checks everything in order. If you’re still stuck, open this folder in Claude Code or Codex and tell it what you see.
+Run `./halfwild` first. It fixes what it can and tells you what to do about the rest. `./halfwild doctor` checks everything in order. If you’re still stuck, open this folder in your coding agent and tell it what you see.
 
 | You see | Do this |
 |---|---|
@@ -216,10 +218,12 @@ Run `./halfwild` first. It fixes what it can and tells you what to do about the 
 | “Codex isn’t on this Mac” | [Get it](https://learn.chatgpt.com/docs/cli), sign in with ChatGPT, then run `./halfwild` |
 | Codex is “too old” | Run the update command `./halfwild` shows you, then `./halfwild` |
 | Codex is signed out, its sign-in “has run out,” or it “isn’t signed in with a ChatGPT plan” | Run `codex login` and pick ChatGPT, then `./halfwild` |
-| “Your ChatGPT plan’s limit is used up” | Wait until the time it gives you, or run `./halfwild agent` to pick another |
+| Codex is signed in with “a work or school plan” | Run `codex login` and use a plan of your own, like Plus or Pro, then `./halfwild` |
 | “Your Claude plan doesn’t include” a model | Run `./halfwild setup --model sonnet`, then `./halfwild` |
-| “Your Claude plan’s limit is used up” | Wait until the time it gives you, or run `./halfwild agent` to use a key |
-| “The build failed” | Run `./halfwild` once more. If it fails again, open this folder in Claude Code or Codex and say “the build failed” |
+| “Your Claude plan’s limit is used up,” or your ChatGPT plan’s | Wait until the time it gives you, or run `./halfwild agent` to pick another way to answer |
+| A company “didn’t accept the key” | Run `./halfwild key` and paste a new one |
+| Your account “is out of credit” | Add credit on the page it names, then send your message again |
+| “The build failed” | Run `./halfwild` once more. If it fails again, open this folder in your coding agent and say “the build failed” |
 | “No Accounts,” or a signing error | Sign in under Xcode, Settings, Apple Accounts. If it comes back, open `app/Agent.xcodeproj`, pick your iPhone at the top, and press Command-R once |
 | “Another copy of the server is already running” | Use that one, or stop it with `./halfwild server --stop` |
 | The simulator can’t reach the server | Run `./halfwild server` in another Terminal tab, then `./halfwild sim --live` |

@@ -40,7 +40,7 @@ Name, or press Return for Robin:
 
 Next, Robin says one short hello to this Mac, and one to your phone.
 Both are billed to your OpenAI account, like every reply after them: usually a few cents, more for a long task.
-There's no limit on one reply, only on how many a day: 200. To change that: ~/halfwild/halfwild limit 50
+There's no dollar limit on one reply, only a limit on how many a day: 200. To change that: ~/halfwild/halfwild limit 50
 Press Return when you're ready:
 
 Asking Robin to say hello.

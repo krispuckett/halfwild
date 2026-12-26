@@ -209,7 +209,7 @@ claude_ready() { [[ -d $SERVER/agents/claude/node_modules/@anthropic-ai/claude-a
 # The one line that names a model, wherever it's shown. An agent that isn't Claude knows its own.
 model_line() {
   if [[ $1 == fake ]]; then print -r -- "Model: fake (free, no API key used)"
-  elif [[ -n $(cfg agent.id) && -z ${HALFWILD_MODEL:-} ]]; then (cd "$SERVER" && node --no-warnings guide/main.ts line)
+  elif [[ -n $(cfg agent.id) ]]; then (cd "$SERVER" && HALFWILD_MODEL=$1 node --no-warnings guide/main.ts line)
   else print -r -- "Model: $1 (each reply bills your Anthropic key)"; fi
 }
 # The background server's launchd label, and whether it's loaded.

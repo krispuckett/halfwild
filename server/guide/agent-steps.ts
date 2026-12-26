@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { agentSettings, dailyReplies, file, loadConfig, newToken, serverDir, type AgentSettings, type Config } from "../config.ts";
 import type { Agent, Check } from "../agents/agent.ts";
 import { updateCommand } from "../agents/antigravity.ts";
+import { STEERS as CODEX_STEERS } from "../agents/codex.ts";
 import { agentKey, makeAgent, settingsProblem } from "../agents/index.ts";
 import { claude } from "../agents/claude/claude.ts";
 import { findLocal } from "../agents/api.ts";
@@ -24,7 +25,7 @@ import { Stopped, type Front } from "./front.ts";
 import * as jobs from "./jobs.ts";
 import * as server from "./our-server.ts";
 import { find, firstName, open, version } from "./this-mac.ts";
-import { onChatGPT, onPlan, planLimits, planOf, problemWith, signInWords, withPlan } from "./plan.ts";
+import { codexUpdate, onChatGPT, onPlan, planLimits, planOf, problemWith, signInWords, withPlan } from "./plan.ts";
 import { ANYWHERE, bold, COMMAND, count, good, list, PRODUCT, quiet, typed as atKeys, warn } from "./words.ts";
 
 export type Guide = {
@@ -72,8 +73,10 @@ export async function choose(g: Guide, folder?: string, before?: AgentSettings):
   const menu = all.filter((c) => !c.typed);
   const at = (id: Choice["id"]) => menu.findIndex((c) => c.id === id);
   const kept = menu.findIndex((c) => c.settings && keyFor(c.settings) && savedKey(keyFor(c.settings)!.env));
-  // A key that was saved here was a choice already. After that, a program that's here is the likeliest.
-  const usual = kept >= 0 ? kept : findClaude() ? at("claude") : find("codex") ? at("codex") : -1;
+  // What was picked the last time, when that stopped for a sign-in. Then a key that was saved here, which
+  // was a choice already. After that, a program that's here is the likeliest.
+  const last = hasConfig() ? -1 : at(jobs.noteText("picked") as Choice["id"]);
+  const usual = last >= 0 ? last : kept >= 0 ? kept : findClaude() ? at("claude") : find("codex") ? at("codex") : -1;
   let wrong: string[] = [];
   for (;;) {
     const answer = await g.front.ask({
@@ -95,6 +98,7 @@ export async function choose(g: Guide, folder?: string, before?: AgentSettings):
       wrong = [warn("That wasn't one of the numbers."), ""];
       continue;
     }
+    if (!hasConfig()) jobs.note("picked", picked.id);
     if (picked.id === "folder") return folderAgent(g, undefined, before);
     if (picked.id === "local") return localModel(g, local);
     if (picked.id === "codex") return { ...picked.settings!, command: await installed(g, "codex", false) };
@@ -248,12 +252,12 @@ async function planAccess(g: Guide, folder: string, found: Found, program: "clau
   const { plan: planName, key } = planOf({ id: program, auth });
   const { way, keyWay } = PROGRAMS[program];
   // A key that was picked for this folder stays.
-  if (before?.auth === "key" && !g.front.keyboard) return { auth: "key", access: await access(g, folder, found, program, version, before?.access) };
+  if (before?.auth === "key" && !g.front.keyboard) return { auth: "key", access: await access(g, folder, found, program, version, before?.access, keyWay) };
   // Only Claude holds a folder's tool servers back on a plan.
   const plan = program === "claude" ? onAPlan(folder, found) : found, off = found.servers.length > plan.servers.length, none = !plan.servers.length;
   if (!g.front.keyboard) {
     if (off) g.front.tell(stayOff(none));
-    return { auth, access: await access(g, folder, plan, program, version, undefined) };
+    return { auth, access: await access(g, folder, plan, program, version, undefined, way) };
   }
   let wrong: string[] = [];
   for (;;) {
@@ -288,17 +292,17 @@ const foundHere = (folder: string, f: Found, program: Program, version: string) 
 const fully = async (g: Guide, folder: string) => (await g.front.ask({ at: "access", text: [warn(FULL(callIt(folder)))], prompt: "Type full to allow that, or press Return for read only:" })).toLowerCase() === "full";
 
 /** The one question about what it may do. Full takes a typed word, from a person at this Mac. */
-export async function access(g: Guide, folder: string, found: Found, program: Program, version: string, now: "look" | "full" | undefined): Promise<"look" | "full"> {
+export async function access(g: Guide, folder: string, found: Found, program: Program, version: string, now: "look" | "full" | undefined, way?: Choice["way"]): Promise<"look" | "full"> {
   const name = callIt(folder);
   const intro = foundHere(folder, found, program, version);
   if (!g.front.keyboard) {
-    const mark = startMark(folder, found);
+    const trust = startMark(folder, found);
     const answer = await g.front.ask({
-      at: "trust", flag: "trust-folder", choices: [mark],
-      text: [...intro, `From your phone, ${name} can read this folder and use its tools. It can't change files or run commands.`, ...others(found), ...starts(found, PROGRAMS[program].name, "These"), "Is that all right?"],
+      at: "trust", flag: "trust-folder", choices: [trust],
+      text: [...intro, ...(mark(way) ? ["Nobody has tried that here on a real account yet."] : []), `From your phone, ${name} can read this folder and use its tools. It can't change files or run commands.`, ...others(found), ...starts(found, PROGRAMS[program].name, "These"), "Is that all right?"],
       prompt: "", more: { starts: shown(found) },
     });
-    if (answer !== mark) throw new Stopped("trust", ["What starts by itself there has changed since you were asked."]);
+    if (answer !== trust) throw new Stopped("trust", ["What starts by itself there has changed since you were asked."]);
     return "look";
   }
   let wrong: string[] = [];
@@ -331,12 +335,13 @@ async function passKeys(g: Guide, found: Found, settings: AgentSettings, already
   const names = new Map<string, string[]>();
   for (const s of found.servers) for (const need of s.needs) names.set(need, [...(names.get(need) ?? []), s.name]);
   for (const [need, users] of names) {
-    if (already.includes(need)) { pass.push(need); continue; }
     const who = list([...new Set(users)]);
+    if (already.includes(need) && !(onChatGPT(settings) && CODEX_STEERS.test(need))) { pass.push(need); continue; }
     const flag = `pass-${need.toLowerCase().replace(/_/g, "-")}`;
     const saved = savedKey(need);
     const value = saved ?? (g.shell[need] || process.env[need]);
     const paid = keyNamed(need);
+    if (onChatGPT(settings) && CODEX_STEERS.test(need)) { g.front.tell(warn(`${who} asks for ${need}, and on a ChatGPT plan Codex never gets that key, so ${who} won't work from your phone.`)); continue; }
     if (settings.id === "claude" && (paid === keyFor({ id: "claude" }) || (onPlan(settings) && STEERS.test(need)))) { g.front.tell(warn(`${who} asks for ${need}, and Claude never hands that key on, so ${who} won't work from your phone.`)); continue; }
     if (paid) {
       if (!value) { g.front.tell(warn(`${who} asks for ${need}, your ${paid.provider} key, and it isn't on this Mac. It won't work from your phone.`)); continue; }
@@ -474,6 +479,10 @@ export async function ready(g: Guide, settings: AgentSettings, fresh = false): P
       if (key) { if (savedKey(key.env) !== value) saveKey(key.env, value!); if (asked) g.front.tell(good(`${provider} knows this key.`)); }
       return settings;
     }
+    // It may have moved since it was saved, as with a new Node or another installer.
+    const program = settings.id === "claude" ? undefined : PROGRAMS[settings.id as Program]?.command;
+    const here = program && answer.code === "not_installed" ? find(program) : undefined;
+    if (here && here !== settings.command) { settings = { ...settings, command: here }; continue; }
     // A program that answers on a plan is the person's to mend, so this names the step and stops.
     if (withPlan(settings)) {
       const [what, how, command] = problemWith(settings, answer);
@@ -514,7 +523,7 @@ export async function ready(g: Guide, settings: AgentSettings, fresh = false): P
       case "not_installed": {
         const how = settings.id !== "claude" && PROGRAMS[settings.id as Program];
         if (!how) throw new Stopped("not_installed", [warn(words)]);
-        const old = answer.variant === "old", update = old && settings.id === "antigravity" ? updateCommand(settings.command ?? how.command!) : how.install;
+        const old = answer.variant === "old", update = !old ? how.install : settings.id === "antigravity" ? updateCommand(settings.command ?? how.command!) : settings.id === "codex" ? codexUpdate() : how.install;
         await again("install", [warn(old ? `This Mac's ${how.name} is too old for this.` : words), "", old ? "To update it, in another Terminal window:" : `Its maker's install line, for another Terminal window:`, "", `  ${update}`]);
         settings = { ...settings, command: find(how.command!) ?? settings.command };
         continue;
@@ -609,15 +618,15 @@ export async function claudeParts(g: Guide, settings: AgentSettings) {
   await finish(g, "claude-parts", "claude-parts", ["Getting the Claude parts. About 400 MB, once."], () => [warn("The Claude parts didn't all arrive."), "Check this Mac's internet connection."]);
 }
 
-/** Whether a reply costs the person anything, so the first one waits for a yes. */
-export const hasPrice = (settings: AgentSettings) => Boolean(keyFor(settings)) || withPlan(settings);
+/** Whether a reply costs the person anything, or uses up something of theirs, so the first one waits for a yes. */
+export const hasPrice = (settings: AgentSettings) => Boolean(keyFor(settings)) || withPlan(settings) || settings.id === "antigravity";
 
 /** What the short hello is for, and what replies cost, before anyone pays for one. */
 function beforeHello(name: string, provider: string, settings: AgentSettings, why: "first" | "key" | "switch" | "practice"): string[] {
-  if (withPlan(settings)) return [
+  if (withPlan(settings) || settings.id === "antigravity") return [
     why === "first" ? `Next, ${name} says one short hello to this Mac, and one to your phone.`
       : `${name} says one short hello to this Mac${why === "key" ? "." : ` on the new agent. Your phone stays on the old one until that works.${why === "practice" ? ` Then ${name} says one there too.` : ""}`}`,
-    ...planLimits(settings), `Replies stop at ${dailyReplies()} a day. To change that: ${ANYWHERE} limit 50`,
+    ...(withPlan(settings) ? planLimits(settings) : ["Replies use your Google account's Antigravity quota."]), `Replies stop at ${dailyReplies()} a day. To change that: ${ANYWHERE} limit 50`,
   ];
   const billed = `billed to your ${provider} account`;
   if (why === "key") return [`The key is saved. Next, ${name} says one short hello to this Mac, to check it.`, `It's ${billed}, usually a few cents.`];
@@ -631,7 +640,7 @@ function beforeHello(name: string, provider: string, settings: AgentSettings, wh
         `Both are ${billed}, like every reply after them: ${after}.`]),
     settings.id === "claude" && settings.folder
       ? `One reply stops at 2 dollars, and a day at ${count(dailyReplies(), "reply", "replies")}. To change the day's: ${ANYWHERE} limit 50`
-      : `There's no limit on one reply, only on how many a day: ${dailyReplies()}. To change that: ${ANYWHERE} limit 50`,
+      : `There's no dollar limit on one reply, only a limit on how many a day: ${dailyReplies()}. To change that: ${ANYWHERE} limit 50`,
   ];
 }
 

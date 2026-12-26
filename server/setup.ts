@@ -35,7 +35,7 @@ import { DEFAULT_MODEL } from "./agents/claude/claude.ts";
 import { brand, cleanKey, hasConfig, introduceIn, renamePersona, savedKey, saveKey, schemeFor, setBrand, writeConfig, writePersona } from "./guide/files.ts";
 import { keyFor } from "./guide/choices.ts";
 import { fromHere } from "./mac.ts";
-import { onPlan } from "./guide/plan.ts";
+import { onPlan, planOf, withPlan } from "./guide/plan.ts";
 
 /** The practice replies are on. */
 const isFake = (config: Config) => agentSettings(config, {}).id === "fake";
@@ -211,6 +211,10 @@ function apnsFromFlags(before: ApnsConfig | undefined): ApnsConfig {
 // MARK: Run
 
 const existing: Config | null = hasConfig() ? JSON.parse(readFileSync(file("config.json"), "utf8")) : null;
+if (existing && "key" in flags && withPlan(agentSettings(existing, {}))) {
+  const { plan, key, name } = planOf(agentSettings(existing, {}));
+  stop(`${existing.name} uses your ${plan}, so there's no key to change.`, `To use an ${key} API key instead: run ./halfwild agent, and type ${name === "Codex" ? "openai" : "key"} at the list.`);
+}
 const apns = "apns" in flags ? apnsFromFlags(existing?.apns) as ApnsConfig & { source: string } : undefined;
 const changes: string[] = [];
 let config: Config;

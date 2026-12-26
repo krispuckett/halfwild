@@ -28,11 +28,12 @@ export const runsOn = (s: AgentSettings, label: string) => (s.id !== "claude" &&
 const DAY = 86_400_000;
 
 /** How they'd type it: by its full path when their Terminal wouldn't find it by name, as right after it's installed. */
-const claude = (words: string) => {
-  const path = findClaude();
+const byName = (name: string, path: string | undefined, words: string) => {
   const known = !path || (process.env.PATH ?? "").split(delimiter).includes(dirname(path));
-  return `${known ? "claude" : path.replace(homedir(), "~")} ${words}`;
+  return `${known ? name : path.replace(homedir(), "~")} ${words}`;
 };
+const claude = (words: string) => byName("claude", findClaude(), words);
+const codex = (words: string) => byName("codex", find("codex"), words);
 
 /** Homebrew's Claude Code is updated by Homebrew. Asked itself, it says it's up to date. */
 function update(): string {
@@ -62,12 +63,13 @@ export function planProblem({ code, variant, detail }: Extract<Check, { ok: fals
   if (code === "unsafe") return ["Claude's settings point it at another account or address, so it wasn't started.", `Take that out: ${detail ?? "look in .claude/settings.json"}`];
   return ["I can't tell if the Claude Code on this Mac works.", detail ? `What it said: ${detail.slice(0, 200)}` : `In Terminal, run: ${claude("auth status")}`];
 }
+
 /** The same for Codex. */
 export function codexProblem({ code, variant, detail }: Extract<Check, { ok: false }>): [what: string, how: string, command?: string] {
   if (code === "not_installed" && variant === "old") return ["The Codex on this Mac is too old for this.", "Update it. Type this in Terminal, and press Return", codexUpdate()];
   if (code === "not_installed") return ["Codex isn't on this Mac.", "It's OpenAI's own program, and a ChatGPT plan covers it. Get it here, and sign in to it with ChatGPT", "https://learn.chatgpt.com/docs/cli"];
   // Halfwild gives Codex no CODEX_HOME, so a shell that sets one signs in somewhere else.
-  const signIn = `${process.env.CODEX_HOME ? "env -u CODEX_HOME " : ""}codex login`;
+  const signIn = `${process.env.CODEX_HOME ? "env -u CODEX_HOME " : ""}${codex("login")}`;
   if (variant === "signed_out" || variant === "expired") return [
     variant === "expired" ? "Codex's sign-in on this Mac has run out." : "Codex on this Mac is signed out.",
     `${process.env.CODEX_HOME ? `Your shell has CODEX_HOME set, and ${PRODUCT} looks only in ~/.codex. Sign in there with ChatGPT.` : "Sign in with ChatGPT."} Type this in Terminal, and press Return`, signIn];
@@ -77,22 +79,28 @@ export function codexProblem({ code, variant, detail }: Extract<Check, { ok: fal
   if (code === "unsafe" && variant === "account") return ["Codex's settings on this Mac point it at another account or address, so it wasn't started.", `Those settings are managed for this Mac, so ask whoever set it up. What it said: ${clip(detail)}`];
   if (code === "unsafe" && variant === "unreadable") return ["Codex can't read one of its settings files, so it wasn't started.", `Fix it, then try again. What it said: ${clip(detail)}`];
   if (code === "unsafe") return ["Codex can't be kept to what you allowed here, so it wasn't started.", `What it said: ${clip(detail)}`];
-  return ["I can't tell if the Codex on this Mac works.", detail ? `What it said: ${clip(detail)}` : "In Terminal, run: codex login status"];
+  return ["I can't tell if the Codex on this Mac works.", detail ? `What it said: ${clip(detail)}` : `In Terminal, run: ${codex("login status")}`];
 }
 const clip = (words = "nothing") => words.slice(0, 200);
+
 /** How Codex is updated, which is up to where it came from. */
-function codexUpdate(): string {
+export function codexUpdate(): string {
   let real = "";
   try { real = realpathSync(find("codex") ?? ""); } catch { /* it isn't here */ }
   if (/\/Caskroom\/codex\//.test(real)) return "brew upgrade --cask codex";
   return /\/node_modules\//.test(real) ? "npm install -g @openai/codex@latest" : "curl -fsSL https://chatgpt.com/codex/install.sh | sh";
 }
 
-/** What's wrong with whichever program these settings use. */
-export const problemWith = (settings: AgentSettings, problem: Extract<Check, { ok: false }>) => (onChatGPT(settings) ? codexProblem : planProblem)(problem);
+/** What's wrong with whichever program these settings use, or with the folder it works in. */
+export const problemWith = (settings: AgentSettings, problem: Extract<Check, { ok: false }>): [what: string, how: string, command?: string] =>
+  problem.code === "no_folder" ? ["The folder your agent works in isn't there anymore, or can't be used.", "Put it back where it was, or name its new place", `${ANYWHERE} ~/its-folder`]
+    : (onChatGPT(settings) ? codexProblem : planProblem)(problem);
 
 /** The same on two lines, for the doctors. */
 export function planFix(problem: Extract<Check, { ok: false }>, settings: AgentSettings = { id: "claude", auth: "plan" }): [what: string, how: string] {
+  // The guide looks for it again by itself. A doctor only says so.
+  const here = onChatGPT(settings) && problem.code === "not_installed" ? find("codex") : undefined;
+  if (here && settings.command && here !== settings.command) return ["Codex has moved on this Mac.", `${PRODUCT} finds it again when you run ${ANYWHERE}`];
   const [what, how, command] = problemWith(settings, problem);
   return [what, command ? `${how}: ${command}` : how];
 }

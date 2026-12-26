@@ -129,7 +129,8 @@ if (health.startsWith("200")) {
     const mine = config.agent && ["claude", "codex"].includes(config.agent.id) ? config.agent : undefined;
     const pays = mine && (withPlan(mine) ? mine.auth : "key");
     if (pays && model !== "fake" && (running.agent?.auth ?? "key") !== pays) fix(`The running server doesn't use your ${withPlan(mine) ? planOf(mine).plan : "API key"}, and config.json says it should`, "Restart it: it started before that changed.");
-    else if (running.model !== model) note(`The running server uses ${running.model}; restart it to use ${model}.`);
+    // Codex and Antigravity name the model they chose only once they've answered.
+    else if (running.model !== model && (agentSettings(config).model || !["codex", "antigravity"].includes(agentSettings(config).id))) note(`The running server uses ${running.model}; restart it to use ${model}.`);
     else note(`The running server: ${running.model}`);
   } catch { /* an older server's answer */ }
 }

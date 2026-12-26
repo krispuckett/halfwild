@@ -2,11 +2,11 @@
 //
 // Codex has no tool of its own for reading a file: it runs a command for it. With look, commands
 // are off, so Halfwild gives it these three. They only read, only inside the folder with links
-// followed, and never a file NEVER_READ names.
+// followed, and never a file NEVER_READ names or Codex's own sign-in.
 
 import { open, readdir, realpath, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
-import { NEVER_READ } from "./folder.ts";
+import { codexSignIns, NEVER_READ } from "./folder.ts";
 
 const text = { type: "string" };
 const tool = (name: string, description: string, properties: object, required: string[] = []) =>
@@ -52,7 +52,7 @@ async function inside(folder: string, path: unknown): Promise<string> {
   let real: string;
   try { real = await realpath(asked); } catch { throw new No("There's nothing there by that name."); }
   if (!within(real)) throw new No("That's a link to somewhere outside the working folder.");
-  if (never(relative(folder, real))) throw new No("That file may hold keys or passwords, so it can't be read here.");
+  if (never(relative(folder, real)) || codexSignIns().includes(real)) throw new No("That file may hold keys or passwords, so it can't be read here.");
   return real;
 }
 
@@ -96,7 +96,7 @@ async function search(folder: string, words: unknown, path: unknown): Promise<st
   const top = await inside(folder, path);
   const until = Date.now() + SEARCH_MS;
   const hits: string[] = [];
-  const waiting = [top];
+  const waiting = [top], signIns = codexSignIns();
   let files = 0;
   const enough = () => hits.length >= HITS || files >= FILES || Date.now() > until;
   while (waiting.length && !enough()) {
@@ -104,7 +104,7 @@ async function search(folder: string, words: unknown, path: unknown): Promise<st
     for (const e of await readdir(at, { withFileTypes: true }).catch(() => [])) {
       if (enough()) break;
       const full = join(at, e.name);
-      if (never(e.name)) continue;
+      if (never(e.name) || signIns.includes(full)) continue;
       if (e.isDirectory()) { if (!SKIP.has(e.name)) waiting.push(full); continue; }
       if (!e.isFile()) continue; // a link could lead outside
       files++;

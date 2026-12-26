@@ -25,7 +25,7 @@
 // needs was read at rust-v0.180.0. The settings were tried for free on a real Codex 0.166.0
 // (test/agents/codex.real.test.ts).
 
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -33,7 +33,7 @@ import type { AgentSettings } from "../config.ts";
 import { AgentError, notBuilt, onStop, SessionLost, type Agent, type AgentEvent, type Check, type Code, type Turn, type Variant } from "./agent.ts";
 import { READ_RULES, READ_TOOLS, readTool } from "./codex-read.ts";
 import { childEnv } from "./env.ts";
-import { NEVER_READ, halfwildFolders } from "./folder.ts";
+import { codexSignIns, NEVER_READ, halfwildFolders } from "./folder.ts";
 import { fileWords, photoWords, promptText } from "./prompt.ts";
 import { Events, Program, RpcError } from "./rpc.ts";
 import { TOOL_SERVER } from "./tool-server.ts";
@@ -85,8 +85,10 @@ const everywhere = (look: boolean) => ({
     goals: false, memories: false, multi_agent: false, multi_agent_v2: false,
     // The ones that need a ChatGPT sign-in, or this Mac's screen.
     apps: false, computer_use: false, browser_use: false,
-    // It costs more for each reply.
-    fast_mode: false,
+    // They cost more for each reply.
+    fast_mode: false, ultrafast_mode: false,
+    // The old names of apps and memories. Codex reads them after the new ones, so one in the person's settings would win.
+    connectors: false, memory_tool: false,
     // Without internet it would try for ever.
     unbounded_connection_retries: false,
   },
@@ -135,20 +137,13 @@ export function planArgs(bare: boolean): string[] {
   });
 }
 
-/** The person's own Codex sign-in and keys, by every path that leads there. */
-function saved(): string[] {
-  const homes = [join(process.env.HOME || homedir(), ".codex"), process.env.CODEX_HOME].filter((h) => h !== undefined && isAbsolute(h)) as string[];
-  const real = (path: string) => { try { return realpathSync.native(path); } catch { return path; } };
-  return [...new Set(homes.flatMap((h) => ["auth.json", ".env"].flatMap((f) => [join(h, f), join(real(h), f), real(join(h, f))])))];
-}
-
 /** What Codex may read and change. Whatever isn't named here, look can't open. */
 export function limits(look: boolean): object {
   const never = Object.fromEntries(NEVER_READ.map((glob) => [glob, "deny"]));
   const halfwild = Object.fromEntries(halfwildFolders().map((path) => [path, "deny"]));
-  const theirs = Object.fromEntries(saved().map((path) => [path, "deny"]));
+  const theirs = Object.fromEntries(codexSignIns().map((path) => [path, "deny"]));
   return look
-    ? { filesystem: { ":minimal": "read", ":workspace_roots": { ".": "read", ...never }, ...halfwild }, network: { enabled: false } }
+    ? { filesystem: { ":minimal": "read", ":workspace_roots": { ".": "read", ...never }, ...halfwild, ...theirs }, network: { enabled: false } }
     : { extends: ":workspace", filesystem: { ":workspace_roots": { ".": "write", ...never }, ...halfwild, ...theirs }, network: { enabled: false } };
 }
 
@@ -207,20 +202,16 @@ export function bareSettings(turn: Turn, own: any, model?: string | null): Recor
 /** Codex's word for no files and no commands. A thread that's picked up again needs it with every message. */
 const NOWHERE = { environments: [] };
 
-const toRemove = new Set<string>();
-process.on("exit", () => { for (const path of toRemove) try { rmdirSync(path); } catch { /* gone already, or something is in it */ } });
-
 /**
  * Where Codex runs when there's no folder: an empty one of its own, outside this repo, so nobody's
- * instructions come along. The path stays the same, or Codex's threads couldn't be picked up again.
- * The folder itself goes when this program ends, and the next message makes it again.
+ * instructions come along. The path stays the same, or Codex's threads couldn't be picked up again,
+ * and it's never taken away: the server's Codex may be in it when the doctor or the guide ends.
  */
 export function emptyFolder(path = join(tmpdir(), "agent-codex-empty")): string {
   const make = () => mkdirSync(path, { recursive: true, mode: 0o700 });
   make();
   const is = lstatSync(path);
   if (!is.isDirectory() || is.uid !== (process.getuid?.() ?? is.uid)) throw new AgentError("unsafe", `${path} should be an empty folder of yours`);
-  toRemove.add(path);
   if (readdirSync(path).length) { letGo(path); make(); }
   return realpathSync.native(path);
 }
@@ -257,11 +248,11 @@ export function input(turn: Turn): object[] {
 // MARK: The ChatGPT sign-in
 
 /** A name that would choose the account or the address, or is a key. None of them reaches Codex on a plan, even when the person allowed it for a tool. */
-const STEERS = /(^|_)(CODEX|OPENAI|CHATGPT)_/i;
+export const STEERS = /(^|_)(CODEX|OPENAI|CHATGPT)_/i;
 
 /**
- * The plans with limits of their own, by Codex's names for them. Business, Enterprise, Edu and the
- * usage-based ones may bill the organization for each reply. One that OpenAI adds later isn't here
+ * The plans with limits of their own, by Codex's names for them: `team` is what ChatGPT calls Business.
+ * Enterprise, Edu and the usage-based ones may bill the organization for each reply. One that OpenAI adds later isn't here
  * until it's known.
  */
 const PLANS = ["free", "go", "plus", "pro", "prolite", "promax", "team", "self_serve_business_prolite"];
@@ -510,7 +501,7 @@ export function codex(settings: AgentSettings, parts: Parts = {}): Agent {
    * Codex reads these marks in a path as "anything here", so a rule for it would miss. With look
    * that doesn't matter: only what's named can be opened at all.
    */
-  const marked = (folder: string) => (look ? undefined : [folder, ...halfwildFolders(), ...saved()].find((path) => /[*?[\]]/.test(path)));
+  const marked = (folder: string) => (look ? undefined : [folder, ...halfwildFolders(), ...codexSignIns()].find((path) => /[*?[\]]/.test(path)));
 
   /** Says hello to a Codex that just started. */
   async function greet(program: Program) {
@@ -652,7 +643,8 @@ export function codex(settings: AgentSettings, parts: Parts = {}): Agent {
           if (!(err instanceof RpcError) || (why as AgentError).code !== "unknown") throw why;
         }); // Any other trouble there says nothing about a reply. The first one tells.
         return { ok: true };
-      } finally { mine.uses--; }
+      } catch (err) { throw mine.wrong ?? err; } // Codex may have said it first, and been stopped for it.
+      finally { mine.uses--; }
     } catch (err) {
       if (err instanceof AgentError) return { ok: false, code: err.code, detail: err.message, variant: err.variant };
       throw err;

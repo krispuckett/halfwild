@@ -127,6 +127,16 @@ test("HALFWILD_MODEL=fake with no key keeps the fake model in config.json, and a
   assert.match(keyed, /Model: claude-sonnet-5-5 \(each reply bills your Anthropic key\)/);
 });
 
+test("a key given to an agent on a plan is turned away, and nothing is saved", () => {
+  const { home } = kit();
+  setup(home, "--name", "Robin", "--you", "Sam", "--host", "localhost:8801", "--model", "fake");
+  for (const [agent, words] of [[{ id: "codex", auth: "chatgpt" }, /Robin uses your ChatGPT plan, so there's no key to change[\s\S]*type openai at the list/], [{ id: "claude", auth: "plan" }, /Robin uses your Claude plan[\s\S]*type key at the list/]] as const) {
+    writeFileSync(join(home, "config.json"), JSON.stringify({ ...config(home), agent }));
+    assert.throws(() => setup(home, "--key", "sk-proj-abcdefghijklmnopqrstuvwxyz0123456789"), (err: any) => words.test(`${err.stdout}${err.stderr}`));
+    assert.ok(!existsSync(join(home, ".env")) || !read(home, ".env").includes("sk-proj"));
+  }
+});
+
 test("HALFWILD_MODEL=fake on a re-run without a key turns the fake model on", () => {
   const { home } = kit();
   setup(home, "--name", "Halfwild", "--you", "Sam");

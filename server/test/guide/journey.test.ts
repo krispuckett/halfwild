@@ -720,6 +720,7 @@ const CHATGPT = { account: { type: "chatgpt", email: "sam.garden@example.com", p
 
 test("someone who picks Codex is told what's wrong with it, word for word, and goes on once it's signed in with ChatGPT", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
   const says: [RegExp, string][] = [FIRST[0], [/Type a number.*: $/, "2"]];
+  withClaude(mac); // Claude is here too, and the pick is still theirs.
   const { out: missing } = await person(mac, [], says, { until: [/install line, for another Terminal window/, "SIGINT"] });
   assert.match(missing, /Codex isn't on this Mac yet\. It's its maker's own program, and you sign in to it yourself\.\n[\s\S]*curl -fsSL https:\/\/chatgpt\.com\/codex\/install\.sh \| sh/);
   mac.add("codex");
@@ -733,6 +734,7 @@ test("someone who picks Codex is told what's wrong with it, word for word, and g
   }
   same("codex-stops", plain(mac, pages.join("\n")));
   assert.equal(mac.read("server/config.json"), "", "nothing was saved, so the list comes again");
+  assert.match((await person(mac, [], [FIRST[0]], { until: [/Type a number.*: $/, "SIGINT"] })).out, /or press Return for 2:/, "what they picked is still the likeliest");
   const { need } = await coder(mac, ["--iphone", "yes", "--agent", "codex"]);
   assert.deepEqual([need.at, need.needs, need.then], ["codex", "person", "./halfwild --iphone yes --agent codex"]);
 
@@ -755,6 +757,25 @@ test("someone who picks Codex is told what's wrong with it, word for word, and g
   setAgent(mac, { ...config(mac).agent, auth: "chatgpt" });
   codexSays(mac, { account: null });
   assert.match(plan(), /Codex on this Mac is signed out\./);
+
+  // It moves, as with a new Node: found again, and saved.
+  codexSays(mac, CHATGPT);
+  setAgent(mac, { ...config(mac).agent, command: "/gone/bin/codex" });
+  assert.match(plan(), /Codex has moved on this Mac\./);
+  assert.match((await person(mac, [], [])).out, /Agent {5}Codex with your plan/);
+  assert.ok(existsSync(config(mac).agent.command));
+}));
+
+test("a Codex folder's tool never gets the OpenAI key on a ChatGPT plan, and a coding agent hears that it's untested", onMac, () => on(fakeMac({ ready: true }), async (mac) => {
+  mac.add("codex");
+  codexSays(mac, CHATGPT);
+  mac.folder("robin", { "AGENTS.md": "# Robin", ".codex/config.toml": '[mcp_servers.pics]\ncommand = "npx"\nenv_vars = ["OPENAI_API_KEY"]\n' });
+  const { need } = await coder(mac, ["~/robin", "--iphone", "yes"], { OPENAI_API_KEY: KEY });
+  assert.deepEqual([need.at, /Nobody has tried that here on a real account yet\./.test(need.say)], ["trust", true]);
+  const next = (await coder(mac, following(need.then, need.choices[0]), { OPENAI_API_KEY: KEY })).need;
+  assert.equal(next.at, "name");
+  assert.match(next.say, /pics asks for OPENAI_API_KEY, and on a ChatGPT plan Codex never gets that key, so pics won't work from your phone\./);
+  assert.ok(!mac.read("server/.env").includes("OPENAI"));
 }));
 
 test("Codex in a folder is read only on a ChatGPT plan, and full access goes by way of a key", onMac, () => on(fakeMac({ ready: true }), async (mac) => {

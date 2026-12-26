@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 const text = readFileSync(`${process.env.FAKE_MAC}/codex.jsonl`, "utf8").replaceAll("{{server}}", "halfwild").replaceAll("{{folder}}", process.cwd());
 let steps = [];
+process.stderr.write("ERROR codex_core: something small\n"); // The real one does, now and then.
 const who = `${process.env.FAKE_MAC}/codex-account.json`;
 const signedIn = () => (existsSync(who) ? JSON.parse(readFileSync(who, "utf8")) : { account: null });
 /** What only a ChatGPT sign-in is asked. */

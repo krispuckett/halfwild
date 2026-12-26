@@ -5,7 +5,7 @@
 // The turns are the ones in fixtures/agents/codex. `planned` gives each what a plan adds: a Codex that
 // has just started, its settings, and whose account it is. Those shapes are from app-server-protocol
 // at rust-v0.180.0.
-import { existsSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,7 +13,7 @@ import { sleep, temp } from "../helpers.ts";
 import { suite, REPLY } from "./suite.ts";
 import { fixturePath, standIn } from "./play.ts";
 import { bareSettings, codeOnPlan, codex, elsewhere, emptyFolder, KEY_NAME, limitEnds, limits, notOurs, planArgs, PROFILE, signedIn } from "../../agents/codex.ts";
-import { READ_TOOLS } from "../../agents/codex-read.ts";
+import { READ_TOOLS, readTool } from "../../agents/codex-read.ts";
 import { TOOL_SERVER } from "../../agents/tool-server.ts";
 import { AgentState } from "../../agents/state.ts";
 import { failure } from "../../agents/words.ts";
@@ -143,7 +143,7 @@ test("Codex answers through its own provider, at its own address, and its sign-i
     for (const line of ['model_provider="openai"', 'openai_base_url=""', 'chatgpt_base_url="https://chatgpt.com/backend-api/"', "agents.enabled=false"]) assert.ok(args.split("\n").includes(line), line);
     // The wrong forced_login_method signs the person out, and any other store wouldn't find their sign-in.
     assert.doesNotMatch(args, /forced_login|cli_auth_credentials_store|env_key|model_providers/);
-    for (const off of ["shell_tool", "shell_snapshot", "goals", "memories", "apps", "multi_agent", "multi_agent_v2", "fast_mode", "image_generation"]) assert.ok(args.includes(`"${off}" = false`), off);
+    for (const off of ["shell_tool", "shell_snapshot", "goals", "memories", "apps", "multi_agent", "multi_agent_v2", "fast_mode", "ultrafast_mode", "connectors", "memory_tool", "image_generation"]) assert.ok(args.includes(`"${off}" = false`), off);
     for (const mine of ["project_doc_max_bytes=0", "project_root_markers=[]", "skills.include_instructions=false", "notify=[]", '"plugins" = false', '"hooks" = false']) assert.equal(args.includes(mine), bare, mine);
   }
 });
@@ -220,6 +220,28 @@ test("the check: signed out, a key, a plan that may bill, and one that's too old
   assert.deepEqual(await out({ version: "0.150.2" }), ["not_installed", "old", "Codex on your Mac is too old for this. Update it there, then try again."]);
   const none: any = await codex({ id: "codex", auth: "chatgpt", command: "/nowhere/codex" }).check(AbortSignal.timeout(5000));
   assert.deepEqual([none.code, none.variant], ["not_installed", undefined]);
+});
+
+test("the check keeps the reason when Codex says whose account it is before it's answered", async () => {
+  const early = { say: { method: "account/updated", params: { authMode: "chatgpt", planType: "enterprise" } } };
+  const { answer } = await checked({ change: (lines) => lines.flatMap((l) => (l.on === "account/read" ? [l, early, { wait: 100 }] : [l])) });
+  assert.deepEqual([answer.code, answer.variant], ["auth", "enterprise"]);
+});
+
+test("in a folder that leads to ~/.codex, the sign-in there is never read", async () => {
+  const folder = newFolder(), home = process.env.HOME!;
+  mkdirSync(join(folder, "codex"));
+  writeFileSync(join(folder, "codex", "auth.json"), '{"refresh_token": "made-up-words"}');
+  writeFileSync(join(folder, "auth.json"), '{"mine": "made-up-words"}');
+  process.env.HOME = realpathSync.native(temp("halfwild home"));
+  try {
+    symlinkSync(join(folder, "codex"), join(process.env.HOME, ".codex"));
+    const read = await readTool(folder, "read_file", { path: "codex/auth.json" });
+    assert.equal(read.success, false);
+    assert.doesNotMatch(read.text, /made-up/);
+    assert.equal((await readTool(folder, "search_files", { words: "made-up" })).text.split("\n").length, 1, "only the other file by that name");
+    assert.equal((limits(true) as any).filesystem[join(folder, "codex", "auth.json")], "deny");
+  } finally { process.env.HOME = home; }
 });
 
 test("every plan with limits of its own is good, and nothing else is", () => {

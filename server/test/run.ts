@@ -13,6 +13,7 @@ const run = spawn(process.execPath, ["--no-warnings", "--test", `--test-reporter
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => run.kill(signal));
 
 const code = await new Promise<number>((resolve) => run.on("exit", (code) => resolve(code ?? 1)));
-const left = readdirSync(folder);
+// Codex's empty folder stays on purpose: another program's Codex may be in it.
+const left = readdirSync(folder).filter((name) => name !== "agent-codex-empty");
 if (left.length) console.error(`not ok - ${left.length} left behind in the temporary folder: ${left.slice(0, 10).join(", ")}`);
 process.exit(left.length ? 1 : code);
