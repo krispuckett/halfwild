@@ -104,7 +104,7 @@ Three helpers in `kit.js` do the moving. They use the speeds in `tokens.css`, an
 
 A message comes up out of the composer. From a new thread, the animal leaves its window from the spot it was sitting on and goes down to the bar. Keep a list’s elements between redraws, as `row` and `draw` do there, so a reply that’s coming in never takes the keyboard’s place away.
 
-`parts.html` has the HTML for the parts only a desktop has: `hw-find`, `hw-place`, `hw-segments`, `hw-input`, `hw-button`, `hw-pick`, `hw-popup`, `hw-dialog` and `hw-notice`.
+`parts.html` has the HTML for the parts only a desktop has: `hw-find`, `hw-place`, `hw-segments`, `hw-input`, `hw-button`, `hw-pick`, `hw-popup`, `hw-dialog` and `hw-notice`. Give a page one `hw-button`, with `data-size="large"` when it opens the page, and a `hw-word` for anything beside it.
 
 ## The animals
 
