@@ -10,6 +10,11 @@ The world and the animals (app/Agent/World)
   The full notices, and the well-known techniques used there, are in
   app/Agent/World/CREDITS.md.
 
+The web kit's icons (web/icons.css)
+  - Lucide, by Lucide Icons and contributors (2026). ISC License. Some of its icons come from
+    Feather, by Cole Bemis (2013-present), under the MIT License. Drawn here at a thinner line,
+    with two of them filled. The full terms are in web/LICENSE-ICONS.txt.
+
 The server's packages (installed by npm into node_modules folders, not part of this repo)
   - @anthropic-ai/claude-agent-sdk, by Anthropic. Installed only when Claude runs
     on an API key, into server/agents/claude/node_modules. Not under the MIT License: it has its own

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Halfwild for the web</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="icons.css">
+<link rel="stylesheet" href="kit.css">
+<script src="animals.js"></script>
+<script src="kit.js"></script>
+<script src="practice.js"></script>
+</head>
+<body class="hw">
+<!-- A whole chat page on practice replies. Open this file: there's nothing to build or start.
+     The parts come from kit.js. This page keeps the threads, the to-dos and which one is open. -->
+<div class="hw-app" data-view="thread">
+
+  <nav class="hw-panel" aria-label="Threads">
+    <div class="hw-panel-top">
+      <button class="hw-round" type="button" popovertarget="settings" aria-label="Settings"><span class="hw-icon" data-icon="settings" aria-hidden="true"></span></button>
+      <button class="hw-round" type="button" id="new" aria-label="New thread"><span class="hw-icon" data-icon="plus" aria-hidden="true"></span></button>
+    </div>
+    <div class="hw-panel-list" id="threads"></div>
+    <div class="hw-panel-foot">
+      <div id="main"></div>
+      <div class="hw-panel-tools">
+        <button class="hw-round" data-size="large" type="button" id="open-todos" aria-label="To-dos"><span class="hw-icon" data-icon="list" aria-hidden="true"></span></button>
+      </div>
+    </div>
+  </nav>
+
+  <section class="hw-page" id="todos" aria-label="To-dos" hidden>
+    <header class="hw-header">
+      <button class="hw-round hw-only-narrow" type="button" id="back" aria-label="Threads"><span class="hw-icon" data-icon="chevron-left" aria-hidden="true"></span></button>
+    </header>
+    <div class="hw-page-body">
+      <h1 class="hw-page-title">To-dos</h1>
+      <form class="hw-new" id="add"><span class="hw-icon" data-icon="plus" aria-hidden="true"></span><input name="what" placeholder="New to-do" aria-label="New to-do" autocomplete="off" enterkeyhint="done"></form>
+      <div id="groups"></div>
+    </div>
+  </section>
+</div>
+
+<form class="hw-menu hw-glass" id="settings" popover aria-label="Settings">
+  <fieldset><legend class="hw-section">Animal</legend><div id="animals"></div></fieldset>
+  <fieldset><legend class="hw-section">Sky</legend>
+    <label>By the clock<input type="radio" name="light" value="" data-icon="check" checked></label>
+    <label>Dawn<input type="radio" name="light" value="dawn" data-icon="check"></label>
+    <label>Day<input type="radio" name="light" value="day" data-icon="check"></label>
+    <label>Dusk<input type="radio" name="light" value="dusk" data-icon="check"></label>
+    <label>Night<input type="radio" name="light" value="night" data-icon="check"></label>
+  </fieldset>
+  <fieldset><legend class="hw-section">Appearance</legend>
+    <label>By the device<input type="radio" name="theme" value="" data-icon="check" checked></label>
+    <label>Light<input type="radio" name="theme" value="light" data-icon="check"></label>
+    <label>Dark<input type="radio" name="theme" value="dark" data-icon="check"></label>
+  </fieldset>
+</form>
+
+<script>
+const { el, icon } = Halfwild, app = document.querySelector(".hw-app"), $ = (id) => document.getElementById(id);
+const wide = matchMedia("(min-width: 820px)");
+const clock = (date) => date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+// The app's own practice threads and to-dos, from practice.js.
+const { starters, threads, todos } = Halfwild.sample();
+let animal = "wren", light = null, open = null, away = null;
+
+// ---- The list of threads ----
+
+function row(thread) {
+  const button = el("button", "hw-row" + (thread.main ? " hw-glass" : ""), { type: "button", "aria-current": open === thread && "true", "data-unread": !!thread.unread, onclick: () => show(thread) },
+    icon(thread.main ? "message-circle" : thread.pinned ? "pin" : "message-square-text"), el("span", "hw-row-title", thread.title),
+    thread.unread ? el("span", "hw-badge", el("span", "hw-spoken", "Unread: "), String(thread.unread)) : el("time", "", thread.when),
+    el("span", "hw-row-text", thread.preview));
+  return thread.main ? button : el("li", "", button);
+}
+function list() {
+  const rest = threads.filter((t) => !t.main && !t.blank);
+  $("threads").replaceChildren(
+    el("h2", "hw-section", "Pinned"), el("ul", "", ...rest.filter((t) => t.pinned).map(row)),
+    el("h2", "hw-section", "Recent"), el("ul", "", ...rest.filter((t) => !t.pinned).map(row)));
+  $("main").replaceChildren(row(threads[0]));
+}
+
+// ---- A thread, made the first time it's opened ----
+
+function build(thread) {
+  const part = Halfwild.thread({
+    title: thread.title, animal, light, messages: thread.messages, starters, keep,
+    answer: Halfwild.practice,
+    buttons: {
+      left: el("button", "hw-round hw-only-narrow", { type: "button", "aria-label": "Threads", onclick: () => view("threads") }, icon("menu")),
+      right: el("button", "hw-round hw-only-narrow", { type: "button", "aria-label": "New thread", onclick: fresh }, icon("plus")),
+    },
+  });
+  const on = (event, does) => part.element.addEventListener(event, ({ detail }) => does(detail));
+  const latest = (preview) => { Object.assign(thread, { preview, when: clock(new Date()) }); list(); };
+  on("working", (turn) => {
+    // Its first message gives a new thread its name.
+    if (thread.blank) { thread.blank = false; part.title = thread.title = turn.question.replace(/[.?!]$/, ""); }
+    thread.turn = { ...turn, status: "Working" };
+    latest(turn.question);
+  });
+  on("status", ({ text }) => { thread.turn.status = text; if (away && away.thread === thread) away.card.status(text); });
+  on("answered", ({ text }) => {
+    thread.turn = null;
+    if (away && away.thread === thread) { away.card.answer(text); thread.unread = 1; }
+    latest(text);
+  });
+  for (const ended of ["failed", "stopped"]) on(ended, () => { thread.turn = null; if (away && away.thread === thread) back(); });
+  app.append(part.element);
+  return part;
+}
+function show(thread) {
+  open = thread;
+  thread.unread = 0;
+  thread.part = thread.part || build(thread);
+  if (away && away.thread === thread) back();
+  view("thread");
+}
+function fresh() {
+  let thread = threads.find((t) => t.blank);
+  if (!thread) threads.splice(1, 0, (thread = { title: "New thread", messages: [], blank: true }));
+  show(thread);
+}
+
+// ---- What's in front. A reply still on its way comes along, as the working card ----
+
+function back() { away.card.stop(); away.door.remove(); away = null; }
+function view(name) {
+  app.dataset.view = name;
+  $("todos").hidden = name !== "todos";
+  if (name === "todos") open = null;
+  for (const t of threads) if (t.part) t.part.element.hidden = t !== open;
+  const running = threads.find((t) => t.turn && (t !== open || (name === "threads" && !wide.matches)));
+  if (running && !(away && away.thread === running)) {
+    if (away) back();
+    const card = Halfwild.working({ ...running.turn, light });
+    const door = el("button", "hw-away", { type: "button", onclick: () => show(running) }, el("span", "hw-spoken", "Open " + running.title), card.element);
+    away = { thread: running, card, door };
+    app.append(door);
+  }
+  list();
+}
+
+// ---- To-dos ----
+
+function drawTodos() {
+  $("groups").replaceChildren(...["Now", "Today", "Later"].flatMap((group) => {
+    const some = todos.filter((t) => t.group === group);
+    return some.length ? [el("h2", "hw-section", group), el("ul", "", ...some.map((todo) => {
+      const box = el("input", "", { type: "checkbox", "data-icon": todo.done ? "checked" : "circle", checked: !!todo.done });
+      box.addEventListener("change", () => { todo.done = box.checked; box.dataset.icon = box.checked ? "checked" : "circle"; });
+      return el("li", "hw-todo", el("label", "", box, el("span", "hw-todo-title", todo.title), todo.when && el("time", "", todo.when), todo.why && el("span", "hw-todo-why", todo.why)));
+    }))] : [];
+  }));
+}
+/** A reminder card's to-do: on the list, or off it again. */
+function keep(card, on) {
+  const at = todos.findIndex((t) => t.id === card.id);
+  if (at >= 0) todos.splice(at, 1);
+  if (on) todos.push({ id: card.id, group: "Later", title: card.title, why: card.notes, when: Halfwild.due(card.due).split(",")[0] });
+  drawTodos();
+}
+$("add").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const what = e.target.what.value.trim();
+  if (!what) return;
+  todos.unshift({ group: "Today", title: what });
+  e.target.reset();
+  drawTodos();
+});
+
+// ---- Settings ----
+
+$("animals").append(...Halfwild.animals.map((a) => el("label", "", a.name, el("input", "", { type: "radio", name: "animal", value: a.id, "data-icon": "check", checked: a.id === animal }))));
+$("settings").addEventListener("change", ({ target }) => {
+  if (target.name === "theme") {
+    if (target.value) document.documentElement.dataset.theme = target.value; else delete document.documentElement.dataset.theme;
+    return;
+  }
+  if (target.name === "animal") animal = target.value; else light = target.value || null;
+  for (const t of threads) if (t.part) t.part.look({ animal, light });
+});
+
+$("new").onclick = fresh;
+$("open-todos").onclick = () => view("todos");
+$("back").onclick = () => view("threads");
+drawTodos();
+fresh();
+</script>
+</body>
+</html>

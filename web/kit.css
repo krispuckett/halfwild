@@ -1,0 +1,287 @@
+/* Halfwild's parts, copied from the app's screens. MIT License. Needs tokens.css and icons.css before it.
+   KIT.md has the HTML for each. Colors, type, space, radii and motion are in tokens.css: change them there. */
+
+.hw, .hw *, .hw *::before, .hw *::after { box-sizing: border-box; }
+.hw { background: var(--hw-paper); color: var(--hw-ink); font: 400 var(--hw-text-body)/1.3 var(--hw-font); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+.hw :where(p, h1, h2, h3, ul, ol, figure, blockquote, fieldset) { margin: 0; padding: 0; border: 0; min-width: 0; }
+.hw :where(ul, ol) { list-style: none; }
+.hw :where(button, input, textarea) { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; margin: 0; }
+.hw :where(button, summary, label) { cursor: pointer; touch-action: manipulation; }
+.hw :where(button:disabled) { cursor: default; }
+.hw :where(a) { color: var(--hw-accent); text-underline-offset: 0.16em; text-decoration-thickness: 1px; }
+.hw [hidden] { display: none !important; }
+/* The keyboard's place, as a ring in the control's own shape. :where keeps it easy to change on any one part. */
+:where(.hw) :focus-visible { outline: 2px solid var(--hw-accent); outline-offset: 2px; }
+/* A field shows it with its caret, as in the app, and never a box. */
+.hw :is(textarea, input:not([type="checkbox"], [type="radio"])):focus-visible { outline: 0; }
+/* Room for the caret, so it stands beside the first letter and not on it. */
+.hw :is(textarea, input):focus::placeholder { padding-left: 3px; }
+/* A long thread or table takes the keyboard too, to scroll it. */
+.hw :is(.hw-table, pre):focus-visible { outline-offset: 6px; border-radius: 6px; }
+.hw .hw-messages:focus-visible { outline: 0; }
+.hw-thread:has(.hw-messages:focus-visible)::after { content: ""; position: absolute; inset: 6px; z-index: 3; border: 2px solid var(--hw-accent); border-radius: 18px; pointer-events: none; }
+.hw time { white-space: nowrap; }
+.hw-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- Glass: only for a control that floats over the page, and never on more glass ---- */
+
+.hw-glass, .hw-round {
+  background: var(--hw-glass);
+  -webkit-backdrop-filter: var(--hw-glass-blur); backdrop-filter: var(--hw-glass-blur);
+  box-shadow: 0 0 0 0.7px var(--hw-glass-edge), inset 0 1px 0.5px var(--hw-glass-shine), inset 0 -1px 0.5px var(--hw-glass-shine), 0 6px 18px var(--hw-glass-shadow);
+}
+.hw-round { display: inline-grid; place-items: center; flex: none; width: var(--hw-tap); height: var(--hw-tap); border-radius: 50%; font-size: 1.3125rem; text-decoration: none; color: var(--hw-ink); }
+.hw-round > :is([data-icon="menu"], [data-icon="plus"]) { font-size: 1.5rem; }
+.hw-round[data-size="large"] { width: 48px; height: 48px; }
+.hw-glass[data-kind="field"] { background: var(--hw-glass-field); }
+
+/* What you press gives a little. */
+.hw-round, .hw-row, .hw-starter, .hw-option, .hw-word { transition: transform var(--hw-press), opacity var(--hw-press); }
+.hw-round:active, .hw-starter:active, .hw-option:not(:disabled):active { transform: scale(0.975); opacity: 0.62; }
+.hw-row:active, .hw-word:not(:disabled):active { opacity: 0.62; }
+
+/* ---- The page: the threads, and one of them. On a phone, one at a time (data-view) ---- */
+
+.hw-app { position: fixed; inset: 0; height: 100dvh; display: grid; grid-template-columns: var(--hw-panel) minmax(0, 1fr); }
+.hw-app > * { min-width: 0; min-height: 0; grid-row: 1; }
+.hw-app:not(:has(> .hw-panel)) { grid-template-columns: 0 minmax(0, 1fr); }  /* a thread alone */
+.hw-app > :not(.hw-panel) { grid-column: 2; }
+@media (min-width: 820px) {
+  .hw-app > .hw-panel { border-right: 1px solid var(--hw-line); }
+  .hw-app .hw-only-narrow { visibility: hidden; }
+}
+@media (max-width: 819px) {
+  .hw-app, .hw-app:not(:has(> .hw-panel)) { grid-template-columns: minmax(0, 1fr); }
+  .hw-app > :not(.hw-panel) { grid-column: 1; }
+  .hw-app[data-view="threads"] > :not(.hw-panel, .hw-away), .hw-app:not([data-view="threads"]) > .hw-panel { display: none; }
+}
+
+.hw-header { position: absolute; inset: 0 0 auto; z-index: 2; display: grid; grid-template-columns: var(--hw-tap) minmax(0, 1fr) var(--hw-tap); align-items: center; gap: 12px; padding: 12px var(--hw-inset); min-height: var(--hw-header); }
+/* What goes under it blurs and fades, with no bar behind the title. */
+.hw-header::before { content: ""; position: absolute; inset: 0 0 -20px; z-index: -1; pointer-events: none; background: linear-gradient(var(--hw-paper) 30%, color-mix(in srgb, var(--hw-paper) 60%, transparent) 70%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
+.hw-title { font-size: var(--hw-text-title); font-weight: 600; letter-spacing: -0.6px; line-height: 1.2; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Threads ---- */
+
+.hw-panel { display: flex; flex-direction: column; background: var(--hw-paper); }
+.hw-panel-top { display: flex; justify-content: flex-end; gap: 12px; padding: 12px var(--hw-inset); }
+.hw-panel-list { flex: 1; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; padding: 0 var(--hw-inset) 16px; display: flex; flex-direction: column; }
+@media (max-width: 819px) { .hw-panel-list > :first-child { margin-top: auto; } }  /* in reach of a thumb */
+.hw-panel-foot { padding: 0 var(--hw-inset) max(16px, env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+.hw-panel-tools { display: flex; justify-content: space-between; }
+.hw-section { font-size: var(--hw-text-small); font-weight: 500; color: var(--hw-quiet); padding: 26px 0 6px; }
+
+.hw-row { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; column-gap: 14px; row-gap: 4px; align-items: baseline; width: 100%; padding: 12px 0; text-align: left; text-decoration: none; color: inherit; }
+li + li > .hw-row { border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%, transparent); }
+.hw-row > .hw-icon { font-size: 1.3125rem; color: var(--hw-quiet); align-self: center; }
+.hw-row-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-row-text { grid-column: 2 / -1; font-size: var(--hw-text-small); color: var(--hw-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-row time { font-size: var(--hw-text-note); color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
+.hw-row[data-unread] .hw-row-title { font-weight: 600; }
+.hw-badge { display: grid; place-items: center; min-width: 1.0625rem; height: 1.0625rem; padding: 0 0.3125rem; border-radius: 1rem; background: var(--hw-send); font-size: 0.6875rem; font-weight: 600; line-height: 1; align-self: center; }
+/* The thread that's open, beside its list. */
+@media (min-width: 820px) {
+  li > .hw-row { width: calc(100% + 20px); margin: 0 -10px; padding-inline: 10px; }
+  .hw-row[aria-current="true"] { background: var(--hw-highlight); border-radius: var(--hw-radius-option); border-color: transparent; }
+  li:has(> [aria-current="true"]) + li > .hw-row { border-color: transparent; }
+}
+/* The main conversation, always at the foot. */
+.hw-row.hw-glass { padding: 12px 16px 14px 14px; border-radius: var(--hw-radius-card); }
+
+/* ---- A thread ---- */
+
+/* A scroll bar that's always there takes the same room on both sides, so what's in the middle stays there. */
+.hw-messages, .hw-page-body { scrollbar-gutter: stable both-edges; scrollbar-color: color-mix(in srgb, var(--hw-quiet) 45%, transparent) transparent; }
+
+.hw-thread { position: relative; }
+.hw-messages { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--hw-header) + 32px) var(--hw-side) calc(var(--hw-composer, var(--hw-field)) + 64px + env(safe-area-inset-bottom)); }
+.hw-messages { align-content: safe end; }  /* a short thread sits by the composer */
+.hw-messages > * { max-width: var(--hw-column); margin-inline: auto; }
+.hw-messages > * + * { margin-top: var(--hw-between); }
+.hw-messages > * + .hw-reply { margin-top: 24px; }
+.hw-day { text-align: center; font-size: var(--hw-text-note); color: var(--hw-quiet); }
+.hw-day + * { margin-top: 14px !important; }
+
+.hw-bubble { width: fit-content; max-width: min(88%, 520px); margin-right: auto; padding: 13px 18px; border-radius: var(--hw-radius-card); background: var(--hw-bubble); line-height: 1.36; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hw-messages > .hw-bubble { margin-right: max(0px, calc((100% - var(--hw-column)) / 2)); margin-left: auto; }
+
+.hw-reply { position: relative; display: grid; gap: 12px; }
+.hw-reply > * { min-width: 0; }
+.hw-reply-label { font-size: var(--hw-text-note); font-weight: 500; color: var(--hw-quiet); }
+.hw-reply summary { list-style: none; position: relative; width: fit-content; padding: 12px 0; margin: -12px 0; }
+.hw-reply summary::-webkit-details-marker { display: none; }
+.hw-reply summary:focus-visible { outline: 0; }
+.hw-reply summary:focus-visible::before { content: ""; position: absolute; inset: 5px -8px; border: 2px solid var(--hw-accent); border-radius: 9px; }
+.hw-steps { display: grid; gap: 8px; padding: 10px 0 4px 2px; font-size: var(--hw-text-note); color: var(--hw-quiet); }
+.hw-steps li { display: flex; gap: 8px; }
+.hw-steps span:first-child { color: color-mix(in srgb, var(--hw-ink) 80%, transparent); }
+.hw-steps time { margin-left: auto; }
+.hw-status { display: flex; gap: 10px; align-items: baseline; color: var(--hw-quiet); font-size: var(--hw-text-reply); line-height: 1.41; }
+.hw-status-clock { font-size: var(--hw-text-note); font-variant-numeric: tabular-nums; }
+/* Copy, in the space under a reply, while a mouse is on it or the keyboard gets there. */
+.hw-copy { position: absolute; left: -8px; top: 100%; min-height: 30px; padding: 0 8px; font-size: var(--hw-text-note); font-weight: 500; color: var(--hw-quiet); opacity: 0; transition: opacity var(--hw-fade), color var(--hw-fade); }
+.hw-copy:focus-visible { opacity: 1; outline-offset: -2px; border-radius: 8px; }
+@media (hover: hover) { .hw-reply:hover > .hw-copy { opacity: 1; } .hw-copy:hover { color: var(--hw-ink); } }
+@media (pointer: coarse) { .hw-copy { display: none; } }
+.hw-failure { font-size: var(--hw-text-body); color: var(--hw-failure); }
+
+/* What the agent says: prose, on the paper. */
+.hw-prose { font-size: var(--hw-text-reply); line-height: 1.41; overflow-wrap: break-word; padding-right: 12px; }
+.hw-prose > * + * { margin-top: 14px; }
+.hw-prose :where(h2, h3, h4) { font-weight: 600; line-height: 1.25; margin: 0; }
+.hw-prose h2 { font-size: 1.45em; letter-spacing: -0.7px; }
+.hw-prose h3 { font-size: 1.18em; letter-spacing: -0.4px; }
+.hw-prose h4 { font-size: 1em; }
+.hw-prose > * + :where(h2, h3, h4) { margin-top: 24px; }
+.hw-prose :where(ul, ol) { display: grid; gap: 8px; padding-left: 1.35em; }
+.hw-prose ul { list-style: disc; } .hw-prose ol { list-style: decimal; }
+.hw-prose li::marker { color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
+.hw-prose strong { font-weight: 600; }
+.hw-prose :where(code, pre) { font-family: var(--hw-mono); font-size: 0.86em; }
+.hw-prose :not(pre) > code { background: var(--hw-wash); border-radius: 5px; padding: 0.1em 0.32em; }
+.hw-prose pre { background: var(--hw-wash); border-radius: var(--hw-radius-code); padding: 14px 16px; overflow-x: auto; line-height: 1.45; }
+.hw-prose blockquote { font-size: 1.12em; font-weight: 500; letter-spacing: -0.3px; line-height: 1.35; color: var(--hw-ink); padding: 4px 0; }
+.hw-prose blockquote::before { content: "\201C"; color: var(--hw-quote); margin-left: -0.45em; }
+.hw-prose blockquote::after { content: "\201D"; color: var(--hw-quote); }
+.hw-table { overflow-x: auto; }
+.hw-prose table { border-collapse: collapse; font-size: var(--hw-text-small); line-height: 1.35; width: 100%; }
+.hw-prose :where(th, td) { text-align: left; vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--hw-line); }
+.hw-prose th { font-weight: 500; color: var(--hw-quiet); }
+.hw-prose tr > :last-child { padding-right: 0; }
+
+/* ---- Composer ---- */
+
+.hw-dock { position: absolute; inset: auto 0 0; z-index: 2; padding: 0 var(--hw-inset) max(24px, env(safe-area-inset-bottom)); pointer-events: none; }
+.hw-dock::before { content: ""; position: absolute; inset: -20px 0 0; z-index: -1; background: linear-gradient(transparent, color-mix(in srgb, var(--hw-paper) 88%, transparent) 55%, var(--hw-paper)); }
+.hw-composer { pointer-events: auto; max-width: calc(var(--hw-column) + 20px); margin-inline: auto; min-height: var(--hw-field); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; border-radius: var(--hw-radius-panel); padding: 6px 6px 6px 20px; cursor: text; }
+.hw-composer textarea { display: block; width: 100%; resize: none; padding: 11px 0; line-height: 1.375rem; max-height: 11rem; field-sizing: content; overflow-y: auto; scrollbar-width: none; }
+.hw-composer textarea::placeholder { color: var(--hw-quiet); opacity: 1; }
+.hw-send { display: grid; place-items: center; width: var(--hw-tap); height: var(--hw-tap); border-radius: 50%; background: var(--hw-send); font-size: 1.3125rem; transition: background var(--hw-fade), transform var(--hw-press); }
+.hw-send:disabled { background: var(--hw-send-off); color: var(--hw-quiet); }
+.hw-send:not(:disabled):active { transform: scale(0.94); }
+/* With buttons of your own (attach, talk): a second row, once someone's writing. */
+.hw-composer:has(.hw-composer-tools) { grid-template-columns: auto minmax(0, 1fr) auto; padding: 6px 10px 10px 10px; }
+.hw-composer:has(.hw-composer-tools) textarea { grid-column: 1 / -1; padding-inline: 10px; }
+.hw-composer:has(.hw-composer-tools) .hw-send { grid-column: 3; }
+.hw-composer-tools { display: flex; font-size: 1.3125rem; color: var(--hw-quiet); }
+.hw-composer-tools button { display: grid; place-items: center; width: var(--hw-tap); height: var(--hw-tap); }
+
+/* ---- The animal on the message bar, with its land: bar.js ---- */
+
+.hw-perch { position: absolute; z-index: 0; pointer-events: none; }
+.hw-perch > :is(canvas, i) { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+/* Its film, which is cut out from here and never seen. */
+.hw-reel { position: fixed; left: -999px; top: 0; width: 290px; height: 120px; visibility: hidden; }
+[data-perch] .hw-composer { position: relative; z-index: 1; }
+/* The words end over it, and what scrolls behind it softens before it gets there. */
+[data-perch] .hw-messages { padding-bottom: calc(var(--hw-composer, var(--hw-field)) + 122px + env(safe-area-inset-bottom)); }
+[data-perch] .hw-dock::before { inset: -64px 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--hw-paper) 90%, transparent) 46px, var(--hw-paper) 76px); }
+
+/* ---- Cards ---- */
+
+.hw-card { max-width: 100%; border-radius: var(--hw-radius-card); padding: var(--hw-card-pad); background: var(--hw-card); box-shadow: inset 0 0 0 0.7px var(--hw-line); display: grid; gap: 12px; }
+.hw-card-title { font-size: var(--hw-text-card); font-weight: 600; letter-spacing: -0.5px; line-height: 1.25; }
+.hw-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 0.7px solid var(--hw-line); padding-top: 16px; margin-top: 4px; font-size: var(--hw-text-note); font-weight: 500; color: var(--hw-quiet); }
+/* A card's one action: a word, with room round it for a finger. */
+.hw-word { font-weight: 600; padding: 14px 16px; margin: -14px -16px; }
+.hw-word:disabled { opacity: 0.6; }
+.hw-word:focus-visible { outline-offset: -7px; border-radius: 16px; }
+.hw-again { justify-self: start; font-size: var(--hw-text-small); color: var(--hw-quiet); }
+
+.hw-check { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 12px; align-items: center; min-height: var(--hw-tap); padding: 5px 0; line-height: 1.3; }
+.hw-check input, .hw-todo input { appearance: none; -webkit-appearance: none; width: 1.3125rem; height: 1.3125rem; border-radius: 50%; cursor: inherit; color: var(--hw-quiet); }
+/* The icon is drawn inside, so the keyboard's ring can go round it. */
+:is(.hw-check, .hw-todo) input::before { content: ""; display: block; width: 100%; height: 100%; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.hw-check input:checked, .hw-todo input:checked { color: var(--hw-ticked); }
+.hw-check span { transition: color var(--hw-fade); }
+.hw-check:has(:checked) span { color: var(--hw-quiet); text-decoration: line-through; }
+.hw-checks { display: grid; gap: 0; }
+
+.hw-question { font-weight: 500; line-height: 1.35; }
+.hw-options { display: grid; gap: 8px; }
+.hw-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 12px 16px; border-radius: var(--hw-radius-option); background: var(--hw-highlight); font-weight: 600; text-align: left; }
+.hw-option .hw-icon { font-size: 1.25rem; color: var(--hw-ticked); }
+.hw-option:disabled:not([aria-pressed="true"]) { opacity: 0.4; }
+
+.hw-reminder-head { display: flex; justify-content: space-between; gap: 12px; }
+.hw-reminder-head > .hw-icon { font-size: 1.1875rem; color: var(--hw-quiet); margin-top: 3px; }
+.hw-due, .hw-notes { font-size: var(--hw-text-small); }
+.hw-due { color: var(--hw-quiet); }
+.hw-due { margin-top: 4px; }
+
+/* ---- To-dos ---- */
+
+.hw-page { position: relative; }
+.hw-page-body { position: absolute; inset: 0; overflow-y: auto; padding: calc(var(--hw-header) + 16px) 24px 48px; }
+.hw-page-body > * { max-width: var(--hw-column); margin-inline: auto; }
+.hw-page-title { font-size: var(--hw-text-page); font-weight: 600; letter-spacing: -1.2px; line-height: 1.2; }
+.hw-page .hw-section { padding: 18px 0 2px; }
+.hw-new { display: grid; grid-template-columns: 1.3125rem minmax(0, 1fr); column-gap: 10px; align-items: center; justify-items: start; min-height: var(--hw-tap); margin-top: 12px; color: var(--hw-quiet); }
+.hw-new input { width: 100%; min-height: var(--hw-tap); color: var(--hw-ink); }
+.hw-new input::placeholder { color: var(--hw-quiet); opacity: 1; }
+.hw-new .hw-icon { font-size: 1.25rem; justify-self: center; }
+.hw-todo { border-bottom: 1px solid color-mix(in srgb, var(--hw-quiet) 14%, transparent); transition: opacity var(--hw-fade); }
+.hw-todo:last-child { border: 0; }
+.hw-todo label { display: grid; grid-template-columns: 1.3125rem minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: baseline; align-content: start; padding: 10px 0; min-height: var(--hw-tap); }
+.hw-todo input { grid-row: 1 / span 2; align-self: start; margin-top: 1px; }
+.hw-todo-title { font-weight: 500; }
+.hw-todo time { font-size: var(--hw-text-note); color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
+.hw-todo-why { grid-column: 2; font-size: var(--hw-text-small); color: var(--hw-quiet); }
+.hw-todo:has(:checked) { opacity: 0.55; }
+.hw-todo:has(:checked) .hw-todo-title { text-decoration: line-through; }
+
+/* ---- A new thread ---- */
+
+.hw-home { display: grid; gap: 40px; align-content: center; min-height: 100%; }
+.hw-messages > .hw-home { max-width: 384px; }
+.hw-home > halfwild-animal { width: calc(100% + 34px); margin-inline: -17px; aspect-ratio: 384 / 320; border-radius: var(--hw-radius-window); }
+@media (min-width: 420px) { .hw-home > halfwild-animal { width: 100%; margin: 0; } }
+.hw-starters { display: grid; gap: 10px; }
+@media (max-width: 419px) { .hw-starters { margin-inline: -10px; } }
+.hw-starter { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 50px; padding: 15px 18px; border-radius: var(--hw-radius-card); font-size: var(--hw-text-small); line-height: 1.25; text-align: left; }
+.hw-starter .hw-icon { font-size: 1rem; color: var(--hw-quiet); }
+
+/* ---- The working card: the Lock Screen's, with the animal and what the agent's doing in its sky ---- */
+
+.hw-working { position: relative; display: block; width: 100%; max-width: 386px; height: 160px; border-radius: var(--hw-radius-card); overflow: hidden; isolation: isolate; text-align: left; color: #fff; background: rgb(12 20 36); }
+.hw-working > halfwild-animal { position: absolute; inset: 0; }
+/* The sky's deeper behind the words, so they read at any hour. */
+.hw-working::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.5) 40%, transparent 70%); transition: opacity 0.6s ease-out; }
+.hw-working-words { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; row-gap: 3px; align-items: baseline; padding: 14px 18px; font-size: var(--hw-text-sky); line-height: 1.35; transition: opacity var(--hw-fade); }
+.hw-working-status { font-size: var(--hw-text-small); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-working-question { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(255 255 255 / 0.8); }
+.hw-working-clock { font-weight: 500; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / 0.8); }
+.hw-working-answer { font-size: var(--hw-text-small); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* In a thread the answer is right under it, so when the animal's down its words go. */
+.hw-reply .hw-working[data-state="landed"]::before, .hw-reply .hw-working[data-state="landed"] .hw-working-words { opacity: 0; }
+
+/* The same card while you're somewhere else on the page. */
+.hw-away { position: fixed; right: var(--hw-inset); bottom: 24px; z-index: 5; width: min(386px, calc(100vw - 2 * var(--hw-inset))); }
+.hw-app > .hw-away { grid-area: auto; }
+.hw-away .hw-working { box-shadow: 0 10px 34px rgb(0 0 0 / 0.22); }
+@media (max-width: 819px) { .hw-away { inset: var(--hw-header) var(--hw-inset) auto; width: auto; } .hw-away .hw-working { max-width: none; }
+  /* What's under it moves down to make room. */
+  .hw-app:has(> .hw-away) .hw-panel-list { padding-top: 172px; } .hw-app:has(> .hw-away) .hw-page-body { padding-top: calc(var(--hw-header) + 188px); }
+}
+
+/* ---- A menu ---- */
+
+.hw-menu { position: fixed; inset: 64px auto auto 16px; margin: 0; width: 264px; max-height: calc(100dvh - 88px); overflow-y: auto; padding: 8px 18px 14px; border: 0; border-radius: var(--hw-radius-panel); color: var(--hw-ink); font: inherit; background: light-dark(rgb(248 250 253 / 0.86), rgb(32 43 65 / 0.88)); }
+.hw-menu .hw-section { padding: 14px 0 2px; }
+.hw-menu label { display: flex; justify-content: space-between; align-items: center; min-height: var(--hw-tap); }
+.hw-menu input { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; opacity: 0; background: var(--hw-ink); -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.hw-menu input:checked { opacity: 1; }
+.hw-menu label:has(:focus-visible) { outline: 2px solid var(--hw-accent); border-radius: 8px; }
+
+/* ---- Motion: things settle into place, and with Reduce Motion they're just there ---- */
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes hw-in { from { opacity: 0; } }
+  @keyframes hw-rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes hw-drop { from { opacity: 0; transform: translateY(-18px) scale(0.96); } }
+  .hw-arrives { animation: hw-in var(--hw-fade); }
+  .hw-bubble.hw-arrives, .hw-card.hw-arrives { animation: hw-rise var(--hw-spring); }
+  .hw-away .hw-working { animation: hw-drop var(--hw-spring); }
+  .hw-menu:popover-open { animation: hw-in var(--hw-fade); }
+}
+@media (prefers-reduced-motion: reduce) { .hw *, .hw *::before { transition: none !important; } }

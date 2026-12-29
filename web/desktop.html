@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Halfwild on a desktop</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="icons.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="desktop.css">
+<script src="animals.js"></script>
+<script src="bar.js"></script>
+<script src="kit.js"></script>
+<script src="practice.js"></script>
+</head>
+<body class="hw hw-desk">
+<!-- A whole web app on practice replies. Open this file: there's nothing to build or start.
+     The parts come from kit.js and desktop.css. This page keeps the threads, the to-dos and what's open. -->
+<div class="hw-app" data-view="thread">
+
+  <nav class="hw-panel" aria-label="Threads" id="panel">
+    <div class="hw-find" role="search"><span class="hw-icon" data-icon="search" aria-hidden="true"></span><input type="search" id="find" placeholder="Search" aria-label="Search threads" autocomplete="off" aria-keyshortcuts="Meta+K Control+K"></div>
+    <div class="hw-places" id="places">
+      <button class="hw-place" type="button" id="new"><span class="hw-icon" data-icon="plus" aria-hidden="true"></span>New thread</button>
+      <button class="hw-place" type="button" id="open-todos"><span class="hw-icon" data-icon="list" aria-hidden="true"></span>To-dos<span id="left"></span></button>
+    </div>
+    <div class="hw-panel-list" id="threads"></div>
+    <div class="hw-panel-foot">
+      <div id="main"></div>
+      <button class="hw-place" type="button" id="open-settings"><span class="hw-icon" data-icon="settings" aria-hidden="true"></span>Settings</button>
+    </div>
+  </nav>
+
+  <section class="hw-page" id="todos" aria-label="To-dos" hidden>
+    <header class="hw-header"><button class="hw-round hw-only-narrow" type="button" data-back aria-label="Threads"><span class="hw-icon" data-icon="chevron-left" aria-hidden="true"></span></button><span></span><button class="hw-round" type="button" data-side-toggle></button></header>
+    <div class="hw-page-body">
+      <h1 class="hw-page-title">To-dos</h1>
+      <form class="hw-new" data-add><span class="hw-icon" data-icon="plus" aria-hidden="true"></span><input name="what" placeholder="New to-do" aria-label="New to-do" autocomplete="off" enterkeyhint="done"></form>
+      <div id="groups"></div>
+    </div>
+  </section>
+
+  <section class="hw-page" id="settings" aria-label="Settings" hidden>
+    <header class="hw-header"><button class="hw-round hw-only-narrow" type="button" data-back aria-label="Threads"><span class="hw-icon" data-icon="chevron-left" aria-hidden="true"></span></button><span></span><button class="hw-round" type="button" data-side-toggle></button></header>
+    <form class="hw-page-body" id="choices">
+      <h1 class="hw-page-title">Settings</h1>
+      <fieldset><legend class="hw-section">Animal</legend><div class="hw-animals" id="animals"></div></fieldset>
+      <fieldset><legend class="hw-section">Sky</legend><div class="hw-setting"><div class="hw-segments">
+        <label>By the clock<input type="radio" name="light" value="" checked></label>
+        <label>Dawn<input type="radio" name="light" value="dawn"></label>
+        <label>Day<input type="radio" name="light" value="day"></label>
+        <label>Dusk<input type="radio" name="light" value="dusk"></label>
+        <label>Night<input type="radio" name="light" value="night"></label>
+      </div></div></fieldset>
+      <fieldset><legend class="hw-section">Appearance</legend><div class="hw-setting"><div class="hw-segments">
+        <label>Match the system<input type="radio" name="theme" value="" checked></label>
+        <label>Light<input type="radio" name="theme" value="light"></label>
+        <label>Dark<input type="radio" name="theme" value="dark"></label>
+      </div></div></fieldset>
+    </form>
+  </section>
+
+  <aside class="hw-side" id="side" aria-label="Your to-dos"><div class="hw-side-body">
+    <div class="hw-side-close"><button class="hw-round" type="button" data-side-toggle></button></div>
+    <div id="under"></div>
+  </div></aside>
+</div>
+
+<div class="hw-popup hw-glass" id="menu" popover role="menu" aria-label="Thread"></div>
+<dialog class="hw-dialog" id="rename" aria-labelledby="rename-title"><form method="dialog">
+  <h2 id="rename-title">Rename</h2>
+  <input class="hw-input" name="name" aria-label="Name" autocomplete="off" required>
+  <div class="hw-actions"><button class="hw-word" type="button" data-cancel>Cancel</button><button class="hw-button" value="save">Save</button></div>
+</form></dialog>
+
+<script>
+const { el, icon } = Halfwild, app = document.querySelector(".hw-app"), $ = (id) => document.getElementById(id);
+const desk = matchMedia("(min-width: 820px)"), roomy = matchMedia("(min-width: 1180px)");
+const clock = (date) => date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+// The app's own practice threads and to-dos, from practice.js.
+const { starters, threads, todos } = Halfwild.sample();
+let made = 0;
+const key = (it) => (it.key = it.key || "k" + ++made);
+let animal = "wren", light = null, open = null, page = "thread", picked = todos[0], query = "";
+const button = (kind, words, does, ...inside) => el("button", kind, { type: "button", "aria-label": words, title: words, onclick: does }, ...inside);
+
+// ---- The threads ----
+
+/** The line of a thread that has the words in it, with them marked. */
+function found(thread) {
+  const words = query.toLowerCase(), lines = [thread.title, thread.preview, ...thread.messages.flatMap((m) => (m.text || m.markdown || "").split(/[\n|]/))];
+  const line = lines.find((l) => l.toLowerCase().includes(words));
+  if (!line) return null;
+  if (line === thread.title) return [thread.preview];
+  const plain = line.replace(/[*#>|]/g, " ").trim(), at = plain.toLowerCase().indexOf(words), from = at > 24 ? plain.lastIndexOf(" ", at - 12) + 1 : 0;
+  return at < 0 ? [plain] : [(from ? "…" : "") + plain.slice(from, at), el("mark", "", plain.slice(at, at + words.length)), plain.slice(at + words.length)];
+}
+/** A thread's line. It's made once and then kept, so a reply that's coming in never takes the focus off it. */
+function row(thread) {
+  if (thread.row) return thread.row;
+  const it = el("button", "hw-row" + (thread.main ? " hw-glass" : ""), { type: "button", onclick: () => show(thread) });
+  if (thread.main) return (thread.row = it);
+  it.addEventListener("contextmenu", (e) => { e.preventDefault(); menu(thread, e.clientX, e.clientY, it); });
+  const more = button("hw-row-more", "More", () => { const r = more.getBoundingClientRect(); menu(thread, r.left, r.bottom + 6, more); }, icon("ellipsis"));
+  return (thread.row = el("li", "", { "data-key": key(thread) }, it, more));
+}
+/** What it says now. `line` is the part of the thread that was searched for. */
+function draw(thread, it, line) {
+  const [sign, when, text] = [thread.main ? "message-circle" : thread.pinned ? "pin" : "message-square-text", thread.unread || thread.when, line || [thread.turn ? thread.turn.status : thread.preview]];
+  it.setAttribute("aria-current", page === "thread" && open === thread);
+  it.toggleAttribute("data-unread", !!thread.unread);
+  const says = JSON.stringify([sign, thread.title, when, text.map((t) => t.outerHTML || t)]);
+  if (it.says === says) return;
+  it.says = says;
+  if (it.nextSibling) it.nextSibling.setAttribute("aria-label", `More for ${thread.title}`);
+  it.replaceChildren(icon(sign), el("span", "hw-row-title", thread.title),
+    thread.unread ? el("span", "hw-badge", el("span", "hw-spoken", "Unread: "), String(thread.unread)) : el("time", "", thread.when), el("span", "hw-row-text", ...text));
+}
+const part = (name) => [el("h2", "hw-section", { "data-key": name }, name), el("ul", "")], none = el("p", "hw-none"), hits = el("ul", "");
+const parts = { Pinned: part("Pinned"), Recent: part("Recent") };
+$("threads").append(...parts.Pinned, ...parts.Recent, hits, none);
+const glides = [Halfwild.glide($("places")), Halfwild.glide($("threads"))];
+/** Puts these in a list, and leaves it alone when they're there already. */
+function fill(ul, items) {
+  if (ul.children.length === items.length && items.every((it, i) => ul.children[i] === it)) return;
+  const on = document.activeElement, mine = on && ul.contains(on);
+  ul.replaceChildren(...items);
+  if (mine && on.isConnected) on.focus({ preventScroll: true });
+}
+function list() {
+  const some = threads.filter((t) => !t.blank && !t.archived), rest = some.filter((t) => !t.main);
+  const now = { Pinned: query ? [] : rest.filter((t) => t.pinned), Recent: query ? [] : rest.filter((t) => !t.pinned) };
+  const change = () => {
+    const found_ = query ? some.map((t) => [t, found(t)]).filter(([, line]) => line) : [];
+    for (const name in parts) {
+      fill(parts[name][1], now[name].map((t) => { draw(t, row(t).firstChild); return t.row; }));
+      parts[name].forEach((node) => { node.hidden = !now[name].length; });
+    }
+    fill(hits, found_.map(([t, line]) => {
+      const li = t.main ? (t.hit = t.hit || el("li", "", el("button", "hw-row", { type: "button", onclick: () => show(t) }))) : row(t);
+      draw(t, li.firstChild, line);
+      return li;
+    }));
+    none.hidden = !query || found_.length > 0;
+    none.textContent = `Nothing for “${query}”`;
+    glides[1]();
+  };
+  // Typing a search redraws it at once. Anything else moves.
+  if (query || list.searched) change(); else Halfwild.settle($("threads"), change);
+  list.searched = !!query;
+  $("main").hidden = !!query;
+  draw(threads[0], row(threads[0]));
+  if (!threads[0].row.isConnected) $("main").append(threads[0].row);
+  $("open-todos").setAttribute("aria-current", page === "todos");
+  $("open-settings").setAttribute("aria-current", page === "settings");
+  $("new").setAttribute("aria-current", page === "thread" && !!open && !!open.blank);
+  $("left").textContent = todos.filter((t) => !t.done).length || "";
+  glides[0]();
+}
+
+// ---- A thread, made the first time it's opened ----
+
+function build(thread) {
+  const more = button("hw-round", "More", () => { const r = more.getBoundingClientRect(); menu(thread, r.right - 188, r.bottom + 8, more); }, icon("ellipsis"));
+  const part = Halfwild.thread({
+    title: thread.title, animal, light, messages: thread.messages, starters, keep,
+    answer: Halfwild.practice,
+    // The animal lives on the message bar. The list on the left says how a reply's going when you're somewhere else.
+    card: "bar",
+    buttons: {
+      left: button("hw-round hw-only-narrow", "Threads", () => view("threads"), icon("menu")),
+      right: el("div", "hw-buttons", thread.main || more, sideButton()),
+    },
+  });
+  more.hidden = !!thread.blank;
+  const on = (event, does) => part.element.addEventListener(event, ({ detail }) => does(detail));
+  const latest = (preview) => { Object.assign(thread, { preview, when: clock(new Date()) }); list(); };
+  on("working", (turn) => {
+    // Its first message gives a new thread its name.
+    if (thread.blank) { thread.blank = false; more.hidden = false; name(thread, turn.question.replace(/[.?!]$/, "")); }
+    thread.turn = { question: turn.question, status: "Working" };
+    latest(turn.question);
+  });
+  on("status", ({ text }) => { thread.turn.status = text; list(); });
+  on("answered", ({ text }) => {
+    thread.turn = null;
+    if (open !== thread || page !== "thread") thread.unread = 1;
+    latest(text);
+  });
+  for (const ended of ["failed", "stopped"]) on(ended, () => { thread.turn = null; list(); });
+  app.insertBefore(part.element, $("side"));
+  return part;
+}
+function name(thread, title) { thread.title = title; if (thread.part) thread.part.title = title; }
+
+function show(thread) {
+  open = thread;
+  thread.unread = 0;
+  thread.part = thread.part || build(thread);
+  view("thread");
+  if (desk.matches) thread.part.field.focus({ preventScroll: true });
+}
+function fresh() {
+  let thread = threads.find((t) => t.blank);
+  if (!thread) threads.splice(1, 0, (thread = { title: "New thread", messages: [], blank: true }));
+  show(thread);
+}
+/** What's in front: "thread", "todos", "settings", or on a phone the "threads". */
+function view(what) {
+  page = what;
+  app.dataset.view = what;
+  $("todos").hidden = what !== "todos";
+  $("settings").hidden = what !== "settings";
+  for (const t of threads) if (t.part) t.part.element.hidden = what !== "thread" || t !== open;
+  list();
+  under();
+}
+
+// ---- The menu for a thread, and the name dialog ----
+
+let from = null, closed = 0;
+function menu(thread, x, y, opener) {
+  const box = $("menu"), item = (sign, words, does) => el("button", "", { type: "button", role: "menuitem", tabindex: "-1", onclick: () => { box.hidePopover(); does(); } }, icon(sign), words);
+  // A second press on the same button closes it.
+  if (opener === from && performance.now() - closed < 250) return;
+  closed = 0;
+  from = opener;
+  const line = opener.closest("li");
+  if (line) line.setAttribute("data-open", "");
+  box.replaceChildren(
+    item("pencil", "Rename", () => rename(thread)),
+    item("pin", thread.pinned ? "Unpin" : "Pin", () => { thread.pinned = !thread.pinned; list(); }),
+    item("archive", "Archive", () => archive(thread)));
+  box.showPopover();
+  const left = Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8)), top = Math.max(8, Math.min(y, innerHeight - box.offsetHeight - 8));
+  Object.assign(box.style, { left: left + "px", top: top + "px" });
+  box.style.setProperty("--from", `${x - left}px ${y - top}px`);
+  box.firstChild.focus();
+}
+const step = (all, e) => {
+  const by = { ArrowDown: 1, ArrowUp: -1 }[e.key], at = all.indexOf(document.activeElement);
+  if (!by || at < 0) return false;
+  e.preventDefault();
+  all[(at + by + all.length) % all.length].focus();
+  return true;
+};
+$("menu").addEventListener("keydown", (e) => { if (e.key === "Tab") $("menu").hidePopover(); else step([...$("menu").children], e); });
+$("menu").addEventListener("beforetoggle", (e) => { if (e.newState !== "closed") return; closed = performance.now(); document.querySelectorAll("li[data-open]").forEach((li) => li.removeAttribute("data-open")); });
+$("menu").addEventListener("toggle", (e) => { if (e.newState === "closed" && from && from.isConnected && document.activeElement === document.body) from.focus(); });
+function rename(thread) {
+  const box = $("rename"), field = box.querySelector("input");
+  field.value = thread.title;
+  box.returnValue = "";
+  box.onclose = () => { if (box.returnValue === "save" && field.value.trim()) { name(thread, field.value.trim()); list(); } };
+  box.showModal();
+  field.select();
+}
+$("rename").querySelector("[data-cancel]").onclick = () => $("rename").close();
+let note = null;
+function archive(thread) {
+  thread.archived = true;
+  if (open === thread) fresh(); else list();
+  if (note) note.remove();
+  const mine = (note = el("div", "hw-notice hw-glass", { role: "status" }, "Archived", el("button", "hw-word", { type: "button", onclick: () => { thread.archived = false; mine.remove(); show(thread); } }, "Undo")));
+  app.append(mine);
+  setTimeout(() => mine.remove(), 8000);
+}
+
+// ---- The right side ----
+
+const shown = () => desk.matches && app.dataset.side !== "closed";
+function side(on) {
+  if (on) delete app.dataset.side; else app.dataset.side = "closed";
+  document.querySelectorAll("[data-side-toggle]").forEach((b) => b.setAttribute("aria-expanded", on));
+}
+function sideButton(b = el("button", "hw-round", { type: "button", "data-side-toggle": "" })) {
+  b.setAttribute("aria-label", "Right side");
+  b.title = "Right side";
+  b.setAttribute("aria-expanded", shown());
+  b.append(icon("panel-right"));
+  b.onclick = () => side(!shown());
+  return b;
+}
+document.querySelectorAll("[data-side-toggle]").forEach(sideButton);
+roomy.addEventListener("change", () => side(roomy.matches));
+// Where it comes over the page, a click beside it or Escape puts it away.
+app.addEventListener("click", (e) => {
+  // A click can redraw what was clicked, so this goes by where it came through.
+  const on = e.composedPath().some((n) => n.matches && n.matches("#side, #groups, [data-side-toggle]"));
+  if (!roomy.matches && shown() && !on) side(false);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !roomy.matches && shown() && !e.defaultPrevented) side(false); });
+
+/** The to-dos, or on their own page the one that's picked. */
+function under() {
+  if (page === "todos") return $("under").replaceChildren(...(picked ? [detail(picked)] : []));
+  const add = $("todos").querySelector("[data-add]").cloneNode(true);
+  add.addEventListener("submit", added);
+  $("under").replaceChildren(el("h2", "hw-side-title", "To-dos"), add, ...groups((todo) => el("li", "hw-todo", el("label", "", box(todo), ...words(todo))), "side "));
+}
+
+// ---- To-dos ----
+
+const words = (todo) => [el("span", "hw-todo-title", todo.title), todo.when && el("time", "", todo.when), todo.why && el("span", "hw-todo-why", { title: todo.why }, todo.why)];
+function box(todo, spoken) {
+  const it = el("input", "", { type: "checkbox", "aria-label": spoken && todo.title, "data-icon": todo.done ? "checked" : "circle", "data-box": key(todo), checked: !!todo.done });
+  // The same to-do can be on the page twice. Both boxes say the same, and nothing's drawn again under the pointer.
+  it.addEventListener("change", () => {
+    todo.done = it.checked;
+    document.querySelectorAll(`[data-box="${todo.key}"]`).forEach((b) => { b.checked = todo.done; b.dataset.icon = todo.done ? "checked" : "circle"; });
+    Halfwild.move(it, [{ scale: 0.7 }, { scale: 1 }]);
+    if (page === "todos" && todo === picked) under();
+    list();
+  });
+  return it;
+}
+const groups = (make, side) => ["Now", "Today", "Later"].flatMap((group) => {
+  const some = todos.filter((t) => t.group === group);
+  return some.length ? [el("h2", "hw-section", { "data-key": side + group }, group), el("ul", "", ...some.map((todo) => { const li = make(todo); li.dataset.key = side + key(todo); return li; }))] : [];
+});
+const pick = Halfwild.glide($("groups"));
+function drawTodos() { Halfwild.settle(app, redraw); }
+function redraw() {
+  const at = document.activeElement && document.activeElement.closest("#groups") ? [...$("groups").querySelectorAll("input, button")].indexOf(document.activeElement) : -1;
+  $("groups").replaceChildren(...groups((todo) => el("li", "hw-todo hw-pick", { "aria-current": todo === picked && desk.matches && "true" }, box(todo, true),
+    el("button", "", { type: "button", onclick: () => { picked = todo; if (!shown()) side(true); drawTodos(); } }, ...words(todo))), "page "));
+  pick();
+  if (at >= 0) $("groups").querySelectorAll("input, button")[at]?.focus();
+  under();
+  list();
+}
+function detail(todo) {
+  const title = el("textarea", "hw-detail-title", { rows: "1", "aria-label": "Title" }), when = el("input", "", { placeholder: "Add a time", "aria-label": "Time" });
+  title.value = todo.title;
+  when.value = todo.when || "";
+  title.onchange = () => { todo.title = title.value.trim() || todo.title; drawTodos(); };
+  when.onchange = () => { todo.when = when.value.trim(); drawTodos(); };
+  const next = el("form", "hw-new", icon("plus"), el("input", "", { name: "what", placeholder: "Add a next step", "aria-label": "Next step", autocomplete: "off" }));
+  next.onsubmit = (e) => { e.preventDefault(); const what = next.what.value.trim(); if (what) { (todo.steps = todo.steps || []).push({ title: what }); under(); $("under").querySelector(".hw-new input").focus(); } };
+  const over = () => { const at = todos.indexOf(todo); picked = todos.slice(at + 1).concat(todos.slice(0, at)).find((t) => !t.done) || null; };
+  return el("div", "hw-detail", { "data-key": "detail " + key(todo) }, title, todo.why && el("p", "", todo.why),
+    el("label", "hw-detail-line", "Time", when),
+    el("div", "", todo.steps && el("ul", "", ...todo.steps.map((s) => el("li", "hw-todo", el("label", "", box(s), el("span", "hw-todo-title", s.title))))), next),
+    el("div", "hw-actions",
+      el("button", "hw-word", { type: "button", onclick: () => { over(); todos.splice(todos.indexOf(todo), 1); drawTodos(); } }, "Let go"),
+      el("button", "hw-button", { type: "button", onclick: () => { todo.done = !todo.done; if (todo.done) over(); drawTodos(); } }, todo.done ? "Not done" : "Done")));
+}
+/** A reminder card's to-do: on the list, or off it again. */
+function keep(card, on) {
+  const at = todos.findIndex((t) => t.id === card.id);
+  if (at >= 0) todos.splice(at, 1);
+  if (on) todos.push({ id: card.id, group: "Later", title: card.title, why: card.notes, when: Halfwild.due(card.due).split(",")[0] });
+  drawTodos();
+}
+function added(e) {
+  e.preventDefault();
+  const what = e.target.what.value.trim(), here = e.target.closest("#side") ? "#side" : "#todos";
+  if (!what) return;
+  todos.unshift({ group: "Today", title: what });
+  e.target.reset();
+  drawTodos();
+  document.querySelector(here + " [data-add] input").focus();
+}
+$("todos").querySelector("[data-add]").addEventListener("submit", added);
+
+// ---- Settings ----
+
+$("animals").append(...Halfwild.animals.map((a) => el("label", "", el("halfwild-animal", "", { name: a.id, view: "home", "aria-hidden": "true" }),
+  el("span", "", a.name, el("input", "", { type: "radio", name: "animal", value: a.id, "data-icon": "check", checked: a.id === animal })))));
+$("choices").addEventListener("change", ({ target }) => {
+  if (target.name === "theme") {
+    if (target.value) document.documentElement.dataset.theme = target.value; else delete document.documentElement.dataset.theme;
+    return;
+  }
+  if (target.name === "animal") animal = target.value;
+  else { light = target.value || null; $("animals").querySelectorAll("halfwild-animal").forEach((film) => { film.light = light; }); }
+  for (const t of threads) if (t.part) t.part.look({ animal, light });
+});
+document.querySelectorAll("#choices :is(.hw-segments, .hw-animals)").forEach((choices) => Halfwild.glide(choices));
+$("choices").addEventListener("submit", (e) => e.preventDefault());
+
+// ---- Search, and the keyboard ----
+
+const find = $("find");
+find.addEventListener("input", () => { query = find.value.trim(); list(); });
+find.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { find.value = query = ""; list(); find.blur(); }
+  if (e.key === "Enter" || e.key === "ArrowDown") { const first = $("threads").querySelector(".hw-row"); if (first) { e.preventDefault(); if (e.key === "Enter") first.click(); else first.focus(); } }
+});
+$("panel").addEventListener("keydown", (e) => { if (!e.defaultPrevented) step([...$("panel").querySelectorAll(".hw-place, .hw-row")].filter((it) => it.offsetParent), e); });
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!desk.matches) view("threads"); find.focus(); find.select(); }
+});
+
+$("new").onclick = fresh;
+$("open-todos").onclick = () => view("todos");
+$("open-settings").onclick = () => view("settings");
+document.querySelectorAll("[data-back]").forEach((b) => { b.onclick = () => view("threads"); });
+side(roomy.matches);
+drawTodos();
+fresh();
+</script>
+</body>
+</html>
