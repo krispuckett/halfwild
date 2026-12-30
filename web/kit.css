@@ -30,7 +30,7 @@
   -webkit-backdrop-filter: var(--hw-glass-blur); backdrop-filter: var(--hw-glass-blur);
   box-shadow: 0 0 0 0.7px var(--hw-glass-edge), inset 0 1px 0.5px var(--hw-glass-shine), inset 0 -1px 0.5px var(--hw-glass-shine), 0 6px 18px var(--hw-glass-shadow);
 }
-.hw-round { display: inline-grid; place-items: center; flex: none; width: var(--hw-tap); height: var(--hw-tap); border-radius: 50%; font-size: 1.5rem; text-decoration: none; color: var(--hw-ink); }
+.hw-round { display: inline-grid; place-items: center; flex: none; width: var(--hw-tap); height: var(--hw-tap); border-radius: 50%; font-size: 1.375rem; text-decoration: none; color: var(--hw-ink); }
 .hw-round[data-size="large"] { width: var(--hw-tap-large); height: var(--hw-tap-large); }
 .hw-glass[data-kind="field"] { background: var(--hw-glass-field); }
 
@@ -73,7 +73,7 @@
 .hw-row { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr) auto; column-gap: var(--hw-mark-gap); row-gap: 4px; align-items: baseline; width: 100%; padding: 12px 0; text-align: left; text-decoration: none; color: inherit; }
 /* A line between two sits on the edge they share, so it takes no room of its own. */
 li + li > .hw-row { margin-top: -1px; border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%, transparent); }
-.hw-row > .hw-icon { font-size: var(--hw-mark); color: var(--hw-quiet); align-self: center; }
+.hw-row > .hw-icon { font-size: var(--hw-icon-line); color: var(--hw-quiet); place-self: center; }
 .hw-row-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hw-row-text { grid-column: 2 / -1; font-size: var(--hw-text-small); line-height: var(--hw-lead-small); color: var(--hw-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hw-row time { font-size: var(--hw-text-note); line-height: var(--hw-lead-note); color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
@@ -81,8 +81,8 @@ li + li > .hw-row { margin-top: -1px; border-top: 1px solid color-mix(in srgb, v
 .hw-badge { display: grid; place-items: center; min-width: 1rem; height: 1rem; padding: 0 0.25rem; border-radius: var(--hw-radius-round); background: var(--hw-send); font-size: 0.6875rem; font-weight: 600; line-height: 1; align-self: center; }
 /* The thread that's open, beside its list. */
 @media (min-width: 820px) {
-  li > .hw-row { width: calc(100% + 16px); margin: 0 -8px; padding-inline: 8px; }
-  .hw-row[aria-current="true"] { background: var(--hw-highlight); border-radius: var(--hw-radius-row); border-color: transparent; }
+  li > .hw-row { width: calc(100% + 24px); margin: 0 -12px; padding-inline: 12px; }
+  .hw-row[aria-current="true"] { background: var(--hw-highlight); border-radius: var(--hw-radius-option); border-color: transparent; }
   li:has(> [aria-current="true"]) + li > .hw-row { border-color: transparent; }
 }
 /* The main conversation, always at the foot. */
@@ -102,12 +102,12 @@ li + li > .hw-row { margin-top: -1px; border-top: 1px solid color-mix(in srgb, v
 .hw-day { text-align: center; font-size: var(--hw-text-note); line-height: var(--hw-lead-note); color: var(--hw-quiet); }
 .hw-day + * { margin-top: 16px !important; }
 
-.hw-bubble { width: fit-content; max-width: min(88%, 520px); margin-right: auto; padding: 12px 24px; border-radius: var(--hw-radius-card); background: var(--hw-bubble); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hw-bubble { width: fit-content; max-width: min(88%, 520px); margin-right: auto; padding: 12px 20px; border-radius: var(--hw-radius-card); background: var(--hw-bubble); white-space: pre-wrap; overflow-wrap: anywhere; }
 .hw-messages > .hw-bubble { margin-right: max(0px, calc((100% - var(--hw-column)) / 2)); margin-left: auto; }
 
 .hw-reply { position: relative; display: grid; gap: 8px; }
 .hw-reply > * { min-width: 0; }
-.hw-reply > .hw-prose + .hw-card { margin-top: 8px; }
+.hw-reply > .hw-prose + .hw-card { margin-top: 4px; }
 .hw-reply-label { font-size: var(--hw-text-note); line-height: var(--hw-lead-note); font-weight: 500; color: var(--hw-quiet); }
 .hw-reply summary { list-style: none; position: relative; width: fit-content; padding: 12px 0; margin: -12px 0; }
 .hw-reply summary::-webkit-details-marker { display: none; }
@@ -154,17 +154,17 @@ li + li > .hw-row { margin-top: -1px; border-top: 1px solid color-mix(in srgb, v
 
 .hw-dock { position: absolute; inset: auto 0 0; z-index: 2; padding: 0 var(--hw-inset) max(24px, env(safe-area-inset-bottom)); pointer-events: none; }
 .hw-dock::before { content: ""; position: absolute; inset: -24px 0 0; z-index: -1; background: linear-gradient(transparent, color-mix(in srgb, var(--hw-paper) 88%, transparent) 55%, var(--hw-paper)); }
-.hw-composer { pointer-events: auto; max-width: calc(var(--hw-column) + var(--hw-field)); margin-inline: auto; min-height: var(--hw-field); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; border-radius: var(--hw-radius-panel); padding: 8px 8px 8px calc(var(--hw-field) / 2); cursor: text; }
+.hw-composer { pointer-events: auto; max-width: calc(var(--hw-column) + 40px); margin-inline: auto; min-height: var(--hw-field); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; border-radius: var(--hw-radius-panel); padding: 8px 8px 8px 20px; cursor: text; }
 .hw-composer textarea { display: block; width: 100%; resize: none; padding: calc((var(--hw-field) - 16px - var(--hw-lead-body)) / 2) 0; max-height: 12rem; field-sizing: content; overflow-y: auto; scrollbar-width: none; }
 .hw-composer textarea::placeholder { color: var(--hw-quiet); opacity: 1; }
 /* 8 inside the bar all round, so its curve and the bar's are the same one. A finger gets those 8 too. */
-.hw-send { position: relative; display: grid; place-items: center; width: calc(var(--hw-field) - 16px); height: calc(var(--hw-field) - 16px); border-radius: 50%; background: var(--hw-send); font-size: 1.5rem; transition: background var(--hw-fade), transform var(--hw-press); }
+.hw-send { position: relative; display: grid; place-items: center; width: calc(var(--hw-field) - 16px); height: calc(var(--hw-field) - 16px); border-radius: 50%; background: var(--hw-send); font-size: 1.25rem; transition: background var(--hw-fade), transform var(--hw-press); }
 .hw-send::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
 .hw-send:disabled { background: var(--hw-send-off); color: var(--hw-quiet); }
 .hw-send:not(:disabled):active { transform: scale(0.94); }
 /* With buttons of your own (attach, talk): a second row, once someone's writing. */
 .hw-composer:has(.hw-composer-tools) { grid-template-columns: auto minmax(0, 1fr) auto; padding: 8px; }
-.hw-composer:has(.hw-composer-tools) textarea { grid-column: 1 / -1; padding-inline: calc(var(--hw-field) / 2 - 8px); }
+.hw-composer:has(.hw-composer-tools) textarea { grid-column: 1 / -1; padding-inline: 12px; }
 .hw-composer:has(.hw-composer-tools) .hw-send { grid-column: 3; }
 .hw-composer-tools { display: flex; font-size: 1.25rem; color: var(--hw-quiet); }
 .hw-composer-tools button { display: grid; place-items: center; width: calc(var(--hw-field) - 16px); height: calc(var(--hw-field) - 16px); border-radius: 50%; }
@@ -182,19 +182,19 @@ li + li > .hw-row { margin-top: -1px; border-top: 1px solid color-mix(in srgb, v
 
 /* ---- Cards ---- */
 
-.hw-card { max-width: 100%; border-radius: var(--hw-radius-card); padding: var(--hw-card-pad); background: var(--hw-card); box-shadow: inset 0 0 0 0.7px var(--hw-line); display: grid; gap: 16px; }
+.hw-card { max-width: 100%; border-radius: var(--hw-radius-card); padding: var(--hw-card-pad); background: var(--hw-card); box-shadow: inset 0 0 0 0.7px var(--hw-line); display: grid; gap: 12px; }
 .hw-card-title { font-size: var(--hw-text-card); font-weight: 600; letter-spacing: -0.5px; line-height: var(--hw-lead-card); }
 /* The strip along the bottom, right to the card's edge. Its word is 8 from the edge and 8 from the line. */
 .hw-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: max(48px, 3rem); margin-bottom: calc(-1 * var(--hw-card-pad)); box-shadow: inset 0 0.7px var(--hw-line); font-size: var(--hw-text-note); line-height: var(--hw-lead-note); font-weight: 500; color: var(--hw-quiet); }
 /* A card's one action: a word, with room round it for a finger. At the end of a line it hangs over by that room, so the word itself lines up. */
-.hw-word { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: var(--hw-tap-row); padding: 0 calc(var(--hw-tap-row) / 2); border-radius: var(--hw-radius-round); font-weight: 600; white-space: nowrap; }
-.hw-card-foot > .hw-word:last-child { margin-right: calc(var(--hw-tap-row) / -2); }
+.hw-word { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: var(--hw-tap); padding: 0 16px; border-radius: var(--hw-radius-round); font-weight: 600; white-space: nowrap; }
+.hw-card-foot > .hw-word:last-child { margin-right: -16px; }
 .hw-word:disabled { opacity: 0.6; }
 .hw-word:focus-visible { outline-offset: -2px; }
-.hw-again { justify-self: start; margin-left: calc(var(--hw-tap-row) / -2); font-size: var(--hw-text-small); color: var(--hw-quiet); }
+.hw-again { justify-self: start; margin-left: -16px; font-size: var(--hw-text-small); color: var(--hw-quiet); }
 
-.hw-check { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr); gap: var(--hw-mark-gap); align-items: center; min-height: var(--hw-tap-row); padding: 4px 0; }
-.hw-check input, .hw-todo input { appearance: none; -webkit-appearance: none; width: var(--hw-mark); height: var(--hw-mark); border-radius: 50%; cursor: inherit; color: var(--hw-quiet); }
+.hw-check { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr); gap: var(--hw-mark-gap); align-items: center; min-height: var(--hw-row); padding: 4px 0; }
+.hw-check input, .hw-todo input { appearance: none; -webkit-appearance: none; width: var(--hw-check); height: var(--hw-check); justify-self: center; border-radius: 50%; cursor: inherit; color: var(--hw-quiet); }
 /* The icon is drawn inside, so the keyboard's ring can go round it. */
 :is(.hw-check, .hw-todo) input::before { content: ""; display: block; width: 100%; height: 100%; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 .hw-check input:checked, .hw-todo input:checked { color: var(--hw-ticked); }
@@ -203,14 +203,13 @@ li + li > .hw-row { margin-top: -1px; border-top: 1px solid color-mix(in srgb, v
 .hw-checks { display: grid; gap: 0; }
 
 .hw-question { font-weight: 500; }
-/* The choices sit 8 inside the card, so the last one's corners follow the card's, and their words line up with the question. */
-.hw-options { display: grid; gap: 8px; margin: 0 calc(8px - var(--hw-card-pad)) calc(8px - var(--hw-card-pad)); }
-.hw-option { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: var(--hw-tap-large); padding: 8px 16px; border-radius: var(--hw-radius-option); background: var(--hw-highlight); font-weight: 600; text-align: left; }
+.hw-options { display: grid; gap: 8px; }
+.hw-option { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: var(--hw-row); padding: 8px 16px; border-radius: var(--hw-radius-option); background: var(--hw-highlight); font-weight: 600; text-align: left; }
 .hw-option .hw-icon { font-size: 1.25rem; color: var(--hw-ticked); }
 .hw-option:disabled:not([aria-pressed="true"]) { opacity: 0.4; }
 
 .hw-reminder-head { display: flex; justify-content: space-between; gap: 16px; }
-.hw-reminder-head > .hw-icon { font-size: var(--hw-mark); color: var(--hw-quiet); margin-top: calc((var(--hw-lead-card) - var(--hw-mark)) / 2); }
+.hw-reminder-head > .hw-icon { font-size: var(--hw-icon-line); color: var(--hw-quiet); margin-top: calc((var(--hw-lead-card) - var(--hw-icon-line)) / 2); }
 .hw-due, .hw-notes { font-size: var(--hw-text-small); line-height: var(--hw-lead-small); }
 .hw-due { color: var(--hw-quiet); }
 .hw-due { margin-top: 4px; }
@@ -222,14 +221,14 @@ li + li > .hw-row { margin-top: -1px; border-top: 1px solid color-mix(in srgb, v
 .hw-page-body > * { max-width: var(--hw-column); margin-inline: auto; }
 .hw-page-title { font-size: var(--hw-text-page); font-weight: 600; letter-spacing: -1.2px; line-height: var(--hw-lead-page); }
 .hw-page .hw-section { padding: 24px 0 4px; }
-.hw-new { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr); column-gap: var(--hw-mark-gap); align-items: center; justify-items: start; min-height: var(--hw-tap); margin-top: 8px; color: var(--hw-quiet); }
+.hw-new { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr); column-gap: var(--hw-mark-gap); align-items: center; justify-items: start; min-height: var(--hw-row); margin-top: 8px; color: var(--hw-quiet); }
 .hw-new input { width: 100%; min-height: var(--hw-tap); color: var(--hw-ink); }
 .hw-new input::placeholder { color: var(--hw-quiet); opacity: 1; }
-.hw-new .hw-icon { font-size: var(--hw-mark); }
+.hw-new .hw-icon { font-size: var(--hw-icon-line); justify-self: center; }
 .hw-todo { margin-bottom: -1px; border-bottom: 1px solid color-mix(in srgb, var(--hw-quiet) 14%, transparent); transition: opacity var(--hw-fade); }
 .hw-todo:last-child { margin: 0; border: 0; }
-.hw-todo label { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr) auto; column-gap: var(--hw-mark-gap); align-items: baseline; align-content: start; padding: 12px 0; min-height: var(--hw-tap); }
-.hw-todo input { grid-row: 1 / span 2; align-self: start; margin-top: calc((var(--hw-lead-body) - var(--hw-mark)) / 2); }
+.hw-todo label { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr) auto; column-gap: var(--hw-mark-gap); align-items: baseline; align-content: start; padding: 12px 0; min-height: var(--hw-row); }
+.hw-todo input { grid-row: 1 / span 2; align-self: start; margin-top: calc((var(--hw-lead-body) - var(--hw-check)) / 2); }
 .hw-todo-title { font-weight: 500; }
 .hw-todo time { font-size: var(--hw-text-note); line-height: var(--hw-lead-note); color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
 .hw-todo-why { grid-column: 2; font-size: var(--hw-text-small); line-height: var(--hw-lead-small); color: var(--hw-quiet); }
@@ -244,8 +243,7 @@ li + li > .hw-row { margin-top: -1px; border-top: 1px solid color-mix(in srgb, v
 @media (min-width: 420px) { .hw-home > halfwild-animal { width: 100%; margin: 0; } }
 .hw-starters { display: grid; gap: 8px; }
 @media (max-width: 419px) { .hw-starters { margin-inline: -8px; } }
-/* A message that's already written, so it's the message bar's shape. */
-.hw-starter { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: var(--hw-field); padding: 8px calc(var(--hw-field) / 2); border-radius: var(--hw-radius-panel); font-size: var(--hw-text-small); line-height: var(--hw-lead-small); text-align: left; }
+.hw-starter { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: var(--hw-row); padding: 12px 20px; border-radius: var(--hw-radius-menu); font-size: var(--hw-text-small); line-height: var(--hw-lead-small); text-align: left; }
 .hw-starter .hw-icon { font-size: 1rem; color: var(--hw-quiet); }
 
 /* ---- The working card: the Lock Screen's, with the animal and what the agent's doing in its sky ---- */

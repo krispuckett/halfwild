@@ -346,34 +346,36 @@ These are the app’s own, and they’re what keeps a page looking like it.
 - Show what’s picked with a soft fill or a check. No outlines, no colored side bars, no small capitals over a title.
 - One animal moves at a time, and only while the agent works. Nothing else on the page loops.
 - Things settle with `--hw-spring` and fade with `--hw-fade`. With Reduce Motion on, they’re simply there.
-- Sizes, gaps and corners come in eights (Sizes and corners, below). Anything you press is at least 48 tall with a finger. With a mouse it’s 40, or 32 for a line in a list.
+- Sizes and gaps go up in eights, and corners in fours (Sizes and corners, below). With a finger, anything you press is at least 44 tall. With a mouse a button is 32 and a line in a list is 40.
 - A new screen starts as a copy of the closest one in `desktop.html` or `example.html`, with only what it needs changed.
 - Icons come from [Lucide](https://lucide.dev), added to `icons.css` at the same thin line. Apple’s SF Symbols are only for apps on Apple’s platforms. Never use a sparkles icon for the agent.
 
 ## Sizes and corners
 
-Everything sits on a grid of eights, with 4 for the small gaps inside a control. Text sits on lines of 16, 20, 24, 28, 32 or 40, and each size has its own in `tokens.css`: `--hw-text-body` goes with `--hw-lead-body`.
+Sizes and gaps go up in eights, with fours for what’s close together. Text sits on lines of 16, 20, 24, 28, 32 or 40, and each size has its own in `tokens.css`: `--hw-text-body` goes with `--hw-lead-body`.
 
 | | With a finger | With a mouse |
 |---|---|---|
-| `--hw-tap-row`, a line in a list or a menu | 48 | 32 |
-| `--hw-tap`, a button or a field | 48 | 40 |
-| `--hw-tap-large`, a choice in a card, the button a page opens with | 56 | 48 |
+| `--hw-tap`, a button, a line in a menu, a word you press | 44 | 32 |
+| `--hw-row`, a line in a list, a field, a choice in a card | 48 | 40 |
+| `--hw-tap-large`, the button a page opens with | 48 | 48 |
 | `--hw-field`, the message bar | 56 | 48 |
 
-| Corner | What has it |
-|---|---|
-| `--hw-radius-window`, 32 | A picture, a dialog |
-| `--hw-radius-card`, 24 | A card, a bubble |
-| `--hw-radius-option`, 16 | A choice in a card, a picture in a list |
-| `--hw-radius-small`, 8 | A small thing inside a line |
+| Corner | On a phone | On a desktop |
+|---|---|---|
+| `--hw-radius-window`, a picture, a dialog | 32 | 24 |
+| `--hw-radius-card`, a card, a message | 24 | 20 |
+| `--hw-radius-menu`, a menu, a starter | 20 | 16 |
+| `--hw-radius-option`, a field, a choice, a line in a list | 16 | 12 |
+| `--hw-radius-small`, a small thing inside a line | 8 | 8 |
 
-Three rules pick the rest:
+Four rules pick the rest:
 
-- **What you press on one line is round.** Its corner is half its height, and so is the room at its sides, so the words start where the curve ends. A 40 button has a 20 corner and 20 at each side.
-- **A line that can grow keeps the corner it had on one line.** The message bar and a thread’s row do this, with `--hw-radius-panel` and `--hw-radius-row`. A corner of half their height would swell as they grew.
-- **A shape close inside another has the outer corner, less the gap.** A choice has 16, sits 8 inside its card, and the card has 24. When you put something in a corner, work out one from the other.
+- **The more something holds, the taller it is and the bigger its corner.** A button is shorter than the field above it, and the message bar is the tallest line on the page. That’s what tells you what matters before you read a word.
+- **Buttons are round all the way,** and so is the message bar, which has one inside it. A field or a line in a list has a corner, so nobody takes it for a button.
+- **A shape close inside another has its corner, less the gap.** A menu has 16, its lines sit 8 inside, and they have 8. This is for shapes 8 apart or closer. A choice sits 20 inside its card, so it has its own.
+- **Icons are a little smaller than the line they’re on,** so the words lead. Each has `--hw-mark` of room and is centered in it, with `--hw-mark-gap` after. Search, the pages and the threads all start their words at the same place because of it. In a round button the icon is about half the button.
 
-In a list, the icon or the box is `--hw-mark` wide with `--hw-mark-gap` after it, so every line’s words start at the same place. Keep new lines to it.
+When a number and your eye disagree, go with your eye, then find the step it’s closest to.
 
 Before a page is done, look at it in light and dark, at 390 pixels wide, with the browser’s text at 200 percent, by keyboard alone, with Reduce Motion on, and in Safari as well as Chrome.

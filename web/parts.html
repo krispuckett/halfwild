@@ -19,7 +19,7 @@
   .p-part > h2 { font-size: 1.25rem; line-height: 1.5rem; font-weight: 600; letter-spacing: -0.4px; }
   .p-part > p { color: var(--hw-quiet); max-width: 60ch; margin-top: 8px; }
   .p-show { margin-top: 24px; }
-  .p-show > header { display: flex; justify-content: space-between; align-items: center; font-size: var(--hw-text-small); color: var(--hw-quiet); min-height: 40px; } .p-show > header .hw-word, .p-films .hw-word { margin-right: calc(var(--hw-tap-row) / -2); min-height: 32px; padding-inline: calc(var(--hw-tap-row) / 2); }
+  .p-show > header { display: flex; justify-content: space-between; align-items: center; font-size: var(--hw-text-small); color: var(--hw-quiet); min-height: 40px; } .p-show > header .hw-word, .p-films .hw-word { margin-right: -16px; min-height: 32px; padding-inline: calc(var(--hw-tap) / 2); }
   .p-narrow { max-width: 440px; }
   .p-side { max-width: 304px; }
   .p-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(304px, 1fr)); gap: 16px 40px; align-items: start; }
@@ -82,10 +82,10 @@ drawTypes();
 // What's made from another value reads as a sum, so a corner and a height are taken from something drawn with it.
 const drawn = (css, side) => { const it = el("i", "", { style: css }); body.append(it); const n = parseFloat(getComputedStyle(it)[side]); it.remove(); return n; };
 const corners = el("div", "p-swatches p-radii"), heights = el("div", "p-swatches p-heights");
-part("shape", "Size and shape", "Heights, gaps and corners come in eights. What you press on one line is round, so its corner is half its height, and its words start where the curve ends.", heights, corners);
+part("shape", "Size and shape", "Sizes go up in eights, with fours for what’s close together. The more something holds, the taller it is and the bigger its corner.", heights, corners);
 const drawShapes = () => {
-  heights.replaceChildren(...[["tap-row", "A line in a list, a menu"], ["tap", "A button, a field"], ["tap-large", "The large button, a choice"], ["field", "The message bar"]].map(([id, name]) => el("div", "", el("i", "", { style: `height: var(--hw-${id})` }), el("div", "p-name", name, el("span", "p-value", `--hw-${id}, ${drawn(`position: absolute; height: var(--hw-${id})`, "height")}`)))));
-  corners.replaceChildren(...[["window", "A picture, a dialog"], ["card", "A card, a menu, a bubble"], ["option", "A choice, a picture in a list"], ["row", "A line in a list"], ["small", "A small thing in a line"]].map(([id, name]) => el("div", "", el("i", "", { style: `border-radius: var(--hw-radius-${id})` }), el("span", "p-name", name), el("span", "p-value", `--hw-radius-${id}, ${drawn(`border-radius: var(--hw-radius-${id})`, "borderTopLeftRadius")}`))));
+  heights.replaceChildren(...[["tap", "A button, a line in a menu"], ["row", "A line in a list, a field, a choice"], ["tap-large", "The button a page opens with"], ["field", "The message bar"]].map(([id, name]) => el("div", "", el("i", "", { style: `height: var(--hw-${id})` }), el("div", "p-name", name, el("span", "p-value", `--hw-${id}, ${drawn(`position: absolute; height: var(--hw-${id})`, "height")}`)))));
+  corners.replaceChildren(...[["window", "A picture, a dialog"], ["card", "A card, a message"], ["menu", "A menu, a starter"], ["option", "A field, a choice, a line in a list"], ["small", "A small thing in a line"]].map(([id, name]) => el("div", "", el("i", "", { style: `border-radius: var(--hw-radius-${id})` }), el("span", "p-name", name), el("span", "p-value", `--hw-radius-${id}, ${drawn(`border-radius: var(--hw-radius-${id})`, "borderTopLeftRadius")}`))));
 };
 drawShapes();
 const names = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).map((r) => /^\[data-icon="([a-z-]+)"\]$/.exec(r.selectorText || "")).filter(Boolean).map((m) => m[1]);

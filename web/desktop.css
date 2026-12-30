@@ -2,7 +2,7 @@
    on the right. MIT License. Needs tokens.css, icons.css and kit.css before it, and class="hw hw-desk" on <body>.
    Under 820 pixels wide it steps aside, and the page is the phone's. */
 
-/* ---- Sizes for a mouse and a screen at arm's length: 32 for a line in a list, 40 for a control, 48 for a large one.
+/* ---- Sizes for a mouse and a screen at arm's length: 32 for a button, 40 for a line or a field, 48 for the message bar.
    Everything else in tokens.css stays as it is ---- */
 
 @media (min-width: 820px) {
@@ -14,22 +14,30 @@
     --hw-text-body: 0.9375rem;   --hw-lead-body: 1.5rem;    /* 15 on 24 */
     --hw-text-small: 0.8125rem;  --hw-lead-small: 1.25rem;  /* 13 on 20 */
     --hw-between: 24px;
-    --hw-side: 40px;             /* the message bar's sides and its round end, so the words in both line up */
-    --hw-aside: 320px;           /* the right side */
-    --hw-tap: max(40px, 2.5rem);
-    --hw-tap-row: max(32px, 2rem);
+    --hw-side: 32px;
+    --hw-inset: 12px;
+    --hw-card-pad: 20px;
+    --hw-panel: 304px;           /* the left side */
+    --hw-aside: 344px;           /* the right side */
+    --hw-tap: max(32px, 2rem);
+    --hw-row: max(40px, 2.5rem);
     --hw-tap-large: max(48px, 3rem);
     --hw-field: max(48px, 3rem);
-    --hw-header: max(72px, calc(var(--hw-tap) + 32px));
-    --hw-mark: 1.25rem;          /* 20, and 12 after it. In a line with 8 before it, the words start 40 in */
+    --hw-header: max(64px, calc(var(--hw-row) + 24px));
+    --hw-mark: 1.25rem;          /* the room a line's icon has, 12 after it, and the icon drawn in it */
     --hw-mark-gap: 12px;
-    --hw-radius-row: calc(var(--hw-tap-row) / 2);
+    --hw-icon-line: 1.125rem;
+    --hw-check: 1.25rem;
+    --hw-radius-window: 24px;
+    --hw-radius-card: 20px;
+    --hw-radius-menu: 16px;
+    --hw-radius-option: 12px;
     --hw-radius-panel: calc(var(--hw-field) / 2);
     --hw-hover: color-mix(in srgb, var(--hw-ink) 4%, transparent);
   }
 }
-/* A finger still gets 48. */
-@media (min-width: 820px) and (pointer: coarse) { .hw-desk { --hw-tap: max(48px, 3rem); --hw-tap-row: max(48px, 3rem); --hw-tap-large: max(56px, 3.5rem); --hw-field: max(56px, 3.5rem); --hw-side: 44px; } }
+/* A finger still gets 44. */
+@media (min-width: 820px) and (pointer: coarse) { .hw-desk { --hw-tap: max(44px, 2.75rem); --hw-row: max(48px, 3rem); --hw-field: max(56px, 3.5rem); } }
 
 /* ---- The three columns ---- */
 
@@ -43,7 +51,7 @@
   .hw-desk .hw-app[data-side="closed"] { grid-template-columns: var(--hw-panel) minmax(0, 1fr) 0px; }
   .hw-desk .hw-app > .hw-side { grid-column: 3; display: block; position: relative; overflow: hidden; }
   .hw-desk .hw-app[data-side="closed"] > .hw-side { visibility: hidden; transition: visibility 0s 0.5s; }
-  .hw-side-body { position: absolute; inset: 0 auto 0 0; width: var(--hw-aside); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-left: 1px solid var(--hw-line); padding: 24px; }
+  .hw-side-body { position: absolute; inset: 0 auto 0 0; width: var(--hw-aside); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-left: 1px solid var(--hw-line); padding: 20px 20px 24px; }
 }
 /* With less room the right side comes over the page instead. */
 @media (min-width: 820px) and (max-width: 1179px) {
@@ -55,32 +63,32 @@
 
 /* ---- The left: search, the pages, the threads ---- */
 
-.hw-find { position: relative; margin: calc((var(--hw-header) - var(--hw-tap)) / 2) var(--hw-inset); }
-.hw-find .hw-icon { position: absolute; left: 8px; top: 50%; translate: 0 -50%; font-size: var(--hw-mark); color: var(--hw-quiet); pointer-events: none; }
-.hw-find input { width: 100%; height: var(--hw-tap); padding: 0 calc(var(--hw-tap) / 2) 0 calc(8px + var(--hw-mark) + var(--hw-mark-gap)); border-radius: var(--hw-radius-round); background: var(--hw-highlight); -webkit-appearance: none; appearance: none; }
+.hw-find { position: relative; margin: calc((var(--hw-header) - var(--hw-row)) / 2) var(--hw-inset) 8px; }
+.hw-find .hw-icon { position: absolute; left: calc(12px + var(--hw-mark) / 2); top: 50%; translate: -50% -50%; font-size: var(--hw-icon-line); color: var(--hw-quiet); pointer-events: none; }
+.hw-find input { width: 100%; height: var(--hw-row); padding: 0 12px 0 calc(12px + var(--hw-mark) + var(--hw-mark-gap)); border-radius: var(--hw-radius-option); background: var(--hw-highlight); -webkit-appearance: none; appearance: none; }
 .hw-find input::placeholder { color: var(--hw-quiet); opacity: 1; }
 .hw-find input::-webkit-search-cancel-button { display: none; }
 .hw-row-text mark { background: none; color: var(--hw-ink); font-weight: 600; }
-.hw-none { color: var(--hw-quiet); font-size: var(--hw-text-small); line-height: var(--hw-lead-small); padding: 16px 8px; }
+.hw-none { color: var(--hw-quiet); font-size: var(--hw-text-small); line-height: var(--hw-lead-small); padding: 16px 12px; }
 
 /* A page's name with its icon: New thread, To-dos, Settings. */
-.hw-place { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr) auto; gap: var(--hw-mark-gap); align-items: center; width: 100%; min-height: var(--hw-tap-row); padding: 0 12px 0 8px; border-radius: var(--hw-radius-row); font-weight: 500; text-align: left; }
-.hw-place .hw-icon { font-size: var(--hw-mark); color: var(--hw-quiet); }
+.hw-place { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr) auto; gap: var(--hw-mark-gap); align-items: center; width: 100%; min-height: var(--hw-row); padding: 0 12px; border-radius: var(--hw-radius-option); font-weight: 500; text-align: left; }
+.hw-place .hw-icon { font-size: var(--hw-icon-line); justify-self: center; color: var(--hw-quiet); }
 .hw-place > .hw-icon + * { font-size: var(--hw-text-note); line-height: var(--hw-lead-note); font-variant-numeric: tabular-nums; color: var(--hw-quiet); font-weight: 400; }
 .hw-place[aria-current="true"] { background: var(--hw-highlight); }
 .hw-places { padding: 0 var(--hw-inset); }
 
 @media (min-width: 820px) {
-  .hw-desk .hw-section { padding: 16px 8px 4px; }
+  .hw-desk .hw-section { padding: 12px 12px 4px; }
   /* A name on 24 and one line under it on 16: with 8 above and below, that's 56. */
   .hw-desk :is(.hw-row-text, .hw-todo-why) { line-height: var(--hw-lead-note); }
   .hw-desk .hw-panel-list { padding-bottom: 8px; }
-  .hw-desk .hw-panel-foot { gap: 8px; padding-bottom: 16px; }
+  .hw-desk .hw-panel-foot { gap: 8px; padding-bottom: 12px; }
   .hw-desk .hw-panel li { position: relative; }
-  .hw-desk .hw-row { row-gap: 0; padding: 8px 12px 8px 8px; }
-  .hw-desk li > .hw-row { width: 100%; margin: 0; border: 0; border-radius: var(--hw-radius-row); }
-  .hw-desk .hw-row.hw-glass { border-radius: var(--hw-radius-row); }
-  /* The menu for a thread, in place of its time. It's 8 inside a corner of 16, so its own is 8. The same one is in the thread's header, and on a right click. */
+  .hw-desk .hw-row { row-gap: 0; padding: 8px 12px; }
+  .hw-desk li > .hw-row { width: 100%; margin: 0; border: 0; border-radius: var(--hw-radius-option); }
+  .hw-desk .hw-row.hw-glass { border-radius: var(--hw-radius-menu); }
+  /* The menu for a thread, in place of its time. The same one is in the thread's header, and on a right click. */
   .hw-row-more { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--hw-radius-small); font-size: 1rem; color: var(--hw-quiet); opacity: 0; }
   .hw-row-more:focus-visible { opacity: 1; }
 }
@@ -103,28 +111,26 @@
 /* ---- The middle ---- */
 
 @media (min-width: 820px) {
-  .hw-desk .hw-header { grid-template-columns: calc(2 * var(--hw-tap) + 8px) minmax(0, 1fr) calc(2 * var(--hw-tap) + 8px); }
+  .hw-desk .hw-header { grid-template-columns: calc(2 * var(--hw-tap) + 8px) minmax(0, 1fr) calc(2 * var(--hw-tap) + 8px); padding-inline: 16px; }
   .hw-desk .hw-header > :last-child { justify-self: end; }
   .hw-desk .hw-title { letter-spacing: -0.3px; }
-  .hw-desk .hw-round { font-size: 1.25rem; }
-  .hw-desk .hw-send { font-size: 1.25rem; }
-  /* One line of it is 40 tall, so its ends are round too. */
-  .hw-desk .hw-bubble { padding: 8px 20px; max-width: min(80%, 480px); }
+  .hw-desk :is(.hw-round, .hw-send) { font-size: 1.125rem; }
+  .hw-desk .hw-bubble { padding: 8px 16px; max-width: min(80%, 480px); }
   /* A short thread starts under its title. */
   .hw-desk .hw-messages { align-content: start; }
   .hw-desk .hw-messages > .hw-home { max-width: 480px; gap: 24px; }
   .hw-desk .hw-home > halfwild-animal { aspect-ratio: auto; height: clamp(184px, 38vh, 360px); }
-  .hw-desk .hw-starter { font-size: var(--hw-text-body); line-height: var(--hw-lead-body); }
+  .hw-desk .hw-starter { padding: 8px 16px; border-radius: var(--hw-radius-option); font-size: var(--hw-text-body); line-height: var(--hw-lead-body); }
   .hw-desk .hw-page-body { padding-top: calc(var(--hw-header) + 24px); }
-  .hw-desk .hw-page-title { letter-spacing: -0.8px; padding-inline: 8px; }
-  .hw-desk .hw-page .hw-section { padding: 24px 8px 4px; }
-  .hw-desk .hw-new { padding-inline: 8px; }
+  .hw-desk .hw-page-title { letter-spacing: -0.8px; padding-inline: 12px; }
+  .hw-desk .hw-page .hw-section { padding: 24px 12px 4px; }
+  .hw-desk .hw-new { padding-inline: 12px; }
 }
 .hw-buttons { display: flex; gap: 8px; }
 
 /* ---- The right: the to-dos, or the one that's picked ---- */
 
-.hw-side .hw-section { padding: 16px 0 4px; }
+.hw-side .hw-section { padding: 16px 0 0; }
 .hw-side-title { font-size: var(--hw-text-card); font-weight: 600; line-height: var(--hw-lead-card); letter-spacing: -0.3px; }
 .hw-side .hw-new { padding: 0; margin-top: 8px; }
 .hw-side .hw-todo { margin: 0; border: 0; }
@@ -139,9 +145,9 @@
 .hw-side .hw-todo-title + .hw-todo-why { grid-column: 2 / -1; }
 
 /* A to-do you can pick: the box checks it, the words open it on the right. */
-.hw-pick { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr); align-items: start; min-height: 0; margin: 0; padding: 0 12px 0 8px; border: 0; border-radius: var(--hw-radius-row); }
-@media (max-width: 819px) { .hw-pick { padding: 0 8px; margin-inline: -8px; } }
-.hw-pick input { margin-top: calc(8px + (var(--hw-lead-body) - var(--hw-mark)) / 2); }
+.hw-pick { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr); align-items: start; min-height: 0; margin: 0; padding: 0 12px; border: 0; border-radius: var(--hw-radius-option); }
+@media (max-width: 819px) { .hw-pick { padding: 0 12px; margin-inline: -12px; } }
+.hw-pick input { margin-top: calc(8px + (var(--hw-lead-body) - var(--hw-check)) / 2); }
 .hw-pick button { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: baseline; padding: 8px 0 8px var(--hw-mark-gap); text-align: left; }
 .hw-pick .hw-todo-why { grid-column: 1; }
 /* The keyboard's ring goes round the whole line. */
@@ -159,13 +165,13 @@
 .hw-detail-line input::placeholder { color: var(--hw-quiet); opacity: 1; }
 .hw-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 8px; }
 /* Beside a button, a word is as tall as the button. */
-.hw-actions .hw-word { min-height: var(--hw-tap); padding-inline: calc(var(--hw-tap) / 2); }
+.hw-actions .hw-word { min-height: var(--hw-tap); padding-inline: 16px; }
 
 /* ---- One main action, as a button. Beside it, a quiet word ---- */
 
-.hw-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--hw-tap); padding: 0 calc(var(--hw-tap) / 2); border-radius: var(--hw-radius-round); background: var(--hw-ink); color: var(--hw-paper); font-weight: 600; white-space: nowrap; text-decoration: none; transition: background var(--hw-fade), color var(--hw-fade), transform var(--hw-press); }
+.hw-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--hw-tap); padding: 0 16px; border-radius: var(--hw-radius-round); background: var(--hw-ink); color: var(--hw-paper); font-weight: 600; white-space: nowrap; text-decoration: none; transition: background var(--hw-fade), color var(--hw-fade), transform var(--hw-press); }
 /* The one a page opens with. */
-.hw-button[data-size="large"] { min-height: var(--hw-tap-large); padding: 0 calc(var(--hw-tap-large) / 2); font-size: 1.0625rem; letter-spacing: -0.2px; }
+.hw-button[data-size="large"] { min-height: var(--hw-tap-large); padding: 0 24px; font-size: 1.0625rem; letter-spacing: -0.2px; }
 .hw-button:disabled { background: var(--hw-highlight); color: var(--hw-quiet); }
 .hw-button:not(:disabled):active { transform: scale(0.975); }
 .hw-actions .hw-word { color: var(--hw-ink); }
@@ -178,13 +184,13 @@
 
 /* ---- A field with a fill, in a dialog or a form ---- */
 
-.hw-input { width: 100%; min-height: var(--hw-tap); padding: 0 calc(var(--hw-tap) / 2); border-radius: var(--hw-radius-round); background: var(--hw-highlight); }
+.hw-input { width: 100%; min-height: var(--hw-row); padding: 0 12px; border-radius: var(--hw-radius-option); background: var(--hw-highlight); }
 
 /* ---- A few choices in a row, one of them picked ---- */
 
-/* As tall as a button. The one that's picked is 4 inside it, all the way round. */
-.hw-segments { display: inline-flex; flex-wrap: wrap; padding: 4px; border-radius: calc(var(--hw-tap) / 2); background: var(--hw-highlight); }
-.hw-segments label { position: relative; flex: 1 1 auto; display: grid; place-items: center; min-height: calc(var(--hw-tap) - 8px); padding: 0 calc(var(--hw-tap) / 2 - 4px); border-radius: calc(var(--hw-tap) / 2 - 4px); font-weight: 500; color: var(--hw-quiet); transition: background var(--hw-fade), color var(--hw-fade); }
+/* As tall as a field. The one that's picked is 4 inside it, all the way round. */
+.hw-segments { display: inline-flex; flex-wrap: wrap; padding: 4px; border-radius: var(--hw-radius-option); background: var(--hw-highlight); }
+.hw-segments label { position: relative; flex: 1 1 auto; display: grid; place-items: center; min-height: calc(var(--hw-row) - 8px); padding: 0 16px; border-radius: calc(var(--hw-radius-option) - 4px); font-weight: 500; color: var(--hw-quiet); transition: background var(--hw-fade), color var(--hw-fade); }
 .hw-segments input { position: absolute; inset: -4px 0; opacity: 0; cursor: inherit; }
 .hw-segments label:has(:checked) { background: light-dark(#fff, rgb(58 72 98)); color: var(--hw-ink); }
 .hw-segments label:has(:focus-visible) { outline: 2px solid var(--hw-accent); outline-offset: 1px; }
@@ -192,10 +198,10 @@
 
 /* ---- Settings: the animals at home, to pick from ---- */
 
-.hw-animals { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
+.hw-animals { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 4px; margin-inline: 4px; }
 .hw-animals label { position: relative; display: grid; gap: 8px; padding: 8px; border-radius: var(--hw-radius-card); font-weight: 500; transition: background var(--hw-fade); }
-.hw-animals halfwild-animal { width: 100%; aspect-ratio: 128 / 100; border-radius: var(--hw-radius-option); }
-.hw-animals label > span { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
+.hw-animals halfwild-animal { width: 100%; aspect-ratio: 128 / 100; border-radius: calc(var(--hw-radius-card) - 8px); }
+.hw-animals label > span { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; }
 .hw-animals input { appearance: none; -webkit-appearance: none; width: 1rem; height: 1rem; opacity: 0; transition: opacity var(--hw-fade); background: var(--hw-ink); -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 .hw-animals input:checked { opacity: 1; }
 .hw-animals label:has(:checked) { background: var(--hw-highlight); }
@@ -210,13 +216,13 @@
 .hw-segments > .hw-fill { background: light-dark(#fff, rgb(58 72 98)); box-shadow: 0 1px 3px var(--hw-glass-shadow); }
 .hw-desk [data-glide] :is([aria-current="true"], label:has(:checked)) { background: none; }
 
-.hw-setting { padding: 4px 8px 0; }
+.hw-setting { padding: 4px 12px 0; }
 
 /* ---- A menu of actions, from a button or a right click ---- */
 
-.hw-popup { position: fixed; inset: auto; margin: 0; min-width: 192px; padding: 8px; border: 0; border-radius: calc(var(--hw-radius-row) + 8px); color: var(--hw-ink); font: inherit; background: light-dark(rgb(248 250 253 / 0.86), rgb(32 43 65 / 0.88)); }
-.hw-popup button { display: flex; align-items: center; gap: var(--hw-mark-gap); width: 100%; min-height: var(--hw-tap-row); padding: 0 16px 0 8px; border-radius: var(--hw-radius-row); font-weight: 500; text-align: left; outline: 0; }
-.hw-popup .hw-icon { font-size: var(--hw-mark); color: var(--hw-quiet); }
+.hw-popup { position: fixed; inset: auto; margin: 0; min-width: 192px; padding: 8px; border: 0; border-radius: var(--hw-radius-menu); color: var(--hw-ink); font: inherit; background: light-dark(rgb(248 250 253 / 0.86), rgb(32 43 65 / 0.88)); }
+.hw-popup button { display: flex; align-items: center; gap: var(--hw-mark-gap); width: 100%; min-height: var(--hw-tap); padding: 0 12px 0 8px; border-radius: calc(var(--hw-radius-menu) - 8px); font-weight: 500; text-align: left; outline: 0; }
+.hw-popup .hw-icon { font-size: 1.0625rem; color: var(--hw-quiet); }
 .hw-popup button:is(:hover, :focus) { background: var(--hw-highlight); }
 
 /* ---- A dialog: one question, over the page ---- */
@@ -228,7 +234,7 @@
 
 /* ---- A notice, with the way back ---- */
 
-.hw-notice { position: relative; place-self: end center; margin-bottom: 96px; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: calc(var(--hw-tap-row) + 16px); padding: 0 8px 0 24px; border-radius: var(--hw-radius-round); font-weight: 500; }
+.hw-notice { position: relative; place-self: end center; margin-bottom: 96px; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: var(--hw-tap-large); padding: 0 8px 0 24px; border-radius: var(--hw-radius-round); font-weight: 500; }
 
 /* They grow from where they were asked for, and leave quicker than they came. */
 @media (prefers-reduced-motion: no-preference) {

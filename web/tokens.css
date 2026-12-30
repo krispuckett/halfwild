@@ -45,7 +45,7 @@
   --hw-text-sky: 0.8125rem;    --hw-lead-sky: 1rem;       /* 13 on 16: the second line on the working card */
   --hw-text-note: 0.75rem;     --hw-lead-note: 1rem;      /* 12 on 16: times, counts, a card's footer */
 
-  /* Space: in eights, with 4 for the small gaps inside a control */
+  /* Space: in eights, with fours for what's close together */
   --hw-between: 32px;     /* between messages */
   --hw-side: 24px;        /* the page's sides */
   --hw-inset: 16px;       /* the sides of what floats */
@@ -53,24 +53,25 @@
   --hw-column: 640px;     /* the widest a thread gets */
   --hw-panel: 320px;      /* the threads, beside one */
 
-  /* Heights: what you press. Its words start half its height in, which is where a round end stops curving. */
-  --hw-tap: max(48px, 3rem);          /* a control: a button, a field */
-  --hw-tap-row: max(48px, 3rem);      /* a line in a list or a menu, a word in a card */
-  --hw-tap-large: max(56px, 3.5rem);  /* a choice in a card, the button a page opens with */
-  --hw-field: max(56px, 3.5rem);      /* the message bar */
-  --hw-header: max(64px, calc(var(--hw-tap) + 16px));
-  --hw-mark: 1.5rem;                  /* the icon or the box a line starts with, */
-  --hw-mark-gap: 16px;                /* and the room after it: the words start 40 in */
+  /* Heights: what you press */
+  --hw-tap: max(44px, 2.75rem);        /* a button, a word that is one, a line in a menu: 44 is the least for a finger */
+  --hw-tap-large: max(48px, 3rem);     /* the button a page opens with */
+  --hw-row: max(48px, 3rem);           /* a line in a list, a field, a choice in a card */
+  --hw-field: max(56px, 3.5rem);       /* the message bar */
+  --hw-header: max(68px, calc(var(--hw-tap) + 24px));
+  --hw-mark: 1.5rem;                   /* the room a line's icon has, and what comes after it */
+  --hw-mark-gap: 12px;
+  --hw-icon-line: 1.25rem;             /* the icon in it: a little under the words' own line, so the words lead */
+  --hw-check: 1.375rem;                /* a box to check */
 
-  /* Corners: 8, 16, 24, 32. One shape close inside another has its corner less the gap: a 16 row, 8 inside a 24 menu.
-     What you press on one line is round, so its corner is half its height. */
+  /* Corners: the bigger the shape, the bigger the corner. Only a button is round all the way. */
   --hw-radius-window: 32px;  /* a picture, a dialog */
-  --hw-radius-card: 24px;    /* a card, a menu, a message */
-  --hw-radius-option: 16px;  /* a choice in a card, a picture in a list */
+  --hw-radius-card: 24px;    /* a card, a message */
+  --hw-radius-menu: 20px;    /* a menu, a starter */
+  --hw-radius-option: 16px;  /* a line, a field, a choice in a card */
   --hw-radius-code: 16px;
   --hw-radius-small: 8px;    /* a small thing inside a line */
   --hw-radius-round: 999px;
-  --hw-radius-row: calc(var(--hw-tap-row) / 2);  /* a line in a list or a menu: round on one line, and the same corner on two */
   --hw-radius-panel: calc(var(--hw-field) / 2);  /* the message bar: round, and it keeps that corner as it grows */
 
   /* Motion: Theme.spring, and Theme.content for fades */
