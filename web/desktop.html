@@ -102,7 +102,7 @@ function row(thread) {
   const it = el("button", "hw-row" + (thread.main ? " hw-glass" : ""), { type: "button", onclick: () => show(thread) });
   if (thread.main) return (thread.row = it);
   it.addEventListener("contextmenu", (e) => { e.preventDefault(); menu(thread, e.clientX, e.clientY, it); });
-  const more = button("hw-row-more", "More", () => { const r = more.getBoundingClientRect(); menu(thread, r.left, r.bottom + 6, more); }, icon("ellipsis"));
+  const more = button("hw-row-more", "More", () => { const r = more.getBoundingClientRect(); menu(thread, r.left, r.bottom + 8, more); }, icon("ellipsis"));
   return (thread.row = el("li", "", { "data-key": key(thread) }, it, more));
 }
 /** What it says now. `line` is the part of the thread that was searched for. */
@@ -162,7 +162,7 @@ function list() {
 // ---- A thread, made the first time it's opened ----
 
 function build(thread) {
-  const more = button("hw-round", "More", () => { const r = more.getBoundingClientRect(); menu(thread, r.right - 188, r.bottom + 8, more); }, icon("ellipsis"));
+  const more = button("hw-round", "More", () => { const r = more.getBoundingClientRect(); menu(thread, r.right - 192, r.bottom + 8, more); }, icon("ellipsis"));
   const part = Halfwild.thread({
     title: thread.title, animal, light, messages: thread.messages, starters, keep,
     answer: Halfwild.practice,

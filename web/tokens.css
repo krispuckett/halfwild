@@ -33,35 +33,45 @@
   --hw-glass-shadow: light-dark(rgb(40 60 95 / 0.09), rgb(0 0 0 / 0.22));
   --hw-glass-blur: blur(18px) saturate(1.4);
 
-  /* Type: in rem, so it grows with the reader's own text size */
+  /* Type: in rem, so it grows with the reader's own text size. `lead` is the line each one sits on, in fours. */
   --hw-font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --hw-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --hw-text-page: 2.125rem;    /* 34, semibold: a page's title */
-  --hw-text-title: 1.375rem;   /* 22, semibold: a thread's title */
-  --hw-text-card: 1.25rem;     /* 20, semibold: a card's title */
-  --hw-text-reply: 1.1875rem;  /* 19: what the agent says */
-  --hw-text-body: 1.0625rem;   /* 17: everything else you read */
-  --hw-text-small: 0.9375rem;  /* 15: a second line, a section's name */
-  --hw-text-sky: 0.8125rem;    /* 13: the second line on the working card */
-  --hw-text-note: 0.75rem;     /* 12: times, counts, a card's footer */
+  --hw-text-page: 2.125rem;    --hw-lead-page: 2.5rem;    /* 34 on 40, semibold: a page's title */
+  --hw-text-title: 1.375rem;   --hw-lead-title: 2rem;     /* 22 on 32, semibold: a thread's title */
+  --hw-text-card: 1.25rem;     --hw-lead-card: 1.5rem;    /* 20 on 24, semibold: a card's title */
+  --hw-text-reply: 1.1875rem;  --hw-lead-reply: 1.75rem;  /* 19 on 28: what the agent says */
+  --hw-text-body: 1.0625rem;   --hw-lead-body: 1.5rem;    /* 17 on 24: everything else you read */
+  --hw-text-small: 0.9375rem;  --hw-lead-small: 1.25rem;  /* 15 on 20: a second line, a section's name */
+  --hw-text-sky: 0.8125rem;    --hw-lead-sky: 1rem;       /* 13 on 16: the second line on the working card */
+  --hw-text-note: 0.75rem;     --hw-lead-note: 1rem;      /* 12 on 16: times, counts, a card's footer */
 
-  /* Space */
-  --hw-between: 29px;     /* between messages */
-  --hw-side: 26px;        /* the page's sides */
+  /* Space: in eights, with 4 for the small gaps inside a control */
+  --hw-between: 32px;     /* between messages */
+  --hw-side: 24px;        /* the page's sides */
   --hw-inset: 16px;       /* the sides of what floats */
-  --hw-card-pad: 22px;
-  --hw-column: 620px;     /* the widest a thread gets */
-  --hw-panel: 340px;      /* the threads, beside one */
-  --hw-tap: max(44px, 2.75rem);  /* the least a thing you press measures */
-  --hw-header: 68px;
-  --hw-field: 56px;
+  --hw-card-pad: 24px;
+  --hw-column: 640px;     /* the widest a thread gets */
+  --hw-panel: 320px;      /* the threads, beside one */
 
-  /* Radii */
-  --hw-radius-panel: 28px;
-  --hw-radius-card: 24px;
-  --hw-radius-option: 16px;
-  --hw-radius-code: 14px;
-  --hw-radius-window: 34px;
+  /* Heights: what you press. Its words start half its height in, which is where a round end stops curving. */
+  --hw-tap: max(48px, 3rem);          /* a control: a button, a field */
+  --hw-tap-row: max(48px, 3rem);      /* a line in a list or a menu, a word in a card */
+  --hw-tap-large: max(56px, 3.5rem);  /* a choice in a card, the button a page opens with */
+  --hw-field: max(56px, 3.5rem);      /* the message bar */
+  --hw-header: max(64px, calc(var(--hw-tap) + 16px));
+  --hw-mark: 1.5rem;                  /* the icon or the box a line starts with, */
+  --hw-mark-gap: 16px;                /* and the room after it: the words start 40 in */
+
+  /* Corners: 8, 16, 24, 32. One shape close inside another has its corner less the gap: a 16 row, 8 inside a 24 menu.
+     What you press on one line is round, so its corner is half its height. */
+  --hw-radius-window: 32px;  /* a picture, a dialog */
+  --hw-radius-card: 24px;    /* a card, a menu, a message */
+  --hw-radius-option: 16px;  /* a choice in a card, a picture in a list */
+  --hw-radius-code: 16px;
+  --hw-radius-small: 8px;    /* a small thing inside a line */
+  --hw-radius-round: 999px;
+  --hw-radius-row: calc(var(--hw-tap-row) / 2);  /* a line in a list or a menu: round on one line, and the same corner on two */
+  --hw-radius-panel: calc(var(--hw-field) / 2);  /* the message bar: round, and it keeps that corner as it grows */
 
   /* Motion: Theme.spring, and Theme.content for fades */
   --hw-spring: 0.5s linear(0, 0.108, 0.316, 0.523, 0.692, 0.814, 0.895, 0.946, 0.975, 0.991, 0.999, 1.002, 1.003, 1.003, 1.002, 1.001, 1);

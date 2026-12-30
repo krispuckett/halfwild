@@ -84,7 +84,7 @@ Start from a copy of `desktop.html`. It adds `desktop.css` after `kit.css`, and 
 - **The animal lives on the message bar.** Load `bar.js` and pass `card: "bar"` to `Halfwild.thread`. It rests there with a small piece of its land. When a message goes, the land runs the length of the bar and the animal sets off along it, and it stops where it is when the answer’s in. If it has gone a good way by then, the next message sends it off the right end and back on at the left.
 - **The words say the rest.** While it’s on its way, one quiet line in the reply has the agent’s step and the time. It makes way for the first words. Nothing you’re reading moves when the animal stops.
 - **Somewhere else, the list keeps you posted.** A thread’s line on the left has the same step, then the answer and an unread mark. There’s no second animal.
-- **Sizes step down for a mouse.** Text goes from 17 to 15 pixels and controls from 44 to 36, at the top of `desktop.css`. With a touch screen, controls stay 44.
+- **Sizes step down for a mouse.** Text goes from 17 to 15 pixels and controls from 48 to 40, at the top of `desktop.css`. With a touch screen, controls stay 48.
 - **The sides sit a shade back.** They’re on `--hw-wash`, and the page in the middle is on `--hw-paper`. Keep it to those two.
 - **A narrow list gives its titles the whole width.** On the right, a to-do’s time goes under its title, with the reason after it on the same line.
 - **A field you’re typing in shows only its caret**, as in the app. The keyboard’s ring goes on everything else, in that control’s own shape. When you add a control, give it a radius and press Tab to look at it.
@@ -109,7 +109,7 @@ A message comes up out of the composer. From a new thread, the animal leaves its
 ## The animals
 
 ```html
-<halfwild-animal name="wren" state="working" style="width: 386px; height: 160px"></halfwild-animal>
+<halfwild-animal name="wren" state="working" style="width: 384px; height: 160px"></halfwild-animal>
 ```
 
 | Attribute | |
@@ -304,7 +304,7 @@ For Attach or Talk, put a `<div class="hw-composer-tools">` with your buttons be
 </ul>
 ```
 
-**Working card.** The Lock Screen’s, at any width up to 386 pixels. In a reply its words leave once the animal is down, because the answer is right under it. Anywhere else, put the answer in the card: a `.hw-working-answer` in place of the status and the question. `.hw-away` around it floats it over the page while the person is somewhere else.
+**Working card.** The Lock Screen’s, at any width up to 384 pixels. In a reply its words leave once the animal is down, because the answer is right under it. Anywhere else, put the answer in the card: a `.hw-working-answer` in place of the status and the question. `.hw-away` around it floats it over the page while the person is somewhere else.
 
 ```html
 <div class="hw-working" data-state="working">
@@ -346,8 +346,34 @@ These are the app’s own, and they’re what keeps a page looking like it.
 - Show what’s picked with a soft fill or a check. No outlines, no colored side bars, no small capitals over a title.
 - One animal moves at a time, and only while the agent works. Nothing else on the page loops.
 - Things settle with `--hw-spring` and fade with `--hw-fade`. With Reduce Motion on, they’re simply there.
-- Anything you press is at least 44 by 44 pixels with a finger, and 36 tall with a mouse. Lines in a list and small signs beside them can be a little less.
+- Sizes, gaps and corners come in eights (Sizes and corners, below). Anything you press is at least 48 tall with a finger. With a mouse it’s 40, or 32 for a line in a list.
 - A new screen starts as a copy of the closest one in `desktop.html` or `example.html`, with only what it needs changed.
 - Icons come from [Lucide](https://lucide.dev), added to `icons.css` at the same thin line. Apple’s SF Symbols are only for apps on Apple’s platforms. Never use a sparkles icon for the agent.
+
+## Sizes and corners
+
+Everything sits on a grid of eights, with 4 for the small gaps inside a control. Text sits on lines of 16, 20, 24, 28, 32 or 40, and each size has its own in `tokens.css`: `--hw-text-body` goes with `--hw-lead-body`.
+
+| | With a finger | With a mouse |
+|---|---|---|
+| `--hw-tap-row`, a line in a list or a menu | 48 | 32 |
+| `--hw-tap`, a button or a field | 48 | 40 |
+| `--hw-tap-large`, a choice in a card, the button a page opens with | 56 | 48 |
+| `--hw-field`, the message bar | 56 | 48 |
+
+| Corner | What has it |
+|---|---|
+| `--hw-radius-window`, 32 | A picture, a dialog |
+| `--hw-radius-card`, 24 | A card, a bubble |
+| `--hw-radius-option`, 16 | A choice in a card, a picture in a list |
+| `--hw-radius-small`, 8 | A small thing inside a line |
+
+Three rules pick the rest:
+
+- **What you press on one line is round.** Its corner is half its height, and so is the room at its sides, so the words start where the curve ends. A 40 button has a 20 corner and 20 at each side.
+- **A line that can grow keeps the corner it had on one line.** The message bar and a thread’s row do this, with `--hw-radius-panel` and `--hw-radius-row`. A corner of half their height would swell as they grew.
+- **A shape close inside another has the outer corner, less the gap.** A choice has 16, sits 8 inside its card, and the card has 24. When you put something in a corner, work out one from the other.
+
+In a list, the icon or the box is `--hw-mark` wide with `--hw-mark-gap` after it, so every line’s words start at the same place. Keep new lines to it.
 
 Before a page is done, look at it in light and dark, at 390 pixels wide, with the browser’s text at 200 percent, by keyboard alone, with Reduce Motion on, and in Safari as well as Chrome.

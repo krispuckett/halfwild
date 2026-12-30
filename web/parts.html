@@ -12,41 +12,41 @@
 <script src="animals.js"></script>
 <script src="kit.js"></script>
 <style>
-  /* This page's own layout. Nothing below is part of the kit. */
+  /* This page's own layout, on the kit's grid of eights. Nothing below is part of the kit. */
   .p-page { position: relative; overflow-y: auto; scroll-behavior: smooth; }
-  .p-body { max-width: 940px; margin: 0 auto; padding: 44px 40px 120px; }
+  .p-body { max-width: 944px; margin: 0 auto; padding: 40px 40px 120px; }
   .p-part { padding-top: 56px; scroll-margin-top: 0; }
-  .p-part > h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.4px; }
-  .p-part > p { color: var(--hw-quiet); max-width: 60ch; margin-top: 4px; line-height: 1.45; }
-  .p-show { margin-top: 20px; }
-  .p-show > header { display: flex; justify-content: space-between; align-items: center; font-size: var(--hw-text-small); color: var(--hw-quiet); min-height: 36px; }
+  .p-part > h2 { font-size: 1.25rem; line-height: 1.5rem; font-weight: 600; letter-spacing: -0.4px; }
+  .p-part > p { color: var(--hw-quiet); max-width: 60ch; margin-top: 8px; }
+  .p-show { margin-top: 24px; }
+  .p-show > header { display: flex; justify-content: space-between; align-items: center; font-size: var(--hw-text-small); color: var(--hw-quiet); min-height: 40px; } .p-show > header .hw-word, .p-films .hw-word { margin-right: calc(var(--hw-tap-row) / -2); min-height: 32px; padding-inline: calc(var(--hw-tap-row) / 2); }
   .p-narrow { max-width: 440px; }
-  .p-side { max-width: 300px; }
-  .p-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 40px; align-items: start; }
-  .p-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 20px 14px; margin-top: 20px; }
-  .p-swatches i { display: block; height: 68px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--hw-line); margin-bottom: 8px; }
-  .p-name { display: block; font-weight: 500; } .p-value { display: block; color: var(--hw-quiet); font-size: var(--hw-text-note); font-variant-numeric: tabular-nums; }
-  .p-type { display: grid; grid-template-columns: 1fr 190px; gap: 24px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--hw-line); }
-  .p-type:first-of-type { border: 0; margin-top: 12px; } .p-type > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .p-radii i { background: var(--hw-bubble); box-shadow: none; }
-  .p-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 22px 8px; margin-top: 24px; font-size: var(--hw-text-note); color: var(--hw-quiet); }
-  .p-icons .hw-icon { display: block; font-size: 1.375rem; color: var(--hw-ink); margin-bottom: 7px; }
-  .p-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 22px 16px; margin-top: 20px; }
+  .p-side { max-width: 304px; }
+  .p-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(304px, 1fr)); gap: 16px 40px; align-items: start; }
+  .p-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 24px 16px; margin-top: 24px; }
+  .p-swatches i { display: block; height: 72px; border-radius: var(--hw-radius-option); box-shadow: inset 0 0 0 1px var(--hw-line); margin-bottom: 8px; }
+  .p-name { display: block; font-weight: 500; } .p-value { display: block; font-weight: 400; color: var(--hw-quiet); font-size: var(--hw-text-note); line-height: var(--hw-lead-note); font-variant-numeric: tabular-nums; }
+  .p-type { display: grid; grid-template-columns: 1fr 192px; gap: 24px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--hw-line); }
+  .p-type:first-of-type { border: 0; margin-top: 16px; } .p-type > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-radii, .p-heights { grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); } .p-radii i, .p-heights i { background: var(--hw-bubble); box-shadow: none; } .p-heights > div { display: grid; grid-template-rows: var(--hw-tap-large) auto; align-items: end; align-content: start; row-gap: 8px; } .p-heights > div > .p-name { align-self: start; } .p-heights i { border-radius: var(--hw-radius-round); margin: 0; }
+  .p-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 24px 8px; margin-top: 24px; font-size: var(--hw-text-note); line-height: var(--hw-lead-note); color: var(--hw-quiet); }
+  .p-icons .hw-icon { display: block; font-size: 1.5rem; color: var(--hw-ink); margin-bottom: 8px; }
+  .p-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px 16px; margin-top: 24px; }
   .p-films halfwild-animal { width: 100%; height: 160px; border-radius: var(--hw-radius-card); margin-bottom: 8px; }
   .p-films div > span { display: flex; justify-content: space-between; align-items: center; min-height: 32px; font-weight: 500; }
-  .p-show :is(.hw-dock, .hw-header) { position: relative; inset: auto; padding: 0; } .p-show .hw-header::before, .p-show .hw-dock::before { display: none; } .p-show .hw-header { padding: 12px 0; }
-  .p-show .hw-popup, .p-show .hw-dialog { position: static; width: fit-content; display: block; } .p-show .hw-dialog { width: 380px; max-width: 100%; }
-  .p-show .hw-notice { margin: 0; width: fit-content; justify-self: start; } .p-show .hw-bubble { margin-left: auto; margin-right: 0; margin-bottom: 20px; }
+  .p-show .hw-composer { margin: 0; max-width: none; } .p-show :is(.hw-dock, .hw-header) { position: relative; inset: auto; padding: 0; } .p-show .hw-header::before, .p-show .hw-dock::before { display: none; } .p-show .hw-header { padding: 16px 0; }
+  .p-show .hw-popup, .p-show .hw-dialog { position: static; width: fit-content; display: block; } .p-show .hw-dialog { width: 384px; max-width: 100%; }
+  .p-show .hw-notice { margin: 0; width: fit-content; justify-self: start; } .p-show .hw-bubble { margin-left: auto; margin-right: 0; margin-bottom: 24px; }
   .hw-desk .p-show .hw-panel { background: none; }
-  .p-actions { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
-  @media (max-width: 819px) { .p-body { padding: 24px 20px 80px; } .hw-app > .hw-panel { display: none !important; } .p-type { grid-template-columns: 1fr; gap: 2px; } }
+  .p-actions { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  @media (max-width: 819px) { .p-body { padding: 24px 24px 80px; } .hw-app > .hw-panel { display: none !important; } .p-type { grid-template-columns: 1fr; gap: 0; } }
 </style>
 </head>
 <body class="hw hw-desk">
 <!-- Every color, size and part, drawn by the kit's own files. Change tokens.css, load this again, and you see all of it change. -->
 <div class="hw-app" data-side="closed">
   <nav class="hw-panel" aria-label="Parts">
-    <div class="hw-panel-list" id="index" style="padding-top: 12px"></div>
+    <div class="hw-panel-list" id="index" style="padding-top: 16px"></div>
     <div class="hw-panel-foot"><div class="hw-segments" id="theme" role="radiogroup" aria-label="Appearance">
       <label>System<input type="radio" name="theme" value="" checked></label><label>Light<input type="radio" name="theme" value="light"></label><label>Dark<input type="radio" name="theme" value="dark"></label>
     </div></div>
@@ -77,9 +77,17 @@ part("color", "Color", "Each one is a light and a dark. Everything on the page i
 const types = [["page", "A page’s title", 600], ["title", "A thread’s title", 600], ["card", "A card’s title", 600], ["reply", "What the agent says", 400], ["body", "Everything else you read", 400], ["small", "A second line, or a section’s name", 400], ["note", "Times, counts, a card’s footer", 400]];
 const typeRows = el("div", "");
 part("type", "Type", "The device’s own font. Sizes step down on a desktop, and grow with the reader’s text size.", typeRows);
-const drawTypes = () => typeRows.replaceChildren(...types.map(([id, words, weight]) => { const rem = parseFloat(read("--hw-text-" + id)); return el("div", "p-type", el("span", "", { style: `font-size: var(--hw-text-${id}); font-weight: ${weight}` }, words), el("span", "p-value", `--hw-text-${id}, ${rem * 16} pixels`)); }));
+const drawTypes = () => typeRows.replaceChildren(...types.map(([id, words, weight]) => { const rem = parseFloat(read("--hw-text-" + id)); return el("div", "p-type", el("span", "", { style: `font-size: var(--hw-text-${id}); line-height: var(--hw-lead-${id}); font-weight: ${weight}` }, words), el("span", "p-value", `--hw-text-${id}, ${rem * 16} on ${parseFloat(read("--hw-lead-" + id)) * 16}`)); }));
 drawTypes();
-part("shape", "Shape", "", el("div", "p-swatches p-radii", ...["window", "panel", "card", "option", "row"].map((id) => el("div", "", el("i", "", { style: `border-radius: var(--hw-radius-${id})` }), el("span", "p-name", { window: "The animal’s window", panel: "Composer, menu", card: "Card, bubble", option: "Option, field", row: "Row" }[id]), el("span", "p-value", `--hw-radius-${id}, ${read("--hw-radius-" + id)}`)))));
+// What's made from another value reads as a sum, so a corner and a height are taken from something drawn with it.
+const drawn = (css, side) => { const it = el("i", "", { style: css }); body.append(it); const n = parseFloat(getComputedStyle(it)[side]); it.remove(); return n; };
+const corners = el("div", "p-swatches p-radii"), heights = el("div", "p-swatches p-heights");
+part("shape", "Size and shape", "Heights, gaps and corners come in eights. What you press on one line is round, so its corner is half its height, and its words start where the curve ends.", heights, corners);
+const drawShapes = () => {
+  heights.replaceChildren(...[["tap-row", "A line in a list, a menu"], ["tap", "A button, a field"], ["tap-large", "The large button, a choice"], ["field", "The message bar"]].map(([id, name]) => el("div", "", el("i", "", { style: `height: var(--hw-${id})` }), el("div", "p-name", name, el("span", "p-value", `--hw-${id}, ${drawn(`position: absolute; height: var(--hw-${id})`, "height")}`)))));
+  corners.replaceChildren(...[["window", "A picture, a dialog"], ["card", "A card, a menu, a bubble"], ["option", "A choice, a picture in a list"], ["row", "A line in a list"], ["small", "A small thing in a line"]].map(([id, name]) => el("div", "", el("i", "", { style: `border-radius: var(--hw-radius-${id})` }), el("span", "p-name", name), el("span", "p-value", `--hw-radius-${id}, ${drawn(`border-radius: var(--hw-radius-${id})`, "borderTopLeftRadius")}`))));
+};
+drawShapes();
 const names = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).map((r) => /^\[data-icon="([a-z-]+)"\]$/.exec(r.selectorText || "")).filter(Boolean).map((m) => m[1]);
 // Opened straight from the folder, some browsers don't let a page read its own styles.
 part("icons", "Icons", "From Lucide, at a thin line. Add more to icons.css.", el("div", "p-icons", ...(names.length ? names : ["menu", "plus", "arrow-up", "arrow-up-left", "chevron-left", "check", "circle", "checked", "bell", "pin", "message-square-text", "message-circle", "list", "search", "settings", "paperclip", "mic", "stop", "ellipsis", "panel-right", "archive", "pencil"]).map((name) => el("div", "", icon(name), name))));
@@ -192,7 +200,7 @@ body.addEventListener("change", ({ target }) => { if (target.type === "checkbox"
 const glide = Halfwild.glide(index);
 document.querySelectorAll(".hw-segments").forEach((choices) => Halfwild.glide(choices));
 document.getElementById("theme").addEventListener("change", ({ target }) => { if (target.value) document.documentElement.dataset.theme = target.value; else delete document.documentElement.dataset.theme; });
-matchMedia("(min-width: 820px)").addEventListener("change", drawTypes);
+matchMedia("(min-width: 820px)").addEventListener("change", () => { drawTypes(); drawShapes(); });
 const seen = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) index.querySelectorAll("a").forEach((a) => a.setAttribute("aria-current", a.hash === "#" + e.target.id)); glide(); }, { rootMargin: "-10% 0px -80% 0px" });
 document.querySelectorAll(".p-part").forEach((s) => seen.observe(s));
 </script>

@@ -2,7 +2,7 @@
    KIT.md has the HTML for each. Colors, type, space, radii and motion are in tokens.css: change them there. */
 
 .hw, .hw *, .hw *::before, .hw *::after { box-sizing: border-box; }
-.hw { background: var(--hw-paper); color: var(--hw-ink); font: 400 var(--hw-text-body)/1.3 var(--hw-font); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+.hw { background: var(--hw-paper); color: var(--hw-ink); font: 400 var(--hw-text-body)/var(--hw-lead-body) var(--hw-font); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 .hw :where(p, h1, h2, h3, ul, ol, figure, blockquote, fieldset) { margin: 0; padding: 0; border: 0; min-width: 0; }
 .hw :where(ul, ol) { list-style: none; }
 .hw :where(button, input, textarea) { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; margin: 0; }
@@ -17,9 +17,9 @@
 /* Room for the caret, so it stands beside the first letter and not on it. */
 .hw :is(textarea, input):focus::placeholder { padding-left: 3px; }
 /* A long thread or table takes the keyboard too, to scroll it. */
-.hw :is(.hw-table, pre):focus-visible { outline-offset: 6px; border-radius: 6px; }
+.hw :is(.hw-table, pre):focus-visible { outline-offset: 4px; border-radius: var(--hw-radius-small); }
 .hw .hw-messages:focus-visible { outline: 0; }
-.hw-thread:has(.hw-messages:focus-visible)::after { content: ""; position: absolute; inset: 6px; z-index: 3; border: 2px solid var(--hw-accent); border-radius: 18px; pointer-events: none; }
+.hw-thread:has(.hw-messages:focus-visible)::after { content: ""; position: absolute; inset: 8px; z-index: 3; border: 2px solid var(--hw-accent); border-radius: var(--hw-radius-option); pointer-events: none; }
 .hw time { white-space: nowrap; }
 .hw-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -30,9 +30,8 @@
   -webkit-backdrop-filter: var(--hw-glass-blur); backdrop-filter: var(--hw-glass-blur);
   box-shadow: 0 0 0 0.7px var(--hw-glass-edge), inset 0 1px 0.5px var(--hw-glass-shine), inset 0 -1px 0.5px var(--hw-glass-shine), 0 6px 18px var(--hw-glass-shadow);
 }
-.hw-round { display: inline-grid; place-items: center; flex: none; width: var(--hw-tap); height: var(--hw-tap); border-radius: 50%; font-size: 1.3125rem; text-decoration: none; color: var(--hw-ink); }
-.hw-round > :is([data-icon="menu"], [data-icon="plus"]) { font-size: 1.5rem; }
-.hw-round[data-size="large"] { width: 48px; height: 48px; }
+.hw-round { display: inline-grid; place-items: center; flex: none; width: var(--hw-tap); height: var(--hw-tap); border-radius: 50%; font-size: 1.5rem; text-decoration: none; color: var(--hw-ink); }
+.hw-round[data-size="large"] { width: var(--hw-tap-large); height: var(--hw-tap-large); }
 .hw-glass[data-kind="field"] { background: var(--hw-glass-field); }
 
 /* What you press gives a little. */
@@ -56,37 +55,38 @@
   .hw-app[data-view="threads"] > :not(.hw-panel, .hw-away), .hw-app:not([data-view="threads"]) > .hw-panel { display: none; }
 }
 
-.hw-header { position: absolute; inset: 0 0 auto; z-index: 2; display: grid; grid-template-columns: var(--hw-tap) minmax(0, 1fr) var(--hw-tap); align-items: center; gap: 12px; padding: 12px var(--hw-inset); min-height: var(--hw-header); }
+.hw-header { position: absolute; inset: 0 0 auto; z-index: 2; display: grid; grid-template-columns: var(--hw-tap) minmax(0, 1fr) var(--hw-tap); align-items: center; gap: 8px; padding: 0 var(--hw-inset); min-height: var(--hw-header); }
 /* What goes under it blurs and fades, with no bar behind the title. */
-.hw-header::before { content: ""; position: absolute; inset: 0 0 -20px; z-index: -1; pointer-events: none; background: linear-gradient(var(--hw-paper) 30%, color-mix(in srgb, var(--hw-paper) 60%, transparent) 70%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
-.hw-title { font-size: var(--hw-text-title); font-weight: 600; letter-spacing: -0.6px; line-height: 1.2; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-header::before { content: ""; position: absolute; inset: 0 0 -24px; z-index: -1; pointer-events: none; background: linear-gradient(var(--hw-paper) 30%, color-mix(in srgb, var(--hw-paper) 60%, transparent) 70%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
+.hw-title { font-size: var(--hw-text-title); font-weight: 600; letter-spacing: -0.6px; line-height: var(--hw-lead-title); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- Threads ---- */
 
 .hw-panel { display: flex; flex-direction: column; background: var(--hw-paper); }
-.hw-panel-top { display: flex; justify-content: flex-end; gap: 12px; padding: 12px var(--hw-inset); }
+.hw-panel-top { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 0 var(--hw-inset); min-height: var(--hw-header); }
 .hw-panel-list { flex: 1; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; padding: 0 var(--hw-inset) 16px; display: flex; flex-direction: column; }
 @media (max-width: 819px) { .hw-panel-list > :first-child { margin-top: auto; } }  /* in reach of a thumb */
-.hw-panel-foot { padding: 0 var(--hw-inset) max(16px, env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+.hw-panel-foot { padding: 0 var(--hw-inset) max(16px, env(safe-area-inset-bottom)); display: grid; gap: 16px; }
 .hw-panel-tools { display: flex; justify-content: space-between; }
-.hw-section { font-size: var(--hw-text-small); font-weight: 500; color: var(--hw-quiet); padding: 26px 0 6px; }
+.hw-section { font-size: var(--hw-text-small); line-height: var(--hw-lead-small); font-weight: 500; color: var(--hw-quiet); padding: 24px 0 4px; }
 
-.hw-row { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; column-gap: 14px; row-gap: 4px; align-items: baseline; width: 100%; padding: 12px 0; text-align: left; text-decoration: none; color: inherit; }
-li + li > .hw-row { border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%, transparent); }
-.hw-row > .hw-icon { font-size: 1.3125rem; color: var(--hw-quiet); align-self: center; }
+.hw-row { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr) auto; column-gap: var(--hw-mark-gap); row-gap: 4px; align-items: baseline; width: 100%; padding: 12px 0; text-align: left; text-decoration: none; color: inherit; }
+/* A line between two sits on the edge they share, so it takes no room of its own. */
+li + li > .hw-row { margin-top: -1px; border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%, transparent); }
+.hw-row > .hw-icon { font-size: var(--hw-mark); color: var(--hw-quiet); align-self: center; }
 .hw-row-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hw-row-text { grid-column: 2 / -1; font-size: var(--hw-text-small); color: var(--hw-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hw-row time { font-size: var(--hw-text-note); color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
+.hw-row-text { grid-column: 2 / -1; font-size: var(--hw-text-small); line-height: var(--hw-lead-small); color: var(--hw-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-row time { font-size: var(--hw-text-note); line-height: var(--hw-lead-note); color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
 .hw-row[data-unread] .hw-row-title { font-weight: 600; }
-.hw-badge { display: grid; place-items: center; min-width: 1.0625rem; height: 1.0625rem; padding: 0 0.3125rem; border-radius: 1rem; background: var(--hw-send); font-size: 0.6875rem; font-weight: 600; line-height: 1; align-self: center; }
+.hw-badge { display: grid; place-items: center; min-width: 1rem; height: 1rem; padding: 0 0.25rem; border-radius: var(--hw-radius-round); background: var(--hw-send); font-size: 0.6875rem; font-weight: 600; line-height: 1; align-self: center; }
 /* The thread that's open, beside its list. */
 @media (min-width: 820px) {
-  li > .hw-row { width: calc(100% + 20px); margin: 0 -10px; padding-inline: 10px; }
-  .hw-row[aria-current="true"] { background: var(--hw-highlight); border-radius: var(--hw-radius-option); border-color: transparent; }
+  li > .hw-row { width: calc(100% + 16px); margin: 0 -8px; padding-inline: 8px; }
+  .hw-row[aria-current="true"] { background: var(--hw-highlight); border-radius: var(--hw-radius-row); border-color: transparent; }
   li:has(> [aria-current="true"]) + li > .hw-row { border-color: transparent; }
 }
 /* The main conversation, always at the foot. */
-.hw-row.hw-glass { padding: 12px 16px 14px 14px; border-radius: var(--hw-radius-card); }
+.hw-row.hw-glass { padding: 12px 16px; border-radius: var(--hw-radius-card); }
 
 /* ---- A thread ---- */
 
@@ -99,37 +99,38 @@ li + li > .hw-row { border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%
 .hw-messages > * { max-width: var(--hw-column); margin-inline: auto; }
 .hw-messages > * + * { margin-top: var(--hw-between); }
 .hw-messages > * + .hw-reply { margin-top: 24px; }
-.hw-day { text-align: center; font-size: var(--hw-text-note); color: var(--hw-quiet); }
-.hw-day + * { margin-top: 14px !important; }
+.hw-day { text-align: center; font-size: var(--hw-text-note); line-height: var(--hw-lead-note); color: var(--hw-quiet); }
+.hw-day + * { margin-top: 16px !important; }
 
-.hw-bubble { width: fit-content; max-width: min(88%, 520px); margin-right: auto; padding: 13px 18px; border-radius: var(--hw-radius-card); background: var(--hw-bubble); line-height: 1.36; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hw-bubble { width: fit-content; max-width: min(88%, 520px); margin-right: auto; padding: 12px 24px; border-radius: var(--hw-radius-card); background: var(--hw-bubble); white-space: pre-wrap; overflow-wrap: anywhere; }
 .hw-messages > .hw-bubble { margin-right: max(0px, calc((100% - var(--hw-column)) / 2)); margin-left: auto; }
 
-.hw-reply { position: relative; display: grid; gap: 12px; }
+.hw-reply { position: relative; display: grid; gap: 8px; }
 .hw-reply > * { min-width: 0; }
-.hw-reply-label { font-size: var(--hw-text-note); font-weight: 500; color: var(--hw-quiet); }
+.hw-reply > .hw-prose + .hw-card { margin-top: 8px; }
+.hw-reply-label { font-size: var(--hw-text-note); line-height: var(--hw-lead-note); font-weight: 500; color: var(--hw-quiet); }
 .hw-reply summary { list-style: none; position: relative; width: fit-content; padding: 12px 0; margin: -12px 0; }
 .hw-reply summary::-webkit-details-marker { display: none; }
 .hw-reply summary:focus-visible { outline: 0; }
-.hw-reply summary:focus-visible::before { content: ""; position: absolute; inset: 5px -8px; border: 2px solid var(--hw-accent); border-radius: 9px; }
-.hw-steps { display: grid; gap: 8px; padding: 10px 0 4px 2px; font-size: var(--hw-text-note); color: var(--hw-quiet); }
+.hw-reply summary:focus-visible::before { content: ""; position: absolute; inset: 4px -8px; border: 2px solid var(--hw-accent); border-radius: var(--hw-radius-small); }
+.hw-steps { display: grid; gap: 8px; padding: 8px 0; font-size: var(--hw-text-note); line-height: var(--hw-lead-note); color: var(--hw-quiet); }
 .hw-steps li { display: flex; gap: 8px; }
 .hw-steps span:first-child { color: color-mix(in srgb, var(--hw-ink) 80%, transparent); }
 .hw-steps time { margin-left: auto; }
-.hw-status { display: flex; gap: 10px; align-items: baseline; color: var(--hw-quiet); font-size: var(--hw-text-reply); line-height: 1.41; }
+.hw-status { display: flex; gap: 8px; align-items: baseline; color: var(--hw-quiet); font-size: var(--hw-text-reply); line-height: var(--hw-lead-reply); }
 .hw-status-clock { font-size: var(--hw-text-note); font-variant-numeric: tabular-nums; }
 /* Copy, in the space under a reply, while a mouse is on it or the keyboard gets there. */
-.hw-copy { position: absolute; left: -8px; top: 100%; min-height: 30px; padding: 0 8px; font-size: var(--hw-text-note); font-weight: 500; color: var(--hw-quiet); opacity: 0; transition: opacity var(--hw-fade), color var(--hw-fade); }
-.hw-copy:focus-visible { opacity: 1; outline-offset: -2px; border-radius: 8px; }
+.hw-copy { position: absolute; left: -8px; top: 100%; min-height: 24px; padding: 0 8px; border-radius: var(--hw-radius-small); font-size: var(--hw-text-note); line-height: var(--hw-lead-note); font-weight: 500; color: var(--hw-quiet); opacity: 0; transition: opacity var(--hw-fade), color var(--hw-fade); }
+.hw-copy:focus-visible { opacity: 1; outline-offset: -2px; }
 @media (hover: hover) { .hw-reply:hover > .hw-copy { opacity: 1; } .hw-copy:hover { color: var(--hw-ink); } }
 @media (pointer: coarse) { .hw-copy { display: none; } }
 .hw-failure { font-size: var(--hw-text-body); color: var(--hw-failure); }
 
 /* What the agent says: prose, on the paper. */
-.hw-prose { font-size: var(--hw-text-reply); line-height: 1.41; overflow-wrap: break-word; padding-right: 12px; }
-.hw-prose > * + * { margin-top: 14px; }
-.hw-prose :where(h2, h3, h4) { font-weight: 600; line-height: 1.25; margin: 0; }
-.hw-prose h2 { font-size: 1.45em; letter-spacing: -0.7px; }
+.hw-prose { font-size: var(--hw-text-reply); line-height: var(--hw-lead-reply); overflow-wrap: break-word; }
+.hw-prose > * + * { margin-top: 16px; }
+.hw-prose :where(h2, h3, h4) { font-weight: 600; margin: 0; }
+.hw-prose h2 { font-size: 1.45em; line-height: 2rem; letter-spacing: -0.7px; }
 .hw-prose h3 { font-size: 1.18em; letter-spacing: -0.4px; }
 .hw-prose h4 { font-size: 1em; }
 .hw-prose > * + :where(h2, h3, h4) { margin-top: 24px; }
@@ -138,33 +139,35 @@ li + li > .hw-row { border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%
 .hw-prose li::marker { color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
 .hw-prose strong { font-weight: 600; }
 .hw-prose :where(code, pre) { font-family: var(--hw-mono); font-size: 0.86em; }
-.hw-prose :not(pre) > code { background: var(--hw-wash); border-radius: 5px; padding: 0.1em 0.32em; }
-.hw-prose pre { background: var(--hw-wash); border-radius: var(--hw-radius-code); padding: 14px 16px; overflow-x: auto; line-height: 1.45; }
-.hw-prose blockquote { font-size: 1.12em; font-weight: 500; letter-spacing: -0.3px; line-height: 1.35; color: var(--hw-ink); padding: 4px 0; }
+.hw-prose :not(pre) > code { background: var(--hw-wash); border-radius: 4px; padding: 2px 4px; }
+.hw-prose pre { background: var(--hw-wash); border-radius: var(--hw-radius-code); padding: 16px; overflow-x: auto; line-height: 1.5rem; }
+.hw-prose blockquote { font-size: 1.12em; font-weight: 500; letter-spacing: -0.3px; color: var(--hw-ink); padding: 4px 0; }
 .hw-prose blockquote::before { content: "\201C"; color: var(--hw-quote); margin-left: -0.45em; }
 .hw-prose blockquote::after { content: "\201D"; color: var(--hw-quote); }
 .hw-table { overflow-x: auto; }
-.hw-prose table { border-collapse: collapse; font-size: var(--hw-text-small); line-height: 1.35; width: 100%; }
-.hw-prose :where(th, td) { text-align: left; vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--hw-line); }
+.hw-prose table { border-collapse: collapse; font-size: var(--hw-text-small); line-height: var(--hw-lead-small); width: 100%; }
+.hw-prose :where(th, td) { text-align: left; vertical-align: top; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--hw-line); }
 .hw-prose th { font-weight: 500; color: var(--hw-quiet); }
 .hw-prose tr > :last-child { padding-right: 0; }
 
 /* ---- Composer ---- */
 
 .hw-dock { position: absolute; inset: auto 0 0; z-index: 2; padding: 0 var(--hw-inset) max(24px, env(safe-area-inset-bottom)); pointer-events: none; }
-.hw-dock::before { content: ""; position: absolute; inset: -20px 0 0; z-index: -1; background: linear-gradient(transparent, color-mix(in srgb, var(--hw-paper) 88%, transparent) 55%, var(--hw-paper)); }
-.hw-composer { pointer-events: auto; max-width: calc(var(--hw-column) + 20px); margin-inline: auto; min-height: var(--hw-field); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; border-radius: var(--hw-radius-panel); padding: 6px 6px 6px 20px; cursor: text; }
-.hw-composer textarea { display: block; width: 100%; resize: none; padding: 11px 0; line-height: 1.375rem; max-height: 11rem; field-sizing: content; overflow-y: auto; scrollbar-width: none; }
+.hw-dock::before { content: ""; position: absolute; inset: -24px 0 0; z-index: -1; background: linear-gradient(transparent, color-mix(in srgb, var(--hw-paper) 88%, transparent) 55%, var(--hw-paper)); }
+.hw-composer { pointer-events: auto; max-width: calc(var(--hw-column) + var(--hw-field)); margin-inline: auto; min-height: var(--hw-field); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; border-radius: var(--hw-radius-panel); padding: 8px 8px 8px calc(var(--hw-field) / 2); cursor: text; }
+.hw-composer textarea { display: block; width: 100%; resize: none; padding: calc((var(--hw-field) - 16px - var(--hw-lead-body)) / 2) 0; max-height: 12rem; field-sizing: content; overflow-y: auto; scrollbar-width: none; }
 .hw-composer textarea::placeholder { color: var(--hw-quiet); opacity: 1; }
-.hw-send { display: grid; place-items: center; width: var(--hw-tap); height: var(--hw-tap); border-radius: 50%; background: var(--hw-send); font-size: 1.3125rem; transition: background var(--hw-fade), transform var(--hw-press); }
+/* 8 inside the bar all round, so its curve and the bar's are the same one. A finger gets those 8 too. */
+.hw-send { position: relative; display: grid; place-items: center; width: calc(var(--hw-field) - 16px); height: calc(var(--hw-field) - 16px); border-radius: 50%; background: var(--hw-send); font-size: 1.5rem; transition: background var(--hw-fade), transform var(--hw-press); }
+.hw-send::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
 .hw-send:disabled { background: var(--hw-send-off); color: var(--hw-quiet); }
 .hw-send:not(:disabled):active { transform: scale(0.94); }
 /* With buttons of your own (attach, talk): a second row, once someone's writing. */
-.hw-composer:has(.hw-composer-tools) { grid-template-columns: auto minmax(0, 1fr) auto; padding: 6px 10px 10px 10px; }
-.hw-composer:has(.hw-composer-tools) textarea { grid-column: 1 / -1; padding-inline: 10px; }
+.hw-composer:has(.hw-composer-tools) { grid-template-columns: auto minmax(0, 1fr) auto; padding: 8px; }
+.hw-composer:has(.hw-composer-tools) textarea { grid-column: 1 / -1; padding-inline: calc(var(--hw-field) / 2 - 8px); }
 .hw-composer:has(.hw-composer-tools) .hw-send { grid-column: 3; }
-.hw-composer-tools { display: flex; font-size: 1.3125rem; color: var(--hw-quiet); }
-.hw-composer-tools button { display: grid; place-items: center; width: var(--hw-tap); height: var(--hw-tap); }
+.hw-composer-tools { display: flex; font-size: 1.25rem; color: var(--hw-quiet); }
+.hw-composer-tools button { display: grid; place-items: center; width: calc(var(--hw-field) - 16px); height: calc(var(--hw-field) - 16px); border-radius: 50%; }
 
 /* ---- The animal on the message bar, with its land: bar.js ---- */
 
@@ -174,22 +177,24 @@ li + li > .hw-row { border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%
 .hw-reel { position: fixed; left: -999px; top: 0; width: 290px; height: 120px; visibility: hidden; }
 [data-perch] .hw-composer { position: relative; z-index: 1; }
 /* The words end over it, and what scrolls behind it softens before it gets there. */
-[data-perch] .hw-messages { padding-bottom: calc(var(--hw-composer, var(--hw-field)) + 122px + env(safe-area-inset-bottom)); }
-[data-perch] .hw-dock::before { inset: -64px 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--hw-paper) 90%, transparent) 46px, var(--hw-paper) 76px); }
+[data-perch] .hw-messages { padding-bottom: calc(var(--hw-composer, var(--hw-field)) + 120px + env(safe-area-inset-bottom)); }
+[data-perch] .hw-dock::before { inset: -64px 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--hw-paper) 90%, transparent) 48px, var(--hw-paper) 80px); }
 
 /* ---- Cards ---- */
 
-.hw-card { max-width: 100%; border-radius: var(--hw-radius-card); padding: var(--hw-card-pad); background: var(--hw-card); box-shadow: inset 0 0 0 0.7px var(--hw-line); display: grid; gap: 12px; }
-.hw-card-title { font-size: var(--hw-text-card); font-weight: 600; letter-spacing: -0.5px; line-height: 1.25; }
-.hw-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 0.7px solid var(--hw-line); padding-top: 16px; margin-top: 4px; font-size: var(--hw-text-note); font-weight: 500; color: var(--hw-quiet); }
-/* A card's one action: a word, with room round it for a finger. */
-.hw-word { font-weight: 600; padding: 14px 16px; margin: -14px -16px; }
+.hw-card { max-width: 100%; border-radius: var(--hw-radius-card); padding: var(--hw-card-pad); background: var(--hw-card); box-shadow: inset 0 0 0 0.7px var(--hw-line); display: grid; gap: 16px; }
+.hw-card-title { font-size: var(--hw-text-card); font-weight: 600; letter-spacing: -0.5px; line-height: var(--hw-lead-card); }
+/* The strip along the bottom, right to the card's edge. Its word is 8 from the edge and 8 from the line. */
+.hw-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: max(48px, 3rem); margin-bottom: calc(-1 * var(--hw-card-pad)); box-shadow: inset 0 0.7px var(--hw-line); font-size: var(--hw-text-note); line-height: var(--hw-lead-note); font-weight: 500; color: var(--hw-quiet); }
+/* A card's one action: a word, with room round it for a finger. At the end of a line it hangs over by that room, so the word itself lines up. */
+.hw-word { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: var(--hw-tap-row); padding: 0 calc(var(--hw-tap-row) / 2); border-radius: var(--hw-radius-round); font-weight: 600; white-space: nowrap; }
+.hw-card-foot > .hw-word:last-child { margin-right: calc(var(--hw-tap-row) / -2); }
 .hw-word:disabled { opacity: 0.6; }
-.hw-word:focus-visible { outline-offset: -7px; border-radius: 16px; }
-.hw-again { justify-self: start; font-size: var(--hw-text-small); color: var(--hw-quiet); }
+.hw-word:focus-visible { outline-offset: -2px; }
+.hw-again { justify-self: start; margin-left: calc(var(--hw-tap-row) / -2); font-size: var(--hw-text-small); color: var(--hw-quiet); }
 
-.hw-check { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 12px; align-items: center; min-height: var(--hw-tap); padding: 5px 0; line-height: 1.3; }
-.hw-check input, .hw-todo input { appearance: none; -webkit-appearance: none; width: 1.3125rem; height: 1.3125rem; border-radius: 50%; cursor: inherit; color: var(--hw-quiet); }
+.hw-check { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr); gap: var(--hw-mark-gap); align-items: center; min-height: var(--hw-tap-row); padding: 4px 0; }
+.hw-check input, .hw-todo input { appearance: none; -webkit-appearance: none; width: var(--hw-mark); height: var(--hw-mark); border-radius: 50%; cursor: inherit; color: var(--hw-quiet); }
 /* The icon is drawn inside, so the keyboard's ring can go round it. */
 :is(.hw-check, .hw-todo) input::before { content: ""; display: block; width: 100%; height: 100%; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 .hw-check input:checked, .hw-todo input:checked { color: var(--hw-ticked); }
@@ -197,15 +202,16 @@ li + li > .hw-row { border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%
 .hw-check:has(:checked) span { color: var(--hw-quiet); text-decoration: line-through; }
 .hw-checks { display: grid; gap: 0; }
 
-.hw-question { font-weight: 500; line-height: 1.35; }
-.hw-options { display: grid; gap: 8px; }
-.hw-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 12px 16px; border-radius: var(--hw-radius-option); background: var(--hw-highlight); font-weight: 600; text-align: left; }
+.hw-question { font-weight: 500; }
+/* The choices sit 8 inside the card, so the last one's corners follow the card's, and their words line up with the question. */
+.hw-options { display: grid; gap: 8px; margin: 0 calc(8px - var(--hw-card-pad)) calc(8px - var(--hw-card-pad)); }
+.hw-option { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: var(--hw-tap-large); padding: 8px 16px; border-radius: var(--hw-radius-option); background: var(--hw-highlight); font-weight: 600; text-align: left; }
 .hw-option .hw-icon { font-size: 1.25rem; color: var(--hw-ticked); }
 .hw-option:disabled:not([aria-pressed="true"]) { opacity: 0.4; }
 
-.hw-reminder-head { display: flex; justify-content: space-between; gap: 12px; }
-.hw-reminder-head > .hw-icon { font-size: 1.1875rem; color: var(--hw-quiet); margin-top: 3px; }
-.hw-due, .hw-notes { font-size: var(--hw-text-small); }
+.hw-reminder-head { display: flex; justify-content: space-between; gap: 16px; }
+.hw-reminder-head > .hw-icon { font-size: var(--hw-mark); color: var(--hw-quiet); margin-top: calc((var(--hw-lead-card) - var(--hw-mark)) / 2); }
+.hw-due, .hw-notes { font-size: var(--hw-text-small); line-height: var(--hw-lead-small); }
 .hw-due { color: var(--hw-quiet); }
 .hw-due { margin-top: 4px; }
 
@@ -214,19 +220,19 @@ li + li > .hw-row { border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%
 .hw-page { position: relative; }
 .hw-page-body { position: absolute; inset: 0; overflow-y: auto; padding: calc(var(--hw-header) + 16px) 24px 48px; }
 .hw-page-body > * { max-width: var(--hw-column); margin-inline: auto; }
-.hw-page-title { font-size: var(--hw-text-page); font-weight: 600; letter-spacing: -1.2px; line-height: 1.2; }
-.hw-page .hw-section { padding: 18px 0 2px; }
-.hw-new { display: grid; grid-template-columns: 1.3125rem minmax(0, 1fr); column-gap: 10px; align-items: center; justify-items: start; min-height: var(--hw-tap); margin-top: 12px; color: var(--hw-quiet); }
+.hw-page-title { font-size: var(--hw-text-page); font-weight: 600; letter-spacing: -1.2px; line-height: var(--hw-lead-page); }
+.hw-page .hw-section { padding: 24px 0 4px; }
+.hw-new { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr); column-gap: var(--hw-mark-gap); align-items: center; justify-items: start; min-height: var(--hw-tap); margin-top: 8px; color: var(--hw-quiet); }
 .hw-new input { width: 100%; min-height: var(--hw-tap); color: var(--hw-ink); }
 .hw-new input::placeholder { color: var(--hw-quiet); opacity: 1; }
-.hw-new .hw-icon { font-size: 1.25rem; justify-self: center; }
-.hw-todo { border-bottom: 1px solid color-mix(in srgb, var(--hw-quiet) 14%, transparent); transition: opacity var(--hw-fade); }
-.hw-todo:last-child { border: 0; }
-.hw-todo label { display: grid; grid-template-columns: 1.3125rem minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: baseline; align-content: start; padding: 10px 0; min-height: var(--hw-tap); }
-.hw-todo input { grid-row: 1 / span 2; align-self: start; margin-top: 1px; }
+.hw-new .hw-icon { font-size: var(--hw-mark); }
+.hw-todo { margin-bottom: -1px; border-bottom: 1px solid color-mix(in srgb, var(--hw-quiet) 14%, transparent); transition: opacity var(--hw-fade); }
+.hw-todo:last-child { margin: 0; border: 0; }
+.hw-todo label { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr) auto; column-gap: var(--hw-mark-gap); align-items: baseline; align-content: start; padding: 12px 0; min-height: var(--hw-tap); }
+.hw-todo input { grid-row: 1 / span 2; align-self: start; margin-top: calc((var(--hw-lead-body) - var(--hw-mark)) / 2); }
 .hw-todo-title { font-weight: 500; }
-.hw-todo time { font-size: var(--hw-text-note); color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
-.hw-todo-why { grid-column: 2; font-size: var(--hw-text-small); color: var(--hw-quiet); }
+.hw-todo time { font-size: var(--hw-text-note); line-height: var(--hw-lead-note); color: var(--hw-quiet); font-variant-numeric: tabular-nums; }
+.hw-todo-why { grid-column: 2; font-size: var(--hw-text-small); line-height: var(--hw-lead-small); color: var(--hw-quiet); }
 .hw-todo:has(:checked) { opacity: 0.55; }
 .hw-todo:has(:checked) .hw-todo-title { text-decoration: line-through; }
 
@@ -234,51 +240,52 @@ li + li > .hw-row { border-top: 1px solid color-mix(in srgb, var(--hw-quiet) 14%
 
 .hw-home { display: grid; gap: 40px; align-content: center; min-height: 100%; }
 .hw-messages > .hw-home { max-width: 384px; }
-.hw-home > halfwild-animal { width: calc(100% + 34px); margin-inline: -17px; aspect-ratio: 384 / 320; border-radius: var(--hw-radius-window); }
+.hw-home > halfwild-animal { width: calc(100% + 32px); margin-inline: -16px; aspect-ratio: 384 / 320; border-radius: var(--hw-radius-window); }
 @media (min-width: 420px) { .hw-home > halfwild-animal { width: 100%; margin: 0; } }
-.hw-starters { display: grid; gap: 10px; }
-@media (max-width: 419px) { .hw-starters { margin-inline: -10px; } }
-.hw-starter { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 50px; padding: 15px 18px; border-radius: var(--hw-radius-card); font-size: var(--hw-text-small); line-height: 1.25; text-align: left; }
+.hw-starters { display: grid; gap: 8px; }
+@media (max-width: 419px) { .hw-starters { margin-inline: -8px; } }
+/* A message that's already written, so it's the message bar's shape. */
+.hw-starter { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: var(--hw-field); padding: 8px calc(var(--hw-field) / 2); border-radius: var(--hw-radius-panel); font-size: var(--hw-text-small); line-height: var(--hw-lead-small); text-align: left; }
 .hw-starter .hw-icon { font-size: 1rem; color: var(--hw-quiet); }
 
 /* ---- The working card: the Lock Screen's, with the animal and what the agent's doing in its sky ---- */
 
-.hw-working { position: relative; display: block; width: 100%; max-width: 386px; height: 160px; border-radius: var(--hw-radius-card); overflow: hidden; isolation: isolate; text-align: left; color: #fff; background: rgb(12 20 36); }
+.hw-working { position: relative; display: block; width: 100%; max-width: 384px; height: 160px; border-radius: var(--hw-radius-card); overflow: hidden; isolation: isolate; text-align: left; color: #fff; background: rgb(12 20 36); }
 .hw-working > halfwild-animal { position: absolute; inset: 0; }
 /* The sky's deeper behind the words, so they read at any hour. */
 .hw-working::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.5) 40%, transparent 70%); transition: opacity 0.6s ease-out; }
-.hw-working-words { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; row-gap: 3px; align-items: baseline; padding: 14px 18px; font-size: var(--hw-text-sky); line-height: 1.35; transition: opacity var(--hw-fade); }
-.hw-working-status { font-size: var(--hw-text-small); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-working-words { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 4px; align-items: baseline; padding: 16px 24px; font-size: var(--hw-text-sky); line-height: var(--hw-lead-sky); transition: opacity var(--hw-fade); }
+.hw-working-status { font-size: var(--hw-text-small); line-height: var(--hw-lead-small); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hw-working-question { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(255 255 255 / 0.8); }
 .hw-working-clock { font-weight: 500; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / 0.8); }
-.hw-working-answer { font-size: var(--hw-text-small); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.hw-working-answer { font-size: var(--hw-text-small); line-height: var(--hw-lead-small); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 /* In a thread the answer is right under it, so when the animal's down its words go. */
 .hw-reply .hw-working[data-state="landed"]::before, .hw-reply .hw-working[data-state="landed"] .hw-working-words { opacity: 0; }
 
 /* The same card while you're somewhere else on the page. */
-.hw-away { position: fixed; right: var(--hw-inset); bottom: 24px; z-index: 5; width: min(386px, calc(100vw - 2 * var(--hw-inset))); }
+.hw-away { position: fixed; right: var(--hw-inset); bottom: 24px; z-index: 5; width: min(384px, calc(100vw - 2 * var(--hw-inset))); }
 .hw-app > .hw-away { grid-area: auto; }
 .hw-away .hw-working { box-shadow: 0 10px 34px rgb(0 0 0 / 0.22); }
 @media (max-width: 819px) { .hw-away { inset: var(--hw-header) var(--hw-inset) auto; width: auto; } .hw-away .hw-working { max-width: none; }
   /* What's under it moves down to make room. */
-  .hw-app:has(> .hw-away) .hw-panel-list { padding-top: 172px; } .hw-app:has(> .hw-away) .hw-page-body { padding-top: calc(var(--hw-header) + 188px); }
+  .hw-app:has(> .hw-away) .hw-panel-list { padding-top: 176px; } .hw-app:has(> .hw-away) .hw-page-body { padding-top: calc(var(--hw-header) + 176px); }
 }
 
 /* ---- A menu ---- */
 
-.hw-menu { position: fixed; inset: 64px auto auto 16px; margin: 0; width: 264px; max-height: calc(100dvh - 88px); overflow-y: auto; padding: 8px 18px 14px; border: 0; border-radius: var(--hw-radius-panel); color: var(--hw-ink); font: inherit; background: light-dark(rgb(248 250 253 / 0.86), rgb(32 43 65 / 0.88)); }
-.hw-menu .hw-section { padding: 14px 0 2px; }
+.hw-menu { position: fixed; inset: 64px auto auto 16px; margin: 0; width: 264px; max-height: calc(100dvh - 88px); overflow-y: auto; padding: 8px 24px 16px; border: 0; border-radius: var(--hw-radius-card); color: var(--hw-ink); font: inherit; background: light-dark(rgb(248 250 253 / 0.86), rgb(32 43 65 / 0.88)); }
+.hw-menu .hw-section { padding: 16px 0 4px; }
 .hw-menu label { display: flex; justify-content: space-between; align-items: center; min-height: var(--hw-tap); }
 .hw-menu input { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; opacity: 0; background: var(--hw-ink); -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 .hw-menu input:checked { opacity: 1; }
-.hw-menu label:has(:focus-visible) { outline: 2px solid var(--hw-accent); border-radius: 8px; }
+.hw-menu label:has(:focus-visible) { outline: 2px solid var(--hw-accent); border-radius: var(--hw-radius-small); }
 
 /* ---- Motion: things settle into place, and with Reduce Motion they're just there ---- */
 
 @media (prefers-reduced-motion: no-preference) {
   @keyframes hw-in { from { opacity: 0; } }
-  @keyframes hw-rise { from { opacity: 0; transform: translateY(14px); } }
-  @keyframes hw-drop { from { opacity: 0; transform: translateY(-18px) scale(0.96); } }
+  @keyframes hw-rise { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes hw-drop { from { opacity: 0; transform: translateY(-16px) scale(0.96); } }
   .hw-arrives { animation: hw-in var(--hw-fade); }
   .hw-bubble.hw-arrives, .hw-card.hw-arrives { animation: hw-rise var(--hw-spring); }
   .hw-away .hw-working { animation: hw-drop var(--hw-spring); }

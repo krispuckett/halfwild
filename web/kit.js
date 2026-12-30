@@ -291,7 +291,7 @@
     const leave = (film) => {
       const from = film.getBoundingClientRect();
       if (!from.width) return null;
-      Object.assign(film.style, { position: "fixed", left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px", margin: 0, borderRadius: "34px", pointerEvents: "none" });
+      Object.assign(film.style, { position: "fixed", left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px", margin: 0, borderRadius: "var(--hw-radius-window)", pointerEvents: "none" });
       root.prepend(film);
       const clears = move(film, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.97 }], "--hw-press"), gone = () => film.remove();
       if (clears) clears.finished.then(gone, gone); else gone();
