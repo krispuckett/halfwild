@@ -146,7 +146,7 @@
 
 /* A to-do you can pick: the box checks it, the words open it on the right. */
 .hw-pick { display: grid; grid-template-columns: var(--hw-mark) minmax(0, 1fr); align-items: start; min-height: 0; margin: 0; padding: 0 12px; border: 0; border-radius: var(--hw-radius-option); }
-@media (max-width: 819px) { .hw-pick { padding: 0 12px; margin-inline: -12px; } }
+@media (max-width: 819px) { .hw-todo.hw-pick { margin-inline: -12px; } }
 .hw-pick input { margin-top: calc(8px + (var(--hw-lead-body) - var(--hw-check)) / 2); }
 .hw-pick button { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: baseline; padding: 8px 0 8px var(--hw-mark-gap); text-align: left; }
 .hw-pick .hw-todo-why { grid-column: 1; }
