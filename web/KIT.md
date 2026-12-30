@@ -373,7 +373,7 @@ Four rules pick the rest:
 
 - **The more something holds, the taller it is and the bigger its corner.** A button is shorter than the field above it, and the message bar is the tallest line on the page. That’s what tells you what matters before you read a word.
 - **Buttons are round all the way,** and so is the message bar, which has one inside it. A field or a line in a list has a corner, so nobody takes it for a button.
-- **A shape close inside another has its corner, less the gap.** A menu has 16, its lines sit 8 inside, and they have 8. This is for shapes 8 apart or closer. A choice sits 20 inside its card, so it has its own.
+- **A corner inside another is the outside corner, less the gap between them.** A menu has 16 and its lines sit 8 inside, so they have 8. When that comes to nothing or less, the shape is clear of the corner and keeps its own: a choice sits 20 inside a card with a corner of 20. To put a shape in a corner, turn it round: the gap is the outside corner, less the shape’s own.
 - **Icons are a little smaller than the line they’re on,** so the words lead. Each has `--hw-mark` of room and is centered in it, with `--hw-mark-gap` after. Search, the pages and the threads all start their words at the same place because of it. In a round button the icon is about half the button.
 
 When a number and your eye disagree, go with your eye, then find the step it’s closest to.
